@@ -1,0 +1,124 @@
+# Flow.IA Terminal — fase 1 (esqueleto funcional)
+
+Sistema novo de gráfico B3, modular, construído a partir da arquitetura em
+`arquitetura_sistema_grafico.md`. O Gráfico Pro atual (HTML único no
+Laboratório de Backtest) **continua no ar e intocado** até este estar melhor.
+
+Dados reais do Yahoo Finance com **delay ~15 min** — nunca tempo real, nunca
+simulação disfarçada de cotação. O selo de fonte/delay/erro fica sempre na tela.
+
+## Como rodar
+
+Sem build: ES modules direto no navegador. Precisa de servidor HTTP
+(módulos não carregam via `file://`):
+
+```bash
+npm run serve        # python3 -m http.server 8765
+# abrir http://localhost:8765
+npm test             # testes Node (node:test)
+```
+
+Publicação prevista: GitHub Pages (estático), como o sistema atual.
+**Esta fase foi construída só localmente — nada foi publicado.**
+
+## Estrutura
+
+```
+index.html                  shell (topbar, toolbar, bloco direito)
+css/app.css                 tema escuro, responsivo (mobile empilha)
+js/main.js                  orquestração da tela (não calcula regra)
+js/modules/
+  chart.js                  canvas: candles, escalas, pan/zoom/pinça,
+                            crosshair, painéis inferiores, interação c/ desenhos
+  data.js                   camada de dados: snapshot, cascata de proxies,
+                            parse Yahoo/brapi, mescla, semanal, contador do candle
+  indicators.js             EMA/SMA/Bollinger/VWAP/volume/RSI/MACD (cálculo puro)
+  drawings.js               tendência/horizontal/retângulo/Fibonacci retração/medida
+  patterns.js               STUB fase 2 (não detecta nada)
+  strategies.js             STUB fase 3 (não avalia nada)
+  radar.js                  Radar embutido (núcleo adaptado de radar-core.js)
+  boleta.js                 boleta paper local (sem corretora, sem ordem real)
+  state.js                  estado da tela + persistência local
+data-pro/                   snapshot enxuto (ver abaixo)
+data-radar/radar.json       snapshot do Radar enxuto
+manifest.json, sw.js, icons/icon.svg   PWA instalável, offline com último dado
+tests/                      node:test — dados, indicadores/desenhos, radar/boleta
+scripts/build_snapshot_enxuto.py       regera o snapshot a partir do Laboratório
+```
+
+Regra de fronteira (da arquitetura): módulos de tela falam com a camada de
+dados e com o estado; nenhum busca rede por conta própria nem lê o DOM do outro.
+O gráfico não busca dado — recebe candles prontos.
+
+## O que funciona na fase 1
+
+- **Busca de papel** no universo do índice (253 papéis, por ticker/nome/setor,
+  com recentes e navegação por teclado). Papéis sem dados na fonte (5 renomeados)
+  abrem com aviso honesto; papel fora do snapshot (ex.: vindo do Radar) abre
+  vazio e a busca ao vivo preenche com candles reais.
+- **TFs** 15m / 30m / 60m / 1D / 1S (semanal derivado do diário).
+- **Candles reais** do snapshot + **atualização automática** pela mesma cascata
+  do sistema atual: corrida paralela `corsproxy.link` → `allorigins` →
+  `allorigins-get` (+ brapi nos 4 papéis liberados sem token), timeout 15s,
+  um retry paciente, polling configurável (desligado/30s/1min/5min), pausa com
+  aba oculta, mescla sem duplicar e sem pular o zoom. Falha mantém o snapshot
+  e o selo mostra `SNAPSHOT` + erro real.
+- **Pan/zoom/crosshair**: arrastar, roda do mouse no cursor, pinça no celular,
+  duplo clique reseta, OHLCV do candle sob o cursor, linha do último preço.
+- **Contador do candle** na topbar (tempo até fechar o candle do TF).
+- **Indicadores configuráveis**: EMA, SMA, Bollinger, VWAP, volume, RSI, MACD —
+  adicionar/remover, período(s), cor, visível; painéis inferiores automáticos;
+  configuração salva no aparelho. Padrão: EMA 9/21/80 + volume + RSI.
+- **Desenhos essenciais**: tendência, horizontal, retângulo, Fibonacci
+  (retração 0–100%), medida (% e nº de candles). Arrastar para desenhar ou
+  clique-clique; arrastar corpo e alças; excluir pelo botão ou tecla Delete;
+  limpar tudo; persistência por papel+TF no aparelho.
+- **Radar embutido** no bloco direito, alternando com a **boleta paper**:
+  ranking por score (mesma regra do `radar-core.js`), filtro por texto/tipo/
+  liquidez, clique abre o papel. Boleta paper manual: caixa fictício de
+  R$ 100.000, compra/venda pelo último preço com delay, preço médio, realizado,
+  posições e log — tudo local, **nenhuma ordem real**, sem short nesta fase.
+- **Selo delay/fonte/erro** permanente + linha de status (último candle,
+  horário da atualização, proxy usado, cobertura, data do snapshot).
+- **PWA**: manifest + service worker (HTML rede-primeiro; shell/dados em cache
+  com atualização em segundo plano) + ícone SVG; botão Instalar quando o
+  navegador oferece.
+
+## Dados enxutos (peso)
+
+Snapshot copiado do Laboratório, aparado para caber em push único < 16 MiB:
+
+| Item | Origem | Aqui |
+|---|---|---|
+| `data-pro/index.json` | 80 KB | cópia integral (universo da busca) |
+| `data-pro/<papel>.json` × 248 | 25 MiB (520/520/760/780 candles) | ~12,9 MiB (últimos 260/260/390/390) |
+| `data-radar/radar.json` | 1,5 MiB (2.349 linhas) | ~0,73 MiB (1.665 com métricas, campos da tela) |
+| Código + testes + docs | — | ~0,1 MiB |
+
+Todos os 248 papéis com dados estão no snapshot (não só os líquidos); a
+atualização ao vivo mescla mais candles reais por cima do corte. Regerar:
+`python3 scripts/build_snapshot_enxuto.py`.
+
+## Limites honestos
+
+- Yahoo é fonte não oficial e com delay ~15 min: pode mudar/bloquear; proxies
+  públicos são instáveis (já quebraram antes). A troca planejada é o **Worker
+  próprio** — basta preencher `LIVE_WORKER_URL` em `js/modules/data.js` e ele
+  vira a primeira rota da cascata. Conta Cloudflare é decisão/criação do dono.
+- Estado (desenhos, indicadores, paper, preferências) vive **neste aparelho**
+  (localStorage). Sincronização entre aparelhos é fase 5, opcional.
+- Boleta é paper manual: sem corretora, sem ordem real, sem short, sem custos.
+- Padrões e estratégias **não rodam** aqui ainda (stubs declarados na tela).
+
+## Fases seguintes (arquitetura)
+
+| Fase | Entrega | Estado |
+|---|---|---|
+| 1. Esqueleto | shell + gráfico + dados + indicadores/desenhos básicos + Radar/boleta | **esta entrega, local** |
+| 2. Estudo | padrões com projeção, Fibonacci completo, desenhos avançados (texto, desfazer) | pendente |
+| 3. Operação paper | estratégias (coloração/execução armada), motor compartilhado | pendente |
+| 4. Troca | novo vira endereço principal; antigo como reserva | pendente |
+| 5. Evolução | Worker próprio, sincronização, tempo real/ponte Profit, alertas | decisão do dono |
+
+Critério da fase 1 (arquitetura): abrir papel, trocar TF e atualizar sozinho
+com delay, estável. Publicação no GitHub é passo separado, fora desta entrega.
