@@ -1,5 +1,5 @@
 {
-  "description": "Flow.IA Terminal — gráfico B3 modular (fase 1). Sem build: ES modules direto no navegador.",
+  "description": "Flow.IA Terminal — gráfico B3 modular, paridade completa com o protótipo Gráfico Pro. Sem build.",
   "name": "flow-ia-terminal",
   "private": true,
   "scripts": {
@@ -7,5 +7,5 @@
     "test": "node --test tests/*.test.js"
   },
   "type": "module",
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const modules = fs.readdirSync(path.join(root, 'js/modules')).sort();
+const allJs = modules.map((m) => read('js/modules/' + m)).join('\n');
+const index = read('index.html');
+
+test('estrutura modular: 12 módulos + vendor, sem HTML gigante', () => {
+  assert.equal(modules.length, 12);
+  for (const f of ['indicators.js','strategies.js','engine.js','radar-core.js'])
+    assert.ok(fs.existsSync(path.join(root, 'js/vendor', f)), f);
+  assert.ok(index.length < 30000, 'index enxuto: ' + index.length);
+  for (const m of modules) assert.ok(index.includes('js/modules/' + m), m);
+});
+
+test('paridade de funcionalidades (marcadores do protótipo)', () => {
+  const markers = [
+    'CandleClock','LIVE-CORE','DRAG-CORE','SEL-DELETE','PATTERN-DETECT',
+    'IND-COLOR','HIT-ELEMENT','DRAW-TOOLS','STRAT-START',
+    'projeção','Fibonacci','Flow.IA','Coloração','ARMADA',
+    'Replay','logarítmica','comparação','snapshot','layout',
+    'mãozinha','Heikin','Ichimoku','Supertrend','Williams',
+  ];
+  const hay = allJs + index + read('js/vendor/strategies.js');
+  for (const m of markers) assert.ok(hay.toLowerCase().includes(m.toLowerCase()), 'faltando: ' + m);
+});
+
+test('dados: índice de líquidos e radar presentes', () => {
+  const idx = JSON.parse(read('data-pro/index.json'));
+  const tickers = idx.tickers || idx.papers || idx;
+  const n = Array.isArray(tickers) ? tickers.length : Object.keys(tickers).length;
+  assert.ok(n >= 240, 'papéis no índice: ' + n);
+  const radar = JSON.parse(read('data-radar/radar.json'));
+  assert.ok((radar.rows || []).length > 1000, 'linhas radar');
+});
+
+test('sw cache v2 lista todos os módulos', () => {
+  const sw = read('sw.js');
+  assert.match(sw, /flow-ia-terminal-v2/);
+  for (const m of modules) assert.ok(sw.includes('js/modules/' + m), m);
+});

@@ -3,108 +3,182 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b1220">
-<meta name="description" content="Flow.IA Terminal — gráfico B3 modular com dados reais Yahoo (delay ~15 min), indicadores, desenhos, Radar e boleta paper.">
+<meta name="theme-color" content="#0B0F1A">
 <title>Flow.IA Terminal — Gráfico B3</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 </head>
-<body>
-<header class="topbar">
-  <div class="brand"><strong>Flow.IA</strong><span>Terminal</span></div>
-  <div class="search-wrap">
-    <input id="search" type="search" placeholder="Buscar papel (ex.: PETR4, vale, banco…)"
-           autocomplete="off" aria-label="Buscar papel">
-    <div id="searchResults" class="search-results" hidden></div>
+<body data-mobile="grafico">
+<header id="topbar">
+  <a class="back" href="./" title="Flow.IA Terminal" aria-label="Flow.IA Terminal">←</a>
+  <button class="pill" id="workspaceBtn" aria-haspopup="true" aria-expanded="false" title="Trocar a lista de papéis"><span id="workspaceLabel">Mercado</span> ▾</button>
+  <button class="pill add" id="addBtn" aria-haspopup="true" aria-expanded="false" title="Adicionar módulo ao bloco direito">+ Adicionar</button>
+  <div class="top-center">
+    <button id="componentsBtn" aria-pressed="true" title="Mostrar ou ocultar lista e boleta">Componentes</button>
+    <div class="search">
+      <svg class="sicon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Buscar papel (ex.: PETR4)" autocomplete="off" aria-label="Buscar papel">
+      <button id="clearSearch" aria-label="Limpar busca">✕</button>
+      <div id="results" hidden></div>
+    </div>
   </div>
-  <nav id="tfs" class="tfs" aria-label="Tempo gráfico"></nav>
-  <div class="quote" id="quote" aria-live="polite"></div>
-  <span id="delayBadge" class="badge snap"
-        title="Dados reais do Yahoo Finance com delay de ~15 minutos. Não é tempo real.">SNAPSHOT · DELAY ~15 MIN</span>
-  <span id="candleCountdown" class="countdown" title="Tempo até fechar o candle corrente"></span>
-  <button id="installBtn" class="btn ghost" type="button" hidden>Instalar app</button>
+  <span class="badge snap" id="delayBadge" title="Dados reais do Yahoo Finance com delay de ~15 minutos. Não é tempo real.">SNAPSHOT · DELAY ~15 MIN</span>
+  <button class="iconbtn" id="helpBtn" aria-haspopup="true" aria-expanded="false" title="Ajuda" aria-label="Ajuda">?</button>
+  <div class="popover" id="workspaceMenu" hidden></div>
+  <div class="popover" id="addMenu" hidden role="menu" aria-label="Adicionar módulo"></div>
+  <div class="popover" id="helpPop" hidden>
+    <h3>Gráfico Pro — protótipo de estudo</h3>
+    <p>Candles <b>reais</b> do Yahoo Finance com <b>delay ~15 min</b>: o gráfico atualiza sozinho no intervalo escolhido (botão ↻ ao lado de Estratégias); se a busca falhar, mantém o snapshot gravado e o selo mostra SNAPSHOT. <b>Não há ordem real</b> nesta tela.</p>
+    <p>Arraste o gráfico para navegar (tempo e preço), roda do mouse ou pinça para zoom. <b>Arraste a escala de preços</b> (direita) para zoom vertical, <b>o eixo de tempo</b> para espaçar os candles, duplo clique reseta. Painéis de indicadores embaixo: divisória redimensiona, título reordena, escala própria arrasta. Legenda, painéis, lista e boleta são movíveis/redimensionáveis. Desenhos e etiquetas arrastam pelo corpo e pelas alças.</p>
+    <p>O contador <b>⏱</b> no cabeçalho e sob a tag do último preço mostra o tempo para fechar o candle do TF atual pelo relógio do pregão B3 (10h–17h, São Paulo; fora do pregão, tempo para abrir). É contagem do relógio — o dado continua com delay de ~15 min. Feriados são uma lista simplificada (nacionais + 24 e 31/12 sem pregão; Quarta de Cinzas abre 13h), então pregões especiais podem variar.</p>
+    <p>Atalhos: <b>Ctrl+K</b> busca, <b>Ctrl+Z</b> desfaz desenho, <b>Delete/Backspace</b> apaga o elemento selecionado (desenho, indicador, estratégia, padrão ou comparação), ou use a lixeira que aparece na tela, <b>Esc</b> fecha painéis.</p>
+  </div>
 </header>
-
-<div class="layout">
-  <main class="stage">
-    <div class="toolbar" role="toolbar" aria-label="Ferramentas de desenho">
-      <div id="tools" class="tools"></div>
-      <span class="toolbar-sep"></span>
-      <button id="deleteDrawing" class="btn ghost" type="button" disabled>Excluir desenho</button>
-      <button id="clearDrawings" class="btn ghost" type="button">Limpar desenhos</button>
-      <span class="toolbar-sep"></span>
-      <label class="live-ctl">Auto
-        <select id="liveInterval" aria-label="Intervalo de atualização automática">
-          <option value="0">desligado</option>
-          <option value="30">30s</option>
-          <option value="60">1 min</option>
-          <option value="300">5 min</option>
-        </select>
-      </label>
-      <button id="liveRefresh" class="btn ghost" type="button"
-              title="Atualizar agora (Yahoo, delay ~15 min)">↻ Atualizar</button>
-      <span id="liveStatus" class="live-status"></span>
+<nav id="mobileTabs" aria-label="Painéis">
+  <button data-mobile-tab="grafico" class="on">Gráfico</button>
+  <button data-mobile-tab="lista">Lista</button>
+  <button data-mobile-tab="boleta">Boleta</button>
+  <button data-mobile-tab="radar">Radar</button>
+</nav>
+<div id="main">
+  <aside id="watchlist" aria-label="Lista de papéis">
+    <div class="wl-head">
+      <div class="wl-title"><span id="wlTitle">Mais líquidos</span><span style="display:flex;align-items:center;gap:4px"><span id="wlCount" style="color:var(--mut);font-size:11px;font-weight:600"></span><button id="wlClose" aria-label="Fechar lista">✕</button></span></div>
+      <div class="wl-sub">Mais líquidos da B3 por setor: volume financeiro médio 20d ≥ R$ 1 mi/dia, top 15 por setor (Radar). Preço/variação do snapshot real (delay ~15 min).</div>
+      <select id="wlSelect" aria-label="Trocar lista de papéis"></select>
     </div>
-
-    <section class="chart-wrap">
-      <canvas id="chart" aria-label="Gráfico de candles"></canvas>
-      <div id="chartMsg" class="chart-msg" hidden></div>
-      <div id="ohlc" class="ohlc"></div>
-    </section>
-
-    <p id="status" class="status"></p>
-
-    <section class="indicators panel">
-      <div class="panel-head">
-        <h2>Indicadores</h2>
-        <div class="add-ind">
-          <select id="addIndType" aria-label="Tipo de indicador"></select>
-          <button id="addInd" class="btn" type="button">+ Adicionar</button>
+    <div id="wlCards"></div><div id="wlResize" title="Arraste para redimensionar a lista"></div>
+  </aside>
+  <section id="chartcol" aria-label="Gráfico">
+    <div id="chartHead">
+      <div class="row1">
+        <div id="assetTabs" aria-label="Papéis recentes"></div>
+        <button id="tabAdd" title="Buscar outro papel" aria-label="Buscar outro papel">+</button>
+        <div id="quote" aria-live="polite"></div>
+      </div>
+      <div class="row2">
+        <button class="iconbtn" id="listBtn" title="Lista de papéis" aria-label="Abrir lista de papéis" aria-pressed="false">☰</button>
+        <nav class="tfs" id="tfs" aria-label="Tempo gráfico"></nav>
+        <span class="spacer"></span>
+        <button class="iconbtn" id="candleBtn" title="Tipo de candle: sólido ou vazado" aria-label="Alternar tipo de candle"></button>
+        <button class="iconbtn" id="alertBtn" title="Alertas" aria-label="Alertas"></button>
+        <button class="iconbtn" id="eyeBtn" title="Ocultar ou mostrar desenhos" aria-label="Ocultar ou mostrar desenhos" aria-pressed="false"></button>
+        <button class="iconbtn" id="compareBtn" title="Comparar com outro papel" aria-label="Comparar com outro papel">+</button>
+        <span id="compareTag"></span>
+        <button class="iconbtn" id="chartTypeBtn" title="Tipo de gráfico" aria-label="Tipo de gráfico" aria-haspopup="true"></button>
+        <button class="iconbtn" id="snapshotBtn" title="Baixar imagem do gráfico (PNG)" aria-label="Baixar imagem do gráfico"></button>
+        <button id="indTopBtn" aria-haspopup="true" aria-expanded="false" title="Indicadores">ƒ+ Indicadores</button>
+        <button id="radarTopBtn" aria-pressed="false" title="Radar B3 no bloco direito — melhores para compra no dia">📡 Radar</button>
+        <button id="stratTopBtn" aria-haspopup="true" aria-expanded="false" title="Estratégias — coloração ou execução paper armada">⚡ Estratégias<span class="strat-badge" id="stratBadge" hidden></span></button>
+        <button class="iconbtn" id="liveRefreshBtn" title="Atualizar agora (Yahoo, delay ~15 min)" aria-label="Atualizar dados agora"></button>
+        <select id="liveInterval" aria-label="Intervalo de atualização automática" title="Atualização automática">
+          <option value="30">30s</option><option value="60" selected>1min</option>
+          <option value="300">5min</option><option value="0">desligado</option>
+        </select>
+        <span id="liveStatus" role="status" aria-live="polite">snapshot</span>
+        <span id="candleClock" title="Contador do relógio do candle (pregão B3 10h–17h, horário de São Paulo). O dado tem delay de ~15 min: é a contagem do relógio, não do dado.">⏱ —</span>
+        <button class="iconbtn" id="maxBtn" title="Maximizar gráfico" aria-label="Maximizar gráfico" aria-pressed="false"></button>
+      </div>
+    </div>
+    <div id="chartBody">
+      <aside id="toolrail" aria-label="Ferramentas de estudo gráfico"></aside>
+      <div id="wrap">
+        <canvas id="chart"></canvas>
+        <div id="candleClockTag" hidden title="Tempo para fechar o candle (relógio do pregão; dado com delay ~15 min)"></div>
+        <div id="legend" title="Arraste para mover a legenda · clique num item para selecionar · duplo clique volta ao canto"></div><div id="subControls"></div><div id="toolHint" hidden></div>
+        <button id="selTrash" hidden title="Excluir elemento selecionado (Delete)" aria-label="Excluir elemento selecionado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg><span id="selTrashTxt">Excluir</span></button>
+        <div id="msg"></div>
+      </div>
+    </div>
+    <div id="rangeBar" aria-label="Período e replay"></div>
+  </section>
+  <aside id="rightPanel" aria-label="Posição e boleta (sem ordem real)"><div id="rpResize" title="Arraste para redimensionar o bloco · duplo clique restaura"></div>
+    <button id="rpToggle" title="Recolher painel" aria-label="Recolher ou expandir painel" aria-expanded="true">›</button>
+    <div class="rp-tabs" id="rpTabs" role="tablist" aria-label="Painel direito">
+      <button data-rp-tab="posicao" class="on">Posição</button>
+      <button data-rp-tab="book">Book</button>
+      <button data-rp-tab="negocios">Negócios</button>
+      <button data-rp-tab="ordens">Ordens</button>
+    </div>
+    <div class="rp-body">
+     <div id="rpRadar" hidden>
+      <div class="radar-head"><span class="ttl">📡 Radar B3</span><span class="sp"></span><a id="radarFull" href="radar.html" title="Abrir o Radar em tela cheia">⛶ Tela cheia</a></div>
+      <div class="radar-meta" id="radarMeta">Carregando universo da B3…</div>
+      <div class="radar-tabs" role="tablist" aria-label="Radar">
+        <button data-radar-tab="radar" class="on">Radar do dia</button>
+        <button data-radar-tab="sub">Segmentadas baratas</button>
+        <button data-radar-tab="all">Universo</button>
+      </div>
+      <input id="radarSearch" type="search" placeholder="Buscar papel no Radar…" autocomplete="off" aria-label="Buscar papel no Radar">
+      <div class="radar-ctl">
+        <label>Liquidez mín./dia<select id="radarLiq" aria-label="Liquidez mínima por dia">
+          <option value="0">Sem mínimo</option><option value="100000">R$ 100 mil</option>
+          <option value="500000" selected>R$ 500 mil</option><option value="2000000">R$ 2 milhões</option>
+          <option value="10000000">R$ 10 milhões</option></select></label>
+        <label id="radarPriceBox" hidden>Preço máx. (R$)<input id="radarMaxPrice" type="number" min="0.1" step="0.5" value="20" aria-label="Preço máximo das baratas"></label>
+      </div>
+      <div id="radarList"><div class="radar-empty">Carregando dados reais…</div></div>
+      <div class="rp-note">Triagem, não recomendação: score por tendência, momentum, volume, rompimento, Flow.IA e liquidez. “Barata” é preço nominal baixo, não valuation. Toque num papel para abrir no gráfico sem sair da tela.</div>
+     </div>
+     <div id="rpOrdens">
+      <div id="rpTabContent"></div>
+      <div class="rp-card">
+        <div class="ttl">Resumo do último candle</div>
+        <div id="rpQuote"></div>
+      </div>
+      <div class="rp-card">
+        <span class="sim-tag">SIMULAÇÃO · SEM ORDEM</span>
+        <div class="ttl">Quantidade</div>
+        <div class="qty-row">
+          <button id="qtyMinus" aria-label="Diminuir quantidade">−</button>
+          <input id="qtyInput" type="number" min="1" step="100" value="100" aria-label="Quantidade">
+          <button id="qtyPlus" aria-label="Aumentar quantidade">+</button>
         </div>
+        <div class="qty-chips" id="qtyChips">
+          <button data-qty="100" class="on">100</button>
+          <button data-qty="200">200</button>
+          <button data-qty="300">300</button>
+        </div>
+        <div class="kv" style="margin-top:8px"><span class="k">Total estimado</span><span class="v" id="qtyTotal">—</span></div>
+        <div class="order-btns" style="margin-top:8px">
+          <button id="btnCM" aria-disabled="true" title="Sem ordem real neste protótipo">CM</button>
+          <button id="btnVM" aria-disabled="true" title="Sem ordem real neste protótipo">VM</button>
+          <button id="btnZerar" aria-disabled="true" title="Sem ordem real neste protótipo">Zerar</button>
+          <button id="btnCancelar" aria-disabled="true" title="Sem ordem real neste protótipo">Cancelar</button>
+        </div>
+        <div id="orderWarn" hidden>Sem ordem real neste protótipo: os botões são só o desenho da boleta. Nada é enviado, executado ou simulado como operação.</div>
       </div>
-      <div id="indList" class="ind-list"></div>
-    </section>
-
-    <section class="future panel">
-      <div class="panel-head"><h2>Padrões · Estratégias</h2></div>
-      <div id="patternsBox"></div>
-      <div id="strategiesBox"></div>
-    </section>
-  </main>
-
-  <aside class="side">
-    <div class="side-tabs" role="tablist" aria-label="Bloco direito">
-      <button id="tabRadar" type="button" role="tab">Radar</button>
-      <button id="tabBoleta" type="button" role="tab">Boleta paper</button>
+      <div class="rp-card">
+        <div class="ttl">Resultado</div>
+        <div class="kv"><span class="k">Dia</span><span class="v">R$ 0,00</span></div>
+        <p>Zerado e declarado: sem posição e sem ordem, não há resultado para mostrar.</p>
+      </div>
+      <div class="rp-note">Estudo gráfico com dados reais atrasados (~15 min). Book, negócios e ordens exigiriam cotação ao vivo e corretora — fora deste protótipo.</div>
+     </div>
     </div>
-    <section id="radarPane">
-      <div class="radar-filters">
-        <input id="radarQ" type="search" placeholder="Filtrar no Radar…" aria-label="Filtrar no Radar">
-        <select id="radarType" aria-label="Tipo de ativo">
-          <option value="">Todos os tipos</option>
-          <option value="stock">Ações</option>
-          <option value="bdr">BDRs</option>
-          <option value="fii">FIIs</option>
-          <option value="etf">ETFs</option>
-          <option value="unit">Units</option>
-        </select>
-        <select id="radarLiq" aria-label="Liquidez mínima">
-          <option value="0">Qualquer liquidez</option>
-          <option value="1000000">≥ R$ 1 mi/dia</option>
-          <option value="5000000">≥ R$ 5 mi/dia</option>
-          <option value="20000000">≥ R$ 20 mi/dia</option>
-        </select>
-      </div>
-      <p id="radarMeta" class="muted"></p>
-      <div id="radarList" class="radar-list"><p class="muted">Carregando Radar…</p></div>
-    </section>
-    <section id="boletaPane" hidden>
-      <div id="boletaBox"></div>
-    </section>
   </aside>
 </div>
-
-<script type="module" src="js/main.js"></script>
+<footer id="status">Carregando dados reais…</footer>
+<div id="stratToast" role="status" aria-live="polite" hidden></div>
+<script src="js/vendor/indicators.js"></script>
+<script src="js/vendor/strategies.js"></script>
+<script src="js/vendor/engine.js"></script>
+<script src="js/vendor/radar-core.js"></script>
+<script src="js/modules/01-core.js"></script>
+<script src="js/modules/02-indicators.js"></script>
+<script src="js/modules/03-data-live.js"></script>
+<script src="js/modules/04-drawings-render.js"></script>
+<script src="js/modules/05-interaction.js"></script>
+<script src="js/modules/06-controls-patterns.js"></script>
+<script src="js/modules/07-patterns-panel.js"></script>
+<script src="js/modules/08-strategies.js"></script>
+<script src="js/modules/09-panels.js"></script>
+<script src="js/modules/10-investing.js"></script>
+<script src="js/modules/11-search-desk.js"></script>
+<script src="js/modules/12-radar-boot.js"></script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

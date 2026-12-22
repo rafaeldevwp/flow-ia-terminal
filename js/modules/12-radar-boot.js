@@ -1,0 +1,234 @@
+/* ---------- módulo Radar no bloco direito ----------
+   O bloco direito alterna entre Posição/Ordens (boleta) e Radar.
+   Ranking e filtros vêm de js/radar-core.js — a mesma regra da
+   tela cheia radar.html, sem duplicação divergente. */
+const RP_MODULES=[
+  {id:'radar',label:'📡 Radar',desc:'Melhores para compra no dia, no bloco direito'},
+  {id:'ordens',label:'Posição / Ordens',desc:'Boleta e posição (sem ordem real)'},
+  {id:'book',label:'Book',desc:'Book de ofertas (indisponível sem cotação ao vivo)'},
+  {id:'negocios',label:'Negócios',desc:'Negócios ao vivo (indisponível neste protótipo)'},
+  {id:'papel',label:'Adicionar papel',desc:'Buscar e abrir outro papel no gráfico'}];
+function rpWidthKey(){return state.rpModule==='radar'?'grafico-pro:radar-largura':'grafico-pro:boleta-largura';}
+function applyRpWidth(){
+  const rp=$('rightPanel');if(!rp||rp.classList.contains('collapsed'))return;
+  let bw=NaN;try{bw=parseFloat(localStorage.getItem(rpWidthKey())||'');}catch(e){}
+  if(isFinite(bw)&&bw>=150&&bw<=460)rp.style.flexBasis=bw+'px';
+  else rp.style.flexBasis=state.rpModule==='radar'?'320px':'';
+}
+function setRightModule(mod,opts){
+  opts=opts||{};
+  state.rpModule=mod==='radar'?'radar':'ordens';
+  try{localStorage.setItem('grafico-pro:modulo-direito',state.rpModule);}catch(e){}
+  const isRadar=state.rpModule==='radar';
+  $('rpRadar').hidden=!isRadar;
+  $('rpOrdens').hidden=isRadar;
+  $('rpTabs').style.display=isRadar?'none':'';
+  $('rightPanel').setAttribute('aria-label',isRadar?'Radar B3 — triagem de compra do dia':'Posição e boleta (sem ordem real)');
+  const rb=$('radarTopBtn');
+  if(rb){rb.classList.toggle('on',isRadar);rb.setAttribute('aria-pressed',String(isRadar));}
+  if(opts.show!==false){
+    document.body.classList.remove('no-panels');
+    const cb=$('componentsBtn');if(cb)cb.setAttribute('aria-pressed','true');
+    const rp=$('rightPanel');
+    if(rp.classList.contains('collapsed')){
+      rp.classList.remove('collapsed');
+      $('rpToggle').textContent='›';
+      $('rpToggle').setAttribute('aria-expanded','true');
+    }
+    if(innerWidth<=900){
+      document.body.dataset.mobile=isRadar?'radar':'boleta';syncMobileTabs();
+    }
+  }
+  applyRpWidth();
+  if(isRadar)ensureRadarData();
+  resize();
+}
+function closeAddMenu(){
+  const m=$('addMenu');if(m)m.hidden=true;
+  const b=$('addBtn');if(b)b.setAttribute('aria-expanded','false');
+}
+function openAddMenu(){
+  const m=$('addMenu');
+  const cur=state.rpModule==='radar'?'radar':state.rpTab==='posicao'?'ordens':state.rpTab;
+  m.innerHTML='<h3>Adicionar módulo ao bloco direito</h3>'+RP_MODULES.map(mod=>
+    '<button class="menu-item" role="menuitem" data-module="'+mod.id+'"><span>'+mod.label+
+    '<span class="mod-desc">'+mod.desc+'</span></span>'+
+    (mod.id===cur?'<span class="mod-check" aria-label="módulo atual">✓</span>':'')+'</button>').join('');
+  m.querySelectorAll('[data-module]').forEach(b=>b.onclick=()=>{
+    closeAddMenu();
+    const id=b.dataset.module;
+    if(id==='papel'){$('search').focus();search($('search').value);return;}
+    if(id==='radar'){setRightModule('radar');return;}
+    state.rpTab=id==='ordens'?'posicao':id;
+    setRightModule('ordens');renderRightPanel();
+  });
+  m.hidden=false;$('addBtn').setAttribute('aria-expanded','true');
+}
+async function ensureRadarData(){
+  const R=state.radar;
+  if(R.data){renderRadarModule();return;}
+  if(R.loading)return;
+  R.loading=true;renderRadarModule();
+  try{
+    const r=await fetch('data-radar/radar.json');
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    R.data=await r.json();R.error='';
+  }catch(e){R.error=e.message||'falha ao carregar';}
+  R.loading=false;renderRadarModule();
+}
+function radarRowHtml(r,i){
+  const m=r.metrics,esc2=escHtml;
+  if(!m)return '<button class="radar-row'+(r.ticker===state.ticker?' on':'')+'" data-radar-t="'+esc2(r.ticker)+'">'+
+    '<span class="r1"><span class="rank">'+(i+1)+'</span><span class="tk">'+esc2(r.ticker)+'</span>'+
+    '<span class="pr">—</span></span><span class="why">'+esc2(r.name||'')+' · sem dados na fonte — nenhum número inventado</span></button>';
+  const sc=r._score,cls=sc>=70?'':sc>=55?'mid':'low',ch=m.changePct;
+  const why=(m.pattern?'<b>'+esc2(m.pattern)+'</b> · ':'')+esc2((m.reasons||[]).slice(0,3).join(' · '));
+  return '<button class="radar-row'+(r.ticker===state.ticker?' on':'')+'" data-radar-t="'+esc2(r.ticker)+
+    '" title="Abrir '+esc2(r.ticker)+' no gráfico">'+
+    '<span class="r1"><span class="rank">'+(i+1)+'</span><span class="tk">'+esc2(r.ticker)+'</span>'+
+    '<span class="score '+cls+'" title="Score do Radar">'+sc.toFixed(0)+'</span>'+
+    '<span class="pr">'+RadarCore.fmtPrice(m.price)+
+    '<span class="chg" style="color:'+(ch>=0?'#16C784':'#FF3B5C')+'">'+(ch>=0?'+':'')+ch.toFixed(2)+'%</span></span></span>'+
+    '<span class="why">'+why+'<br>Gatilho '+RadarCore.fmtPrice(m.trigger)+' · Stop '+RadarCore.fmtPrice(m.stop)+' · Alvo '+RadarCore.fmtPrice(m.target)+'</span></button>';
+}
+function renderRadarModule(){
+  const R=state.radar,list=$('radarList'),meta=$('radarMeta');
+  if(!list)return;
+  document.querySelectorAll('[data-radar-tab]').forEach(b=>
+    b.classList.toggle('on',b.dataset.radarTab===R.tab));
+  $('radarPriceBox').hidden=R.tab!=='sub';
+  if(R.loading&&!R.data){list.innerHTML='<div class="radar-empty">Carregando universo da B3…</div>';return;}
+  if(!R.data){
+    meta.textContent='Radar indisponível agora.';
+    list.innerHTML='<div class="radar-empty">Não foi possível carregar data-radar/radar.json ('+
+      escHtml(R.error||'sem rede')+').<br><button class="pbtn" id="radarRetry" style="margin-top:8px">Tentar de novo</button></div>';
+    const rt=$('radarRetry');if(rt)rt.onclick=()=>ensureRadarData();
+    return;
+  }
+  const gen=new Date(R.data.generatedAt);
+  meta.textContent=R.data.total+' papéis · '+R.data.withData+' com dados · snapshot '+
+    gen.toLocaleString('pt-BR')+' · delay ~15 min';
+  const rows=RadarCore.filterRows(R.data,{tab:R.tab,q:R.q,liq:R.tab==='all'?0:R.liq,
+    maxPrice:R.maxPrice,weights:RadarCore.defaultWeights()});
+  let html='';
+  if(R.tab==='sub'){
+    const groups=RadarCore.groupBySector(rows);
+    html=groups.map(g=>'<div class="radar-sec">'+escHtml(g.sector)+' · '+g.rows.length+'</div>'+
+      g.rows.slice(0,5).map(radarRowHtml).join('')).join('');
+  }else{
+    html=rows.slice(0,R.tab==='all'?50:30).map(radarRowHtml).join('');
+    if(rows.length>(R.tab==='all'?50:30))
+      html+='<div class="rp-note">Mostrando os primeiros '+(R.tab==='all'?50:30)+' de '+rows.length+
+        '. Busque para filtrar ou abra a tela cheia.</div>';
+  }
+  list.innerHTML=html||'<div class="radar-empty">Nenhum papel passa nos filtros atuais.</div>';
+  list.querySelectorAll('[data-radar-t]').forEach(b=>b.onclick=()=>{
+    selectTicker(b.dataset.radarT);
+    renderRadarModule();
+  });
+}
+function bindRadarModule(){
+  document.querySelectorAll('[data-radar-tab]').forEach(b=>b.onclick=()=>{
+    state.radar.tab=b.dataset.radarTab;
+    if(state.radar.tab==='all')state.radar.liq=0,$('radarLiq').value='0';
+    renderRadarModule();});
+  $('radarSearch').addEventListener('input',e=>{state.radar.q=e.target.value;renderRadarModule();});
+  $('radarLiq').addEventListener('change',e=>{state.radar.liq=+e.target.value;renderRadarModule();});
+  $('radarMaxPrice').addEventListener('input',e=>{
+    state.radar.maxPrice=+e.target.value||20;renderRadarModule();});
+  const rb=$('radarTopBtn');
+  if(rb)rb.onclick=()=>setRightModule(state.rpModule==='radar'?'ordens':'radar');
+}
+
+function bindMesa(){
+  $('wlSelect').onchange=e=>setList(e.target.value,false);
+  $('wlClose').onclick=()=>{document.body.classList.remove('show-list');syncListBtn();
+    if(document.body.dataset.mobile==='lista'){document.body.dataset.mobile='grafico';syncMobileTabs();}};
+  $('listBtn').onclick=()=>{document.body.classList.toggle('show-list');syncListBtn();
+    if(document.body.classList.contains('show-list'))renderWatchlist();};
+  $('workspaceBtn').onclick=e=>{e.stopPropagation();
+    const m=$('workspaceMenu'),open=m.hidden;
+    if(open){m.innerHTML='<h3>Lista de papéis</h3>'+listNames().map(n=>
+      '<button class="menu-item" data-list="'+n+'"><span>'+(n==='Mais líquidos'?'Mercado · Mais líquidos':n)+'</span><span class="cnt">'+listTickers(n).length+' papéis</span></button>').join('');
+      m.querySelectorAll('[data-list]').forEach(b=>b.onclick=()=>{m.hidden=true;
+        $('workspaceBtn').setAttribute('aria-expanded','false');setList(b.dataset.list,true);});}
+    m.hidden=!open;$('workspaceBtn').setAttribute('aria-expanded',String(open));};
+  $('helpBtn').onclick=e=>{e.stopPropagation();const h=$('helpPop');h.hidden=!h.hidden;
+    $('helpBtn').setAttribute('aria-expanded',String(!h.hidden));};
+  $('addBtn').onclick=e=>{e.stopPropagation();const m=$('addMenu');if(m.hidden)openAddMenu();else closeAddMenu();};
+  $('tabAdd').onclick=()=>{$('search').focus();$('search').select();search($('search').value);};
+  $('componentsBtn').onclick=()=>{
+    if(innerWidth<=900){document.body.dataset.mobile='lista';syncMobileTabs();renderWatchlist();return;}
+    const off=document.body.classList.toggle('no-panels');
+    $('componentsBtn').setAttribute('aria-pressed',String(!off));resize();};
+  document.querySelectorAll('[data-mobile-tab]').forEach(b=>b.onclick=()=>{
+    const t=b.dataset.mobileTab;
+    if(t==='radar'||t==='boleta'){setRightModule(t==='radar'?'radar':'ordens');return;}
+    document.body.dataset.mobile=t;syncMobileTabs();
+    if(t==='lista')renderWatchlist();
+    if(t==='grafico')resize();});
+  $('eyeBtn').onclick=()=>toggleHideDrawings();
+  $('indTopBtn').onclick=e=>{e.stopPropagation();togglePanel('ind');};
+  $('stratTopBtn').onclick=e=>{e.stopPropagation();togglePanel('strat');};
+  $('candleBtn').onclick=()=>{state.candleStyle=state.candleStyle==='hollow'?'solid':'hollow';syncHead();draw();};
+  $('alertBtn').onclick=()=>{state.panel='settings';buildControls();
+    const p=$('sidePanel');if(p){const sub=p.querySelector('.sub');
+      if(sub)sub.textContent='Alertas de preço exigiriam cotação ao vivo — fora deste protótipo com delay. Abaixo, só ajustes de aparência.';}};
+  $('maxBtn').onclick=async()=>{
+    const on=document.body.classList.toggle('maximized');
+    $('maxBtn').setAttribute('aria-pressed',String(on));
+    try{
+      if(on&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();
+      else if(!on&&document.fullscreenElement)await document.exitFullscreen();
+    }catch(e){}
+    resize();};
+  document.addEventListener('fullscreenchange',()=>{
+    if(!document.fullscreenElement&&document.body.classList.contains('maximized')){
+      document.body.classList.remove('maximized');$('maxBtn').setAttribute('aria-pressed','false');resize();}});
+  $('rpToggle').onclick=()=>{
+    const rp=$('rightPanel'),collapsed=rp.classList.toggle('collapsed');
+    if(collapsed)rp.style.flexBasis='34px';
+    else applyRpWidth();
+    $('rpToggle').textContent=collapsed?'‹':'›';
+    $('rpToggle').setAttribute('aria-expanded',String(!collapsed));resize();};
+  document.querySelectorAll('[data-rp-tab]').forEach(b=>b.onclick=()=>{state.rpTab=b.dataset.rpTab;renderRightPanel();});
+  const setQty=v=>{state.qty=Math.max(1,Math.min(1000000,Math.round(v)||100));
+    $('qtyInput').value=state.qty;renderRightPanel();};
+  $('qtyMinus').onclick=()=>setQty(state.qty-100);
+  $('qtyPlus').onclick=()=>setQty(state.qty+100);
+  $('qtyInput').onchange=e=>setQty(+e.target.value);
+  document.querySelectorAll('#qtyChips button').forEach(b=>b.onclick=()=>setQty(+b.dataset.qty));
+  ['btnCM','btnVM','btnZerar','btnCancelar'].forEach(id=>{$(id).onclick=()=>{$('orderWarn').hidden=false;};});
+}
+
+(async()=>{
+  loadIndInstances();loadStratInstances();
+  try{state.panelPos=JSON.parse(localStorage.getItem('grafico-pro:painel')||'null');}catch(e){}
+  try{state.panelSize=JSON.parse(localStorage.getItem('grafico-pro:painel-tamanho')||'null');}catch(e){}
+  try{state.legendPos=JSON.parse(localStorage.getItem('grafico-pro:legenda')||'null');}catch(e){}
+  try{const po=JSON.parse(localStorage.getItem('grafico-pro:pattern-label')||'null');
+    if(po&&isFinite(po.x)&&isFinite(po.y))state.patternLabelOffset=po;}catch(e){}
+  try{const pls=JSON.parse(localStorage.getItem('grafico-pro:pattern-labels')||'null');
+    if(pls&&typeof pls==='object')Object.keys(pls).forEach(k=>{
+      const o=pls[k];
+      if(o&&isFinite(o.x)&&isFinite(o.y))setPatternLabelOff(k,o);});}catch(e){}
+  buildControls();bindMesa();bindInvestingUi();syncMobileTabs();bindLiveUi();bindRadarModule();
+  try{const savedMod=localStorage.getItem('grafico-pro:modulo-direito');
+    if(savedMod==='radar'||savedMod==='ordens')setRightModule(savedMod,{show:false});}catch(e){}
+  const trash=$('selTrash');
+  if(trash)trash.onclick=e=>{e.stopPropagation();deleteSelectedElement();};
+  syncSelTrash();
+  bindLegendDrag();bindDeskPanels();
+  const subBox=$('subControls');
+  if(subBox)subBox.addEventListener('pointermove',e=>{
+    if(!geom||subDragActive)return;
+    const r=$('wrap').getBoundingClientRect();
+    const pos={x:e.clientX-r.left,y:e.clientY-r.top};
+    state.cross=geom.idxAt(pos.x);state.crossY=pos.y;draw();
+  });
+  try{const r=await fetch('data-pro/index.json');state.index=await r.json();}catch(e){}
+  const _qt=new URLSearchParams(location.search).get('ticker');
+  await selectTicker(_qt?_qt.toUpperCase().replace(/[^A-Z0-9]/g,''):'PETR4');
+  renderWatchlist();renderTabs();renderRightPanel();
+  resize();
+})();

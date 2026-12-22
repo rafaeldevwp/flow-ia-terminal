@@ -3,16 +3,8 @@
    Shell/módulos: cache primeiro, atualizando em segundo plano.
    Dados (snapshot/Radar): stale-while-revalidate — abre instantâneo e
    offline com o último dado; a tela declara snapshot/delay/erro. */
-var CACHE = 'flow-ia-terminal-v1';
-var SHELL = [
-  '.', 'index.html', 'css/app.css', 'manifest.json', 'icons/icon.svg',
-  'js/main.js',
-  'js/modules/chart.js', 'js/modules/data.js', 'js/modules/indicators.js',
-  'js/modules/drawings.js', 'js/modules/patterns.js',
-  'js/modules/strategies.js', 'js/modules/radar.js',
-  'js/modules/boleta.js', 'js/modules/state.js',
-  'data-pro/index.json', 'data-radar/radar.json'
-];
+var CACHE = 'flow-ia-terminal-v2';
+var SHELL = [".", "index.html", "radar.html", "css/app.css", "manifest.json", "icons/icon.svg", "js/vendor/indicators.js", "js/vendor/strategies.js", "js/vendor/engine.js", "js/vendor/radar-core.js", "js/modules/01-core.js", "js/modules/02-indicators.js", "js/modules/03-data-live.js", "js/modules/04-drawings-render.js", "js/modules/05-interaction.js", "js/modules/06-controls-patterns.js", "js/modules/07-patterns-panel.js", "js/modules/08-strategies.js", "js/modules/09-panels.js", "js/modules/10-investing.js", "js/modules/11-search-desk.js", "js/modules/12-radar-boot.js", "data-pro/index.json", "data-radar/radar.json"];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); })
