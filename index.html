@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="description" content="Flow.IA Terminal — gráfico B3 modular com dados reais Yahoo (delay ~15 min), indicadores, desenhos, Radar e boleta paper.">
+<title>Flow.IA Terminal — Gráfico B3</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><strong>Flow.IA</strong><span>Terminal</span></div>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="Buscar papel (ex.: PETR4, vale, banco…)"
+           autocomplete="off" aria-label="Buscar papel">
+    <div id="searchResults" class="search-results" hidden></div>
+  </div>
+  <nav id="tfs" class="tfs" aria-label="Tempo gráfico"></nav>
+  <div class="quote" id="quote" aria-live="polite"></div>
+  <span id="delayBadge" class="badge snap"
+        title="Dados reais do Yahoo Finance com delay de ~15 minutos. Não é tempo real.">SNAPSHOT · DELAY ~15 MIN</span>
+  <span id="candleCountdown" class="countdown" title="Tempo até fechar o candle corrente"></span>
+  <button id="installBtn" class="btn ghost" type="button" hidden>Instalar app</button>
+</header>
+
+<div class="layout">
+  <main class="stage">
+    <div class="toolbar" role="toolbar" aria-label="Ferramentas de desenho">
+      <div id="tools" class="tools"></div>
+      <span class="toolbar-sep"></span>
+      <button id="deleteDrawing" class="btn ghost" type="button" disabled>Excluir desenho</button>
+      <button id="clearDrawings" class="btn ghost" type="button">Limpar desenhos</button>
+      <span class="toolbar-sep"></span>
+      <label class="live-ctl">Auto
+        <select id="liveInterval" aria-label="Intervalo de atualização automática">
+          <option value="0">desligado</option>
+          <option value="30">30s</option>
+          <option value="60">1 min</option>
+          <option value="300">5 min</option>
+        </select>
+      </label>
+      <button id="liveRefresh" class="btn ghost" type="button"
+              title="Atualizar agora (Yahoo, delay ~15 min)">↻ Atualizar</button>
+      <span id="liveStatus" class="live-status"></span>
+    </div>
+
+    <section class="chart-wrap">
+      <canvas id="chart" aria-label="Gráfico de candles"></canvas>
+      <div id="chartMsg" class="chart-msg" hidden></div>
+      <div id="ohlc" class="ohlc"></div>
+    </section>
+
+    <p id="status" class="status"></p>
+
+    <section class="indicators panel">
+      <div class="panel-head">
+        <h2>Indicadores</h2>
+        <div class="add-ind">
+          <select id="addIndType" aria-label="Tipo de indicador"></select>
+          <button id="addInd" class="btn" type="button">+ Adicionar</button>
+        </div>
+      </div>
+      <div id="indList" class="ind-list"></div>
+    </section>
+
+    <section class="future panel">
+      <div class="panel-head"><h2>Padrões · Estratégias</h2></div>
+      <div id="patternsBox"></div>
+      <div id="strategiesBox"></div>
+    </section>
+  </main>
+
+  <aside class="side">
+    <div class="side-tabs" role="tablist" aria-label="Bloco direito">
+      <button id="tabRadar" type="button" role="tab">Radar</button>
+      <button id="tabBoleta" type="button" role="tab">Boleta paper</button>
+    </div>
+    <section id="radarPane">
+      <div class="radar-filters">
+        <input id="radarQ" type="search" placeholder="Filtrar no Radar…" aria-label="Filtrar no Radar">
+        <select id="radarType" aria-label="Tipo de ativo">
+          <option value="">Todos os tipos</option>
+          <option value="stock">Ações</option>
+          <option value="bdr">BDRs</option>
+          <option value="fii">FIIs</option>
+          <option value="etf">ETFs</option>
+          <option value="unit">Units</option>
+        </select>
+        <select id="radarLiq" aria-label="Liquidez mínima">
+          <option value="0">Qualquer liquidez</option>
+          <option value="1000000">≥ R$ 1 mi/dia</option>
+          <option value="5000000">≥ R$ 5 mi/dia</option>
+          <option value="20000000">≥ R$ 20 mi/dia</option>
+        </select>
+      </div>
+      <p id="radarMeta" class="muted"></p>
+      <div id="radarList" class="radar-list"><p class="muted">Carregando Radar…</p></div>
+    </section>
+    <section id="boletaPane" hidden>
+      <div id="boletaBox"></div>
+    </section>
+  </aside>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

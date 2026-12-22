@@ -1,0 +1,11 @@
+{
+  "description": "Flow.IA Terminal — gráfico B3 modular (fase 1). Sem build: ES modules direto no navegador.",
+  "name": "flow-ia-terminal",
+  "private": true,
+  "scripts": {
+    "serve": "python3 -m http.server 8765",
+    "test": "node --test tests/*.test.js"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
