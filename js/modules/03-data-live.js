@@ -307,7 +307,8 @@ function bindLiveUi(){
 
 function updateStatus(){
   const b=state.bars,last=b[b.length-1];
-  if(last){const chg=(last.c/last.o-1)*100;
+  if(last){const dq=(typeof quoteOf==='function')?quoteOf(state.ticker):null;
+    const chg=dq&&dq.chg!=null?dq.chg:(last.c/last.o-1)*100;
     $('quote').innerHTML='<span class="qt">'+state.ticker+'</span><span class="qp">R$ '+fmt(last.c)+'</span><span class="qc" style="color:'+(chg>=0?'#16C784':'#FF3B5C')+'">'+(chg>=0?'+':'')+fmt(chg)+'%</span>';}
   else $('quote').innerHTML='<span class="qt">'+state.ticker+'</span>';
   const ok=state.index?state.index.withData.length:0,total=state.index?state.index.tickers.length:0;

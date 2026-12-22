@@ -532,3 +532,87 @@ footer#status b{color:var(--txt)}
   .panel-scroll{max-height:calc(92dvh - 24px)}
   #mobileTabs button{min-height:46px}
 }
+
+/* ============ REGRESSÃO MOBILE v2 — correções do teste real 360/390 ============ */
+@media(max-width:900px){
+  /* +Adicionar acessível (módulos Radar/Ordens) como botão + */
+  #addBtn{display:flex;width:44px;height:44px;min-height:44px;padding:0;justify-content:center;font-size:0;flex:0 0 auto}
+  #addBtn::after{content:'+';font-size:24px;font-weight:700;line-height:1}
+  a.back{display:none}
+  /* cabeçalho do gráfico em 2 linhas: TFs SEMPRE visíveis, sem rolagem escondida */
+  #chartHead .row2{flex-wrap:wrap;overflow:visible;min-height:0;row-gap:4px;padding:4px 0 6px}
+  .tfs{order:1;flex:1 1 auto}
+  .tfs button{flex:1;min-width:0;height:46px}
+  #candleClock{order:2;align-self:center}
+  #liveRefreshBtn{order:3}
+  #indTopBtn{order:4;flex:1 1 30%}
+  #stratTopBtn{order:5;flex:1 1 30%}
+  #radarTopBtn{order:6;flex:1 1 22%}
+  #liveInterval{order:7;flex:0 1 92px}
+  #candleBtn,#alertBtn,#eyeBtn,#compareBtn,#chartTypeBtn,#snapshotBtn,#maxBtn{order:8}
+  #compareTag{order:9}
+  /* legenda compacta: não cobre o gráfico */
+  #legend{left:62px!important;max-width:calc(100% - 132px);max-height:76px;overflow-y:auto;scrollbar-width:none;font-size:10px;line-height:1.45}
+  #legend::-webkit-scrollbar{display:none}
+  /* toolrail mais estreita e sem passar do gráfico */
+  #toolrail{width:50px;left:4px;top:4px;max-height:calc(100% - 8px)}
+  .toolbtn{width:44px;height:46px;min-height:46px}
+  /* cabeçalho do painel inferior compacto, sem quebrar nome */
+  .sub-head{left:58px;max-width:calc(100% - 128px);flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+  .sub-head .grip{display:none}
+  .sub-head button{width:38px;height:38px}
+  /* lixeira não cobre a dica da ferramenta */
+  #selTrash{bottom:72px;max-width:calc(100% - 16px)}
+  #toolHint{bottom:12px;max-width:calc(100% - 70px);margin-left:56px}
+  /* painel bottom sheet de verdade (elemento agora no body) */
+  #sidePanel{box-shadow:0 -18px 48px #000C}
+  .panel-scroll{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  /* range/replay: Replay visível sem rolar até o fim */
+  #rangeBar{scroll-snap-type:x proximity}
+  #rangeBar button{scroll-snap-align:start}
+  #replayBtn{order:-1;border:1px solid var(--line)!important;margin-right:6px}
+  /* status legível em 1 linha com o essencial */
+  footer#status{font-size:10px}
+}
+@media(max-width:480px){
+  .badge{max-width:76px;font-size:8.5px}
+  #candleClock{font-size:11px;padding:7px 6px}
+  #indTopBtn,#stratTopBtn{font-size:13px;padding:0 8px}
+  #radarTopBtn{font-size:13px;padding:0 8px}
+}
+@media(max-width:900px){
+  /* cabeçalho em 3 linhas enxutas: gráfico volta a dominar */
+  #chartHead .row1{min-height:42px}
+  #chartHead .row2{row-gap:3px;padding:3px 0 5px}
+  .tfs{order:1;flex:1 1 auto}
+  .tfs button{height:44px}
+  #liveRefreshBtn{order:2}
+  #indTopBtn{order:3;flex:1 1 30%;min-height:44px}
+  #stratTopBtn{order:4;flex:1 1 30%;min-height:44px}
+  #radarTopBtn{order:5;flex:1 1 22%;min-height:44px}
+  #candleClock{order:6;flex:1 1 84px;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:center;align-self:center}
+  #liveInterval{order:7;flex:0 0 84px;height:44px}
+  #eyeBtn{order:8}#compareBtn{order:9}#chartTypeBtn{order:10}
+  #candleBtn,#alertBtn,#snapshotBtn,#maxBtn{display:none}
+  .iconbtn{width:44px;height:44px}
+  .sub-head button{width:40px;height:40px}
+}
+@media(max-width:900px){
+  #candleClock{flex:1 1 70px}
+  #liveInterval{flex:0 0 78px}
+}
+@media(max-width:900px){
+  #candleClock{flex:1 1 118px;font-size:11px}
+  #liveInterval{flex:0 0 74px}
+  #eyeBtn,#compareBtn,#chartTypeBtn{width:42px;height:44px}
+  /* legenda não rouba toque de desenho/pan no celular */
+  #legend{pointer-events:none}
+  #legend .legend-chip{pointer-events:none}
+}
+@media(max-width:900px){
+  /* popovers dentro do header: fixed para o bottom sheet ancorar na tela */
+  .popover{position:fixed}
+  #chartHead .row2{row-gap:2px}
+}
+/* status ao vivo não empurra botões para fora (desktop) */
+#liveStatus{max-width:340px;overflow:hidden;text-overflow:ellipsis}

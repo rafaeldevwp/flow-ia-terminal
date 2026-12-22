@@ -189,8 +189,11 @@ function draw(){
     if(state.showGrid){ctx.strokeStyle='#16283F';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(plotW,y);ctx.stroke();}
     ctx.fillStyle='#8A94A8';ctx.fillText(fmt(p),plotW+6,y+4);}
   /* eixo data */
-  ctx.textAlign='center';const every=Math.max(1,Math.ceil(n/6));
-  for(let i=start;i<end;i+=every){ctx.fillStyle='#5B6B84';ctx.fillText(fmtDate(bars[i].t,state.tf),X(i),mainH+15);}
+  ctx.textAlign='center';const mob=W<=900;
+  const every=Math.max(1,Math.ceil(n/(mob?3.2:6)));
+  for(let i=start;i<end;i+=every){const x=X(i);if(mob&&x<74)continue;
+    ctx.fillStyle='#5B6B84';
+    ctx.fillText(mob?fmtDate(bars[i].t,'1d'):fmtDate(bars[i].t,state.tf),x,mainH+15);}
   /* volume */
   if(volInst&&vmax>0)for(let i=start;i<end;i++){const b=bars[i],h=b.v/vmax*volH;
     ctx.fillStyle=b.c>=b.o?'#7DD3FC55':'#2E7CD655';ctx.fillRect(X(i)-bw/2,mainH-h,bw,h);}
@@ -292,7 +295,7 @@ function draw(){
   state.indInstances.filter(x=>x.visible).forEach(inst=>{
     const calc=IND_CALC[inst.uid];if(!calc)return;
     const ln=(calc.lines||[])[0]||(calc.dots?{arr:calc.dots.arr,label:calc.dots.label}:null);
-    const val=ln&&ln.arr[ci]!=null?' '+fmt(ln.arr[ci]):'';
+    const val=ln&&ln.arr[ci]!=null?' '+(Math.abs(ln.arr[ci])>=10000?fmtVol(ln.arr[ci]):fmt(ln.arr[ci])):'';
     indTxt+='<span class="legend-chip'+(isSel('indicator',inst.uid)?' sel':'')+
       '" data-sel-kind="indicator" data-sel-uid="'+inst.uid+
       '" title="Clique para selecionar · Delete exclui" style="color:'+inst.color+'">'+

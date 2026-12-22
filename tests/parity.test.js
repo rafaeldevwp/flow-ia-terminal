@@ -38,9 +38,9 @@ test('dados: índice de líquidos e radar presentes', () => {
   assert.ok((radar.rows || []).length > 1000, 'linhas radar');
 });
 
-test('sw cache v3 lista todos os módulos', () => {
+test('sw cache v4 lista todos os módulos', () => {
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v3/);
+  assert.match(sw, /flow-ia-terminal-v4/);
   for (const m of modules) assert.ok(sw.includes('js/modules/' + m), m);
 });
 
@@ -53,4 +53,18 @@ test('mobile UX: abas inferiores, bottom sheet, toque longo', () => {
   assert.ok(allJs.includes('bottom sheet fixo'), 'painel bottom sheet no celular');
   const radar = read('radar.html');
   assert.ok(radar.includes('tr.row{background:var(--panel)'), 'radar vira cards no celular');
+});
+
+test('regressão mobile: painel fora do toolrail, TFs visíveis, +Adicionar', () => {
+  const css = read('css/app.css');
+  for (const m of ['REGRESSÃO MOBILE v2','#addBtn{display:flex;width:44px',
+                   '#chartHead .row2{flex-wrap:wrap;overflow:visible',
+                   '.popover{position:fixed}','#legend{pointer-events:none}'])
+    assert.ok(css.includes(m), 'css regressão faltando: ' + m);
+  assert.ok(allJs.includes('document.body.appendChild(sp)'),
+    'sidePanel precisa viver no body (backdrop-filter do rail prendia em 54px)');
+  assert.ok(!allJs.includes('<div id="sidePanel"'),
+    'sidePanel não pode nascer dentro do toolrail');
+  assert.ok(allJs.includes("state.tool==='cursor'||state.tool==='hand'"),
+    'legenda não seleciona indicador com ferramenta de desenho ativa');
 });

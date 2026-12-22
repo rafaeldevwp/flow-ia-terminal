@@ -187,7 +187,7 @@ function bindLegendDrag(){
   apply();
   el.addEventListener('pointerdown',e=>{
     const chip=e.target.closest?e.target.closest('[data-sel-kind]'):null;
-    if(chip){e.preventDefault();e.stopPropagation();
+    if(chip&&(state.tool==='cursor'||state.tool==='hand')){e.preventDefault();e.stopPropagation();
       const kind=chip.dataset.selKind;
       selectElement(kind==='compare'?{kind}:{kind,uid:chip.dataset.selUid});
       return;}
@@ -318,6 +318,7 @@ function renderPanel(){
   if(!state.panel){panel.hidden=true;panel.innerHTML='';return;}
   panel.hidden=false;
   const rr=$('toolrail').getBoundingClientRect();
+  if(innerWidth<=900){panel.style.left='';panel.style.top='';panel.style.width='';panel.style.height='';}
   if(state.panelPos){panel.style.left=Math.max(4,Math.min(innerWidth-120,state.panelPos.x))+'px';
     panel.style.top=Math.max(4,Math.min(innerHeight-80,state.panelPos.y))+'px';}
   else{panel.style.left=Math.min(rr.right+8,Math.max(8,innerWidth-340))+'px';

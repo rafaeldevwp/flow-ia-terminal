@@ -77,7 +77,7 @@ function toggleReplayPlay(){
 function updateCountdown(){
   const inf=CandleClock.info(state.tf,Date.now()),lab=CandleClock.label(inf);
   const chip=$('candleClock');
-  if(chip){chip.textContent=lab.chip;
+  if(chip){chip.textContent=innerWidth<=900?lab.chip.replace('mercado fechado · abre em ','⏱ abre ').replace('mercado fechado · semana fecha em ','⏱ semana ').replace(' p/ fechar o candle ',' ⏱ ').replace(' p/ fechar o dia',' ⏱ dia').replace(' p/ fechar a semana',' ⏱ semana'):lab.chip;
     chip.classList.toggle('closed',inf.status==='closed');}
   const tag=$('candleClockTag');
   if(tag){tag.textContent=lab.tag;

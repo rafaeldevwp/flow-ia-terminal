@@ -385,7 +385,11 @@ function buildControls(){
     railBtn('clear','Limpar desenhos…',{danger:true,attrs:'id="clearDraw"',disabled:!nd})+
     '<div class="spacer"></div>'+
     railBtn('gear','Ajustes do gráfico',{on:state.panel==='settings',pressed:state.panel==='settings',attrs:'id="gearBtn" aria-haspopup="true" aria-expanded="'+(state.panel==='settings')+'"'})+
-    '<div id="sidePanel" hidden></div>';
+    '';
+  /* painel FORA do toolrail: backdrop-filter/overflow do rail prendia o fixed em 54px no celular */
+  let sp=document.getElementById('sidePanel');
+  if(!sp){sp=document.createElement('div');sp.id='sidePanel';sp.hidden=true;}
+  document.body.appendChild(sp);
   rail.querySelectorAll('[data-toolcat]').forEach(b=>b.onclick=e=>{e.stopPropagation();openToolMenu(b);});
   const patBtn=rail.querySelector('[data-patterns]');if(patBtn)patBtn.onclick=e=>{e.stopPropagation();openPatterns();};
   rail.querySelectorAll('[data-tool]:not([data-toolcat])').forEach(b=>b.onclick=()=>selectTool(b.dataset.tool));
