@@ -37,7 +37,31 @@ tr.row{cursor:pointer}tr.row:hover{background:var(--panel2)}
 .sectorTitle{margin:20px 0 8px;font-size:18px}.sectorTitle span{color:var(--mut);font-size:13px;font-weight:400}
 .note{background:#1c1607;border:1px solid #92600a;color:#fcd34d;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:13px}
 footer{color:var(--mut);font-size:12px;padding:18px 14px;max-width:1240px;margin:auto}
-@media(max-width:760px){.hideM{display:none}th,td{padding:8px 6px}.name{max-width:150px}}
+@media(max-width:760px){
+  .hideM{display:none}
+  body{font-size:15px}header{padding:10px 10px 8px;padding-top:calc(10px + env(safe-area-inset-top))}
+  h1{font-size:19px}.badge{margin-left:4px}
+  nav{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  nav button,nav a{min-height:52px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px}
+  main{padding:10px 10px calc(20px + env(safe-area-inset-bottom))}
+  .controls{grid-template-columns:1fr 1fr;padding:10px}
+  .controls input,.controls select{min-height:52px}
+  .kpis{grid-template-columns:1fr 1fr}
+  .weights{grid-template-columns:1fr}
+  .weights input[type=range]{min-height:44px;width:100%}
+  /* tabela vira cards empilhados, sem rolagem horizontal */
+  table,thead,tbody,tr,td{display:block;width:100%}
+  table{background:transparent;border:0;border-radius:0;overflow:visible}
+  thead{display:none}
+  tr.row{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;min-height:56px}
+  td{border:0;padding:3px 0;text-align:left}
+  td:first-child{padding-bottom:6px}
+  .tick{font-size:18px}.name{max-width:none}
+  .score{font-size:16px;padding:5px 12px}
+  .reasons{max-width:none;font-size:13px}
+  .levels{white-space:normal;font-size:13px;line-height:1.7}
+  .sectorTitle{font-size:17px}
+}
 </style>
 </head>
 <body>

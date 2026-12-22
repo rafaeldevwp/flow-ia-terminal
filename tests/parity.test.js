@@ -38,8 +38,19 @@ test('dados: índice de líquidos e radar presentes', () => {
   assert.ok((radar.rows || []).length > 1000, 'linhas radar');
 });
 
-test('sw cache v2 lista todos os módulos', () => {
+test('sw cache v3 lista todos os módulos', () => {
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v2/);
+  assert.match(sw, /flow-ia-terminal-v3/);
   for (const m of modules) assert.ok(sw.includes('js/modules/' + m), m);
+});
+
+test('mobile UX: abas inferiores, bottom sheet, toque longo', () => {
+  const css = read('css/app.css');
+  for (const m of ['MOBILE-FIRST UX','#mobileTabs{order:3','#sidePanel{left:0!important',
+                   'env(safe-area-inset-bottom)','min-height:54px','font-size:16px'])
+    assert.ok(css.includes(m), 'css mobile faltando: ' + m);
+  assert.ok(allJs.includes("drag.mode='inspect'"), 'crosshair por toque longo');
+  assert.ok(allJs.includes('bottom sheet fixo'), 'painel bottom sheet no celular');
+  const radar = read('radar.html');
+  assert.ok(radar.includes('tr.row{background:var(--panel)'), 'radar vira cards no celular');
 });

@@ -89,6 +89,7 @@ function renderIndCfgPanel(panel){
   $('cfgRemove').onclick=()=>{state.panel='ind';deleteIndicator(inst.uid);};
 }
 function makePanelDraggable(panel){
+  if(innerWidth<=900)return; /* celular: bottom sheet fixo, sem arrastar */
   const head=panel.querySelector('h2');
   if(state.panelSize){
     panel.style.width=DragCore.clamp(state.panelSize.w,240,Math.max(260,innerWidth-16))+'px';
@@ -154,6 +155,7 @@ function makePanelDraggable(panel){
 }
 /* menus flutuantes arrastáveis pelo título */
 function makeMenuDraggable(m){
+  if(innerWidth<=900)return; /* celular: menu é bottom sheet */
   const head=m.querySelector('h3');if(!head)return;
   head.title='Arraste para mover';
   head.addEventListener('pointerdown',e=>{
@@ -189,6 +191,7 @@ function bindLegendDrag(){
       const kind=chip.dataset.selKind;
       selectElement(kind==='compare'?{kind}:{kind,uid:chip.dataset.selUid});
       return;}
+    if(innerWidth<=900)return; /* celular: legenda fixa, não rouba o pan */
     e.preventDefault();e.stopPropagation();
     try{el.setPointerCapture(e.pointerId);}catch(err){}
     const wrap=$('wrap').getBoundingClientRect();

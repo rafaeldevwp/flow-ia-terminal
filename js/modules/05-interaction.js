@@ -1,5 +1,6 @@
 /* ---------- interação ---------- */
-const pointers=new Map();let drag=null,pinch=null,dragDraw=null,dragLabel=null;
+const pointers=new Map();let drag=null,pinch=null,dragDraw=null,dragLabel=null,longPressTimer=null;
+function clearLongPress(){if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=null;}}
 function evPos(e){const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
 function pointAt(pos){
   const fi=geom.idxFloatAt(pos.x);
@@ -220,6 +221,7 @@ cv.addEventListener('pointerdown',e=>{
   const pos=evPos(e);pointers.set(e.pointerId,pos);
   state.cross=geom.idxAt(pos.x);state.crossY=pos.y;
   if(pointers.size===2){
+    clearLongPress();
     const[a,b]=[...pointers.values()];
     pinch={d:Math.hypot(a.x-b.x,a.y-b.y),count:state.view.count,
       midX:(a.x+b.x)/2,end:state.view.end};
@@ -322,6 +324,18 @@ cv.addEventListener('pointerdown',e=>{
     center:state.priceScale.center!=null?state.priceScale.center:(geom.lo+geom.hi)/2,
     origCenter:state.priceScale.center,
     range:geom.hi-geom.lo,priceH:geom.priceH};
+  /* toque longo (celular): vira crosshair de inspeção, sem pan */
+  if(e.pointerType==='touch'){
+    clearLongPress();
+    longPressTimer=setTimeout(()=>{
+      longPressTimer=null;
+      if(drag&&drag.mode==='pan'&&!drag.moved&&pointers.size===1){
+        drag.mode='inspect';
+        if(navigator.vibrate)navigator.vibrate(12);
+        draw();
+      }
+    },380);
+  }
   setCursor(pos);draw();
 });
 cv.addEventListener('pointermove',e=>{
@@ -379,6 +393,8 @@ cv.addEventListener('pointermove',e=>{
     setCursor(pos);draw();return;
   }
   if(drag){
+    if(drag.mode==='inspect'){draw();return;}
+    if(!drag.moved&&Math.hypot(pos.x-drag.x,pos.y-drag.y)>10)clearLongPress();
     if(!drag.moved&&!DragCore.passedThreshold(
         pos.x-drag.x,pos.y-drag.y,drag.pointerType)){draw();return;}
     drag.moved=true;
@@ -406,6 +422,7 @@ cv.addEventListener('pointermove',e=>{
   draw();
 });
 const endPointer=e=>{
+  clearLongPress();
   pointers.delete(e.pointerId);
   if(pointers.size<2)pinch=null;
   if(state.freehand){
