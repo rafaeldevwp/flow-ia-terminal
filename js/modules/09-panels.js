@@ -501,7 +501,8 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('search').focus();$('search').select();search($('search').value);}
   else if(e.key==='Enter'&&state.pending&&toolDef(state.pending.type).points==='path'&&
       !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();finishPendingDrawing();}
-  else if(e.key==='Escape'){closePanel();closeMenus();closePopovers();hideResults();
+  else if(e.key==='Escape'){closePanel();closeMenus();closePopovers();
+    if(typeof closeAddMenu==='function')closeAddMenu();hideResults();
     if(document.body.classList.contains('maximized')){
       document.body.classList.remove('maximized');
       const mb=$('maxBtn');if(mb)mb.setAttribute('aria-pressed','false');

@@ -457,7 +457,9 @@ const WarrenCore=(()=>{
     if(/(cenario|otimista|pessimista|e se|romper|perder)/.test(s))return'cenarios';
     if(/(risco|invalid|perigo|errado)/.test(s))return'riscos';
     if(/(estrategia|sinal|armada|coloracao)/.test(s))return'estrategias';
-    return'analise';
+    if(/(analis|grafico|resumo|visao geral|leitura|o que (voce|vc) (ve|acha))/.test(s))
+      return'analise';
+    return'desconhecida';
   }
   function sectionLines(a,id){const s=(a.sections||[]).find(x=>x.id===id);
     return s?s.lines.filter(Boolean):[];}
@@ -474,6 +476,13 @@ const WarrenCore=(()=>{
         a.summary,
         ...sectionLines(a,'plano'),
         'Se for testar, que seja em paper, com a regra congelada e stop definido antes da entrada.']};
+    if(intent==='desconhecida')return{intent,title:'Não entendi a pergunta',
+      lines:['Não entendi — eu leio os candles reais carregados e respondo sobre '+
+        'tendência, suporte/resistência, padrão, plano paper (gatilho/stop/alvos), '+
+        'volume/fluxo, momentum (RSI/MACD/ADX), cenários, riscos, estratégias no '+
+        'gráfico e comparação entre tempos gráficos.',
+        'Toque numa pergunta rápida abaixo ou reformule, ex.: “onde estão suporte e resistência?”',
+        'Resumo rápido enquanto isso: '+a.summary]};
     const map={tendencia:['tendencia','Tendência e estrutura'],
       niveis:['niveis','Suporte e resistência'],padrao:['padrao','Padrão gráfico'],
       plano:['plano','Plano geométrico (estudo/paper)'],volume:['volume','Volume e fluxo'],
@@ -711,8 +720,25 @@ const WarrenCore=(()=>{
 const WARREN_QUICK=['Analise este gráfico','Está em tendência?',
   'Onde estão suporte e resistência?','Qual o padrão?','Vale comprar agora?',
   'Monte um plano paper','Compare os tempos gráficos'];
-const warrenState={msgs:{},key:'',analysis:null,draft:'',busy:false,loaded:false,
-  density:'simples',clearedKey:'',drawPrefsLoaded:false};
+const warrenState={msgs:{},key:'',analysis:null,draft:'',drafts:{},busy:false,
+  loaded:false,density:'simples',clearedKey:'',clearedKeys:{},
+  drawPrefsLoaded:false};
+function warrenClearedFor(ctxKey){
+  const parts=String(ctxKey||'').split('|');
+  return warrenState.clearedKeys[parts[0]+'|'+parts[1]]===ctxKey||
+    warrenState.clearedKey===ctxKey;
+}
+function warrenMarkCleared(ctxKey){
+  if(!ctxKey)return;
+  const parts=String(ctxKey).split('|');
+  warrenState.clearedKeys[parts[0]+'|'+parts[1]]=ctxKey;
+  warrenState.clearedKey=ctxKey;
+}
+function warrenUnmarkCleared(ctxKey){
+  const parts=String(ctxKey||'').split('|');
+  delete warrenState.clearedKeys[parts[0]+'|'+parts[1]];
+  if(warrenState.clearedKey===ctxKey)warrenState.clearedKey='';
+}
 function warrenLoadMsgs(){
   if(warrenState.loaded)return;warrenState.loaded=true;
   try{const o=JSON.parse(localStorage.getItem('flowia:warren:msgs')||'{}');
@@ -779,11 +805,19 @@ function warrenLoadDrawPrefs(){
   if(warrenState.drawPrefsLoaded)return;warrenState.drawPrefsLoaded=true;
   try{const o=JSON.parse(localStorage.getItem('flowia:warren:drawprefs')||'{}');
     if(o.density==='completa'||o.density==='simples')warrenState.density=o.density;
-    if(o.clearedKey)warrenState.clearedKey=o.clearedKey;}catch(e){}
+    if(o.clearedKey)warrenState.clearedKey=o.clearedKey;
+    if(o.clearedKeys&&typeof o.clearedKeys==='object')
+      Object.entries(o.clearedKeys).slice(-40).forEach(([k,v])=>{
+        if(typeof v==='string')warrenState.clearedKeys[k]=v;});
+    if(o.drafts&&typeof o.drafts==='object')
+      Object.entries(o.drafts).slice(-12).forEach(([k,v])=>{
+        if(typeof v==='string')warrenState.drafts[k]=v.slice(0,240);});
+  }catch(e){}
 }
 function warrenSaveDrawPrefs(){
   safeSet('flowia:warren:drawprefs',{density:warrenState.density,
-    clearedKey:warrenState.clearedKey},'as preferências do Warren');
+    clearedKey:warrenState.clearedKey,clearedKeys:warrenState.clearedKeys,
+    drafts:warrenState.drafts},'as preferências do Warren');
 }
 function warrenGroupDrawings(){
   return state.drawings.filter(d=>WarrenCore.isWarrenDrawing(d));
@@ -813,15 +847,25 @@ function warrenApplyDrawings(a,opts){
     d.warrenAnalysisKey===a.contextKey);
   if(sameContext&&!opts.force)
     return{drawings:existing,restored:true,summary:warrenDrawSummary(existing)};
-  if(!opts.force&&warrenState.clearedKey===a.contextKey)
+  if(!opts.force&&warrenClearedFor(a.contextKey))
     return{drawings:[],cleared:true,summary:''};
-  const fresh=WarrenCore.buildDrawings(a,state.bars,{
+  let fresh=WarrenCore.buildDrawings(a,state.bars,{
     density:warrenState.density,createdAt:Date.now()});
-  if(!fresh.length)return null;
+  /* desenho fixado como do usuário ocupa o mesmo papel (role) e
+     preços: redesenhar não cria cópia por cima dele */
+  const fixedRoles=new Set(state.drawings
+    .filter(d=>d.fixedFromWarren&&d.warrenRole&&
+      d.warrenTicker===a.ticker&&d.warrenTf===(a.tf||a.tfLabel))
+    .map(d=>d.warrenRole));
+  if(fixedRoles.size)
+    fresh=fresh.filter(d=>!fixedRoles.has(d.warrenRole));
+  if(!fresh.length)
+    return{drawings:[],fixed:true,
+      summary:'Os desenhos desta análise já estão fixados como seus — nada duplicado.'};
   if(opts.undo!==false)pushUndo();
   state.drawings=WarrenCore.replaceWarrenGroup(state.drawings,fresh);
   state.hideDrawings=false;
-  warrenState.clearedKey='';warrenSaveDrawPrefs();
+  warrenUnmarkCleared(a.contextKey);warrenSaveDrawPrefs();
   /* projeção do painel Padrões duplicaria a do grupo Warren */
   if(fresh.some(d=>d.warrenRole==='pattern')&&state.patternSel>=0){
     state.patternSel=-1;
@@ -866,7 +910,7 @@ function warrenClearDrawings(){
   pushUndo();
   state.drawings=WarrenCore.clearWarrenGroup(state.drawings);
   if(state.selEl&&state.selEl.kind==='drawing'){state.selEl=null;state.selDraw=-1;}
-  warrenState.clearedKey=warrenState.analysis?warrenState.analysis.contextKey:'';
+  warrenMarkCleared(warrenState.analysis?warrenState.analysis.contextKey:'');
   warrenSaveDrawPrefs();saveDrawings();syncSelTrash();draw();
   warrenSyncDrawButtons();
   warrenPush('assistant','Desenhos do Warren',[
@@ -877,7 +921,7 @@ function warrenFixDrawings(){
   const group=warrenGroupDrawings();if(!group.length)return;
   pushUndo();
   state.drawings=WarrenCore.fixWarrenGroup(state.drawings);
-  warrenState.clearedKey=warrenState.analysis?warrenState.analysis.contextKey:'';
+  warrenMarkCleared(warrenState.analysis?warrenState.analysis.contextKey:'');
   warrenSaveDrawPrefs();saveDrawings();draw();warrenSyncDrawButtons();
   warrenPush('assistant','Desenhos fixados',[
     'Fixei os '+group.length+' desenho(s) como seus: reanalisar não vai '+
@@ -955,9 +999,19 @@ async function warrenCompareTfs(){
        'Tempos gráficos divididos — contexto sem consenso.')
       :'Nenhum TF com candles suficientes para comparar.']);
 }
+function warrenSyncBusy(){
+  const btn=$('warrenSend'),input=$('warrenInput');
+  if(btn){btn.disabled=warrenState.busy;
+    btn.textContent=warrenState.busy?'Analisando…':'Enviar';}
+  if(input)input.setAttribute('aria-busy',String(warrenState.busy));
+  document.querySelectorAll('[data-warren-q]').forEach(b=>{
+    b.disabled=warrenState.busy;});
+}
 async function warrenAsk(q){
-  q=String(q||'').trim();if(!q||warrenState.busy)return;
-  warrenState.busy=true;
+  q=String(q||'').trim();if(!q)return;
+  if(warrenState.busy){
+    showToast('Warren IA ainda está analisando — aguarde a resposta.');return;}
+  warrenState.busy=true;warrenSyncBusy();
   try{
     warrenPush('user','',[q]);
     const a=warrenState.key===warrenCtxKey()&&warrenState.analysis
@@ -972,7 +1026,7 @@ async function warrenAsk(q){
       warrenSyncDrawButtons();
     }
     warrenPush('assistant',ans.title,lines);
-  }finally{warrenState.busy=false;}
+  }finally{warrenState.busy=false;warrenSyncBusy();}
 }
 function warrenApplyIndicators(){
   const wanted=[['ema',8],['ema',21],['ema',80],['vwap',null],['rsi',14],['macd',null]];
@@ -1074,8 +1128,11 @@ function renderWarrenPanel(panel){
       state.bars.length+' candles neste TF · projeção geométrica não é garantia · '+
       'validação é paper com regra congelada.</div>';
   const input=$('warrenInput');
-  if(input){input.value=warrenState.draft||'';
-    input.addEventListener('input',()=>{warrenState.draft=input.value;});}
+  if(input){input.value=warrenState.drafts[state.ticker]||'';
+    input.addEventListener('input',()=>{
+      warrenState.drafts[state.ticker]=input.value;
+      warrenState.draft=input.value;warrenSaveDrawPrefs();});}
+  warrenSyncBusy();
   const box=$('warrenMsgs');
   if(needAnalysis){
     warrenPush('assistant','Análise de '+state.ticker+' · '+tfLabelOf(state.tf),
@@ -1086,7 +1143,9 @@ function renderWarrenPanel(panel){
     b.onclick=()=>warrenAsk(b.dataset.warrenQ));
   const form=$('warrenForm');
   if(form)form.onsubmit=e=>{e.preventDefault();
-    const q=input?input.value:'';warrenState.draft='';
+    const q=input?input.value:'';
+    warrenState.draft='';delete warrenState.drafts[state.ticker];
+    warrenSaveDrawPrefs();
     if(input)input.value='';warrenAsk(q);};
   const rf=$('warrenRefresh');
   if(rf)rf.onclick=()=>{warrenState.key='';delete panel.dataset.warrenKey;

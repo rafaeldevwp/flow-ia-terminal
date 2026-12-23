@@ -15,6 +15,26 @@ const PositionsCore=(()=>{
       if(x.type!=='literal')p[x.type]=x.value;});
     return p.year+'-'+p.month+'-'+p.day;
   }
+  const spFmt=new Intl.DateTimeFormat('en-US',{timeZone:TZ,year:'numeric',
+    month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',
+    second:'2-digit',hourCycle:'h23'});
+  function spParts(ms){const o={};spFmt.formatToParts(new Date(ms))
+    .forEach(x=>{if(x.type!=='literal')o[x.type]=+x.value;});
+    return{y:o.year,m:o.month,d:o.day,h:o.hour%24,min:o.minute,s:o.second};}
+  function tzOff(ms){const q=spParts(ms);
+    return Date.UTC(q.y,q.m-1,q.d,q.h,q.min,q.s)-Math.floor(ms/1000)*1000;}
+  /* valor de <input datetime-local> é hora de parede de São Paulo,
+     independente do fuso do aparelho */
+  function spLocalInput(ms){
+    const q=spParts(ms==null?Date.now():ms),pad=n=>String(n).padStart(2,'0');
+    return q.y+'-'+pad(q.m)+'-'+pad(q.d)+'T'+pad(q.h)+':'+pad(q.min);
+  }
+  function parseSpLocal(str){
+    const m=String(str||'').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+    if(!m)return null;
+    const g=Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5]);
+    return g-tzOff(g-tzOff(g));
+  }
   function parseNumber(v){
     if(v==null||v==='')return null;
     if(typeof v==='number')return isFinite(v)?v:null;
@@ -85,18 +105,34 @@ const PositionsCore=(()=>{
       else if(t>(nowMs==null?Date.now():nowMs)+5*60000)
         errors.push('Data/hora de entrada está no futuro.');
     }
-    if(avg>0){
-      const stop=parseNumber(raw&&raw.stop),target=parseNumber(raw&&raw.target);
-      const side=raw&&raw.side==='short'?'short':'long';
-      if(side==='long'){
-        if(stop&&stop>=avg)errors.push('Para comprado, o stop normalmente fica abaixo do preço médio.');
-        if(target&&target<=avg)errors.push('Para comprado, o alvo normalmente fica acima do preço médio.');
-      }else{
-        if(stop&&stop<=avg)errors.push('Para vendido, o stop normalmente fica acima do preço médio.');
-        if(target&&target>=avg)errors.push('Para vendido, o alvo normalmente fica abaixo do preço médio.');
-      }
-    }
     return errors;
+  }
+  /* Stop acima do médio (comprado) é stop móvel/trailing legítimo:
+     permitido, mas com aviso para não passar como erro de digitação. */
+  function validateWarnings(raw){
+    const warnings=[];
+    const avg=parseNumber(raw&&raw.avgPrice);
+    if(!(avg>0))return warnings;
+    const stop=parseNumber(raw&&raw.stop),target=parseNumber(raw&&raw.target);
+    const side=raw&&raw.side==='short'?'short':'long';
+    if(side==='long'){
+      if(stop&&stop>=avg)warnings.push('Stop acima do preço médio (comprado): '+
+        'permitido como stop móvel para proteger lucro — confira se é intencional.');
+      if(target&&target<=avg)warnings.push('Alvo abaixo do preço médio (comprado): '+
+        'se bater, o resultado é negativo — confira se é intencional.');
+    }else{
+      if(stop&&stop<=avg)warnings.push('Stop abaixo do preço médio (vendido): '+
+        'permitido como stop móvel para proteger lucro — confira se é intencional.');
+      if(target&&target>=avg)warnings.push('Alvo acima do preço médio (vendido): '+
+        'se bater, o resultado é negativo — confira se é intencional.');
+    }
+    return warnings;
+  }
+  function duplicateOpen(items,raw,excludeId){
+    const ticker=normalizeTicker(raw&&raw.ticker);
+    const side=raw&&raw.side==='short'?'short':'long';
+    return(items||[]).filter(p=>p.status!=='closed'&&p.ticker===ticker&&
+      p.side===side&&p.id!==excludeId);
   }
   const signOf=pos=>pos&&pos.side==='short'?-1:1;
   function resultAt(pos,price){
@@ -112,7 +148,8 @@ const PositionsCore=(()=>{
     const openResult=price==null?null:resultAt(pos,price);
     const openPct=openResult==null||!invested?null:openResult/invested*100;
     let dayResult=null,dayBase=null;
-    if(price!=null&&quote&&isFinite(quote.prevClose)&&quote.prevClose>0){
+    const staleDay=!!(quote&&quote.staleDay);
+    if(!staleDay&&price!=null&&quote&&isFinite(quote.prevClose)&&quote.prevClose>0){
       const openedToday=pos.openedAt&&
         dayKey(Date.parse(pos.openedAt))===dayKey(now);
       dayBase=openedToday?pos.avgPrice:quote.prevClose;
@@ -127,7 +164,13 @@ const PositionsCore=(()=>{
         result:resultAt(pos,value)};
     };
     return{invested,price,currentValue,openResult,openPct,
-      dayChangePct:quote&&isFinite(quote.dayChangePct)?quote.dayChangePct:null,
+      /* snapshot de pregão anterior: variação/result. do dia NÃO é
+         de hoje (nem zero enganoso) — vai rotulada com a data */
+      dayChangePct:!staleDay&&quote&&isFinite(quote.dayChangePct)
+        ?quote.dayChangePct:null,
+      lastSessionChangePct:staleDay&&quote&&isFinite(quote.dayChangePct)
+        ?quote.dayChangePct:null,
+      staleDay,quoteDay:quote&&quote.candleDay?quote.candleDay:'',
       dayResult,dayBase,stop:level(pos.stop),target:level(pos.target),
       realized:pos.status==='closed'?resultAt(pos,pos.exitPrice):null};
   }
@@ -162,11 +205,21 @@ const PositionsCore=(()=>{
       if(dayKey(lastDaily.t*1000)===dayKey(now)){
         const prev=day[day.length-2];
         prevClose=prev?prev.c:(isFinite(lastDaily.o)?lastDaily.o:null);
-      }else prevClose=lastDaily.c;
+      }else{
+        /* último diário é de pregão anterior: a base da variação
+           dele é o fechamento antes dele, não ele mesmo (senão a
+           variação vira 0,00% enganoso com snapshot velho) */
+        const prev=day[day.length-2];
+        prevClose=prev?prev.c:null;
+        if(lastIntra&&dayKey(lastIntra.t*1000)===dayKey(now))
+          prevClose=lastDaily.c; /* intradiário de hoje vs fech. anterior */
+      }
     }
+    const candleT=lastIntra?lastIntra.t:(lastDaily?lastDaily.t:null);
+    const candleDay=candleT?dayKey(candleT*1000):'';
     return{price,prevClose,
       dayChangePct:prevClose?(price/prevClose-1)*100:null,
-      candleT:lastIntra?lastIntra.t:(lastDaily?lastDaily.t:null),
+      candleT,candleDay,staleDay:!!candleDay&&candleDay!==dayKey(now),
       updatedAt:now,source:source||'Yahoo · delay ~15 min',error:''};
   }
   function closePosition(pos,exitPrice,exitAt){
@@ -202,8 +255,9 @@ const PositionsCore=(()=>{
       items:(Array.isArray(o.items)?o.items:[])
         .map(sanitizePosition).filter(Boolean)};
   }
-  return{dayKey,parseNumber,normalizeTicker,sanitizePosition,
-    validatePosition,signOf,resultAt,metrics,summary,quoteFromBars,
+  return{dayKey,spLocalInput,parseSpLocal,parseNumber,normalizeTicker,
+    sanitizePosition,validatePosition,validateWarnings,duplicateOpen,
+    signOf,resultAt,metrics,summary,quoteFromBars,
     closePosition,reopenPosition,serializeStore,parseStore};
 })();
 /*POSICOES-CORE-END*/
@@ -212,7 +266,7 @@ const POS_STORE_KEY='flowia:posicoes:v1';
 const POS_QUOTES_KEY='flowia:posicoes:quotes:v1';
 const positionsState={
   store:PositionsCore.parseStore(null),quotes:{},loaded:false,
-  editingId:'',side:'long',closingId:'',deleteId:'',
+  editingId:'',side:'long',closingId:'',deleteId:'',noticeSig:'',
   refreshing:false,lastRefreshAt:0,timer:null
 };
 function loadPositions(){
@@ -227,7 +281,12 @@ function loadPositions(){
       if(ticker&&v&&isFinite(v.price)&&v.price>0)
         positionsState.quotes[ticker]={...v,price:+v.price,
           prevClose:isFinite(v.prevClose)?+v.prevClose:null,
-          dayChangePct:isFinite(v.dayChangePct)?+v.dayChangePct:null};
+          dayChangePct:isFinite(v.dayChangePct)?+v.dayChangePct:null,
+          candleDay:v.candleDay||(v.candleT
+            ?PositionsCore.dayKey(v.candleT*1000):''),
+          staleDay:!!(v.candleT&&PositionsCore.dayKey(v.candleT*1000)!==
+            PositionsCore.dayKey(Date.now())),
+          error:v.error?friendlyError(v.error):''};
     });
   }catch(e){}
   return positionsState.store;
@@ -272,11 +331,12 @@ function posDateTime(v){
      year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
 }
 function posLocalInput(v){
-  const d=v?new Date(v):new Date();
-  if(!isFinite(d.getTime()))return'';
-  const p=n=>String(n).padStart(2,'0');
-  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+
-    'T'+p(d.getHours())+':'+p(d.getMinutes());
+  const ms=v?Date.parse(v):Date.now();
+  return isFinite(ms)?PositionsCore.spLocalInput(ms):'';
+}
+function posDayShort(dayKeyStr){
+  const m=String(dayKeyStr||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m?m[3]+'/'+m[2]:'';
 }
 function posQuote(ticker){
   loadPositions();
@@ -342,6 +402,7 @@ function posShowForm(pos){
   $('posCosts').value=pos&&pos.costs?fmt(pos.costs):'';
   $('posSave').textContent=pos?'Salvar alterações':'Salvar posição';
   const err=$('posFormError');err.hidden=true;err.textContent='';
+  positionsState.noticeSig='';
   form.hidden=false;
   setTimeout(()=>{const el=pos?$('posQty'):$('posTicker');
     if(el)el.focus();},30);
@@ -354,7 +415,8 @@ function posReadForm(){
   return{id:$('posId').value||undefined,
     ticker:$('posTicker').value,side:positionsState.side,
     qty:$('posQty').value,avgPrice:$('posAvg').value,
-    openedAt:$('posOpenedAt').value?new Date($('posOpenedAt').value).toISOString():'',
+    openedAt:$('posOpenedAt').value&&PositionsCore.parseSpLocal($('posOpenedAt').value)!=null
+      ?new Date(PositionsCore.parseSpLocal($('posOpenedAt').value)).toISOString():'',
     stop:$('posStop').value,target:$('posTarget').value,
     costs:$('posCosts').value};
 }
@@ -366,6 +428,23 @@ function posSaveFromForm(e){
   if(errors.length){
     err.innerHTML=errors.map(escHtml).join('<br>');err.hidden=false;return;
   }
+  /* avisos que não bloqueiam (stop móvel, duplicada): mostra uma vez
+     e só salva no segundo toque, com os mesmos dados */
+  const notices=PositionsCore.validateWarnings(raw);
+  const dups=raw.id?[]:PositionsCore.duplicateOpen(
+    positionsState.store.items,raw,'');
+  if(dups.length)notices.push('Já existe posição aberta em '+
+    dups[0].ticker+' ('+(dups[0].side==='short'?'vendido':'comprado')+' '+
+    posQtyFmt(dups[0].qty)+' a R$ '+fmt(dups[0].avgPrice)+'). '+
+    'Cadastrar outra mesmo assim?');
+  const sig=JSON.stringify(raw);
+  if(notices.length&&positionsState.noticeSig!==sig){
+    positionsState.noticeSig=sig;
+    err.innerHTML=notices.map(escHtml).join('<br>')+
+      '<br><b>Toque em salvar de novo para confirmar.</b>';
+    err.hidden=false;return;
+  }
+  positionsState.noticeSig='';
   const existing=positionsState.store.items.find(p=>p.id===raw.id);
   const clean=PositionsCore.sanitizePosition({...existing,...raw,
     status:existing?existing.status:'open',
@@ -399,7 +478,14 @@ function posSummaryHtml(){
       posSignedMoney(s.realized)+'</b></div></div>'+
     (s.openCount&&s.known<s.openCount
       ?'<div class="pos-warn">'+(s.openCount-s.known)+
-        ' posição(ões) ainda sem preço atual — resultado parcial.</div>':'');
+        ' posição(ões) ainda sem preço atual — resultado parcial.</div>':'')+
+    (()=>{const seen={},dups=[];
+      positionsState.store.items.filter(x=>x.status!=='closed').forEach(x=>{
+        const k=x.ticker+'|'+x.side;
+        if(seen[k])dups.push(x.ticker);seen[k]=1;});
+      return dups.length?'<div class="pos-warn">Posições duplicadas abertas: '+
+        [...new Set(dups)].join(', ')+
+        ' — confira se não foi cadastro repetido.</div>':'';})();
 }
 function posLevelHtml(label,level,current){
   if(!level)return'';
@@ -426,17 +512,26 @@ function posCardHtml(p){
       '<span class="pos-result '+posCls(result)+'">'+posSignedMoney(result)+
       '<small>'+posSignedPct(pct)+'</small></span></span>'+
       '<span class="pos-r2">Médio R$ '+fmt(p.avgPrice)+' · '+
-      (closed?'Saída R$ '+fmt(p.exitPrice):'Atual '+(m.price==null?'—':'R$ '+fmt(m.price)))+
+      (closed?'Saída R$ '+fmt(p.exitPrice):'Atual '+(m.price==null?'—':'R$ '+fmt(m.price)+
+        (m.staleDay&&m.quoteDay?' ('+posDayShort(m.quoteDay)+')':'')))+
       ' · '+(closed?'Investido ':'Total atual ')+
       posMoney(closed?m.invested:m.currentValue)+'</span></button>'+
     '<div class="pos-details">'+
       '<div class="pos-kv"><span>Investido</span><b>'+posMoney(m.invested)+'</b></div>'+
       (closed
         ?'<div class="pos-kv"><span>Encerrada</span><b>'+posDateTime(p.exitAt)+'</b></div>'
-        :'<div class="pos-kv"><span>Variação do ativo no dia</span><b class="'+
-          posCls(m.dayChangePct)+'">'+posSignedPct(m.dayChangePct)+'</b></div>'+
-          '<div class="pos-kv"><span>Resultado do dia da posição</span><b class="'+
-          posCls(m.dayResult)+'">'+posSignedMoney(m.dayResult)+'</b></div>')+
+        :(m.staleDay
+          ?'<div class="pos-kv"><span>Variação do último pregão'+
+            (m.quoteDay?' ('+posDayShort(m.quoteDay)+')':'')+
+            ' — snapshot, não é hoje</span><b class="'+
+            posCls(m.lastSessionChangePct)+'">'+
+            posSignedPct(m.lastSessionChangePct)+'</b></div>'+
+            '<div class="pos-kv"><span>Resultado do dia da posição</span>'+
+            '<b>— (sem preço de hoje)</b></div>'
+          :'<div class="pos-kv"><span>Variação do ativo no dia</span><b class="'+
+            posCls(m.dayChangePct)+'">'+posSignedPct(m.dayChangePct)+'</b></div>'+
+            '<div class="pos-kv"><span>Resultado do dia da posição</span><b class="'+
+            posCls(m.dayResult)+'">'+posSignedMoney(m.dayResult)+'</b></div>'))+
       posLevelHtml('Stop',m.stop,m.price)+posLevelHtml('Alvo',m.target,m.price)+
       (p.costs?'<div class="pos-kv"><span>Custos informados</span><b>'+
         posMoney(p.costs)+'</b></div>':'')+
@@ -527,7 +622,7 @@ async function posFetchQuote(ticker){
     fetchYahooViaProxies(ticker,'1d',null,{wide:false,background:true})
       .then(r=>{daily=r.parsed.bars;if(!proxy)proxy=r.proxy;
         acceptLiveBars(ticker,'1d',r.parsed,r.proxy,r.sourceSymbol,'');})
-      .catch(e=>errors.push('1D: '+(e&&e.message||e)))
+      .catch(e=>errors.push('1D: '+friendlyError(e)))
   ];
   await Promise.all(jobs);
   let q=PositionsCore.quoteFromBars(intra,daily,Date.now(),
@@ -540,7 +635,7 @@ async function posFetchQuote(ticker){
         .map(r=>({t:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5]||0}));
       q=PositionsCore.quoteFromBars(null,rows,Date.now(),
         'snapshot Yahoo · delay ~15 min');
-    }catch(e){errors.push('snapshot: '+(e&&e.message||e));}
+    }catch(e){errors.push('snapshot: '+friendlyError(e));}
   }
   if(!q&&state.index&&state.index.coverage&&state.index.coverage[ticker]&&
       isFinite(state.index.coverage[ticker].price)){
@@ -550,7 +645,15 @@ async function posFetchQuote(ticker){
       dayChangePct:c.changePct,candleT:null,updatedAt:Date.now(),
       source:'snapshot Yahoo · delay ~15 min',error:''};
   }
-  if(q){
+  if(q&&old&&old.candleT&&q.candleT&&old.candleT>q.candleT&&
+      isFinite(old.price)){
+    /* preço do gráfico (candle mais novo) manda: o diário/snapshot
+       mais velho só completa a base, sem regredir o preço exibido */
+    positionsState.quotes[ticker]={...q,...old,
+      prevClose:old.prevClose!=null?old.prevClose:q.prevClose,
+      dayChangePct:old.dayChangePct!=null?old.dayChangePct:q.dayChangePct,
+      error:errors.length&&!daily?errors.join(' · '):(old.error||'')};
+  }else if(q){
     positionsState.quotes[ticker]={...q,
       error:errors.length&&!daily?errors.join(' · '):''};
   }else if(old){
@@ -581,7 +684,7 @@ async function refreshPositionQuotes(force){
         const old=positionsState.quotes[ticker];
         positionsState.quotes[ticker]={...(old||{price:null}),
           updatedAt:Date.now(),source:'Yahoo · delay ~15 min',
-          error:String(e&&e.message||e)};
+          error:friendlyError(e)};
       }
       renderPositionsModule();renderPositionBoletaSummary();
       if(ticker===state.ticker)draw();
@@ -601,7 +704,7 @@ function drawPositionLines(){
   const list=positionsForChart();
   geom.positionLabelHits=[];
   if(!list.length)return;
-  const labels=[];
+  const labels=[],axisTags=[];
   ctx.save();ctx.beginPath();ctx.rect(0,0,geom.plotW,geom.priceH);ctx.clip();
   list.forEach(p=>{
     const q=posQuote(p.ticker),m=PositionsCore.metrics(p,q);
@@ -621,24 +724,25 @@ function drawPositionLines(){
     ].filter(Boolean);
     lines.forEach(line=>{
       const y=geom.Y(line.price);
-      if(y<-30||y>geom.priceH+30)return;
-      ctx.strokeStyle=line.color;ctx.lineWidth=line.width;
-      ctx.setLineDash(line.dash);
-      ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(geom.plotW,y);ctx.stroke();
-      ctx.setLineDash([]);
-      /* etiqueta de preço na escala, estilo Profit */
-      if(y>0&&y<geom.priceH){
-        ctx.fillStyle=line.color;
-        ctx.beginPath();
-        ctx.moveTo(geom.plotW+1,y);ctx.lineTo(geom.plotW+9,y-10);
-        ctx.lineTo(W-1,y-10);ctx.lineTo(W-1,y+10);
-        ctx.lineTo(geom.plotW+9,y+10);ctx.closePath();ctx.fill();
-        ctx.fillStyle='#fff';ctx.font='700 11px JetBrains Mono,monospace';
-        ctx.textAlign='center';
-        ctx.fillText(fmt(line.price),geom.plotW+9+(geom.axisW-10)/2,y+4);
+      /* fora da escala (zoom manual): etiqueta na borda com seta e
+         preço real — nível nunca some em silêncio */
+      const offScale=y<0||y>geom.priceH;
+      const yClamped=Math.max(11,Math.min(geom.priceH-11,y));
+      if(!offScale){
+        ctx.strokeStyle=line.color;ctx.lineWidth=line.width;
+        ctx.setLineDash(line.dash);
+        ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(geom.plotW,y);ctx.stroke();
+        ctx.setLineDash([]);
+      }else{
+        ctx.strokeStyle=line.color;ctx.lineWidth=line.width;
+        ctx.setLineDash([2,4]);
+        ctx.beginPath();ctx.moveTo(0,yClamped);
+        ctx.lineTo(geom.plotW,yClamped);ctx.stroke();ctx.setLineDash([]);
       }
+      axisTags.push({y:yClamped,price:line.price,color:line.color,
+        arrow:offScale?(y<0?'▲':'▼'):'',role:line.role});
       ctx.font='700 11px JetBrains Mono,monospace';
-      let text=line.text;
+      let text=offScale?((y<0?'▲ ':'▼ ')+line.text+' (fora da escala)'):line.text;
       const maxW=Math.max(90,geom.plotW-16);
       while(text.length>8&&ctx.measureText(text).width+16>maxW)
         text=text.slice(0,-2);
@@ -646,7 +750,7 @@ function drawPositionLines(){
       const w=Math.min(maxW,ctx.measureText(text).width+16),h=23;
       const off=positionsState.store.labelOffsets[p.id+':'+line.role]||{x:0,y:0};
       labels.push({id:p.id+':'+line.role,posId:p.id,role:line.role,
-        text,x:8+off.x,y:y-h-4+off.y,w,h,color:line.color,
+        text,x:8+off.x,y:yClamped-h-4+off.y,w,h,color:line.color,
         prio:line.role==='avg'?0:line.role==='stop'?1:2});
     });
   });
@@ -663,7 +767,34 @@ function drawPositionLines(){
     ctx.fillStyle='#fff';ctx.textAlign='left';
     ctx.fillText(sp.text,r.x+8,r.y+15.5);
   });
-  ctx.restore();ctx.lineWidth=1;ctx.setLineDash([]);
+  ctx.restore();
+  /* etiquetas de preço na escala (estilo Profit): FORA do clip do
+     plot (antes o clip cortava a etiqueta inteira) e sem sobrepor
+     uma à outra nem à tag do último preço */
+  const lastBar=state.bars&&state.bars[state.bars.length-1];
+  const taken=lastBar&&state.showLastPrice?[geom.Y(lastBar.c)]:[];
+  axisTags.sort((a,b)=>a.y-b.y).forEach(tag=>{
+    let y=tag.y;
+    for(let guard=0;guard<40;guard++){
+      const hit=taken.find(t=>Math.abs(t-y)<21);
+      if(hit==null)break;
+      y=hit+21;
+      if(y>geom.priceH-11){y=tag.y-21*(guard+1);
+        if(y<11){y=Math.max(11,Math.min(geom.priceH-11,tag.y));break;}}
+    }
+    y=Math.max(11,Math.min(geom.priceH-11,y));
+    taken.push(y);
+    ctx.fillStyle=tag.color;
+    ctx.beginPath();
+    ctx.moveTo(geom.plotW+1,y);ctx.lineTo(geom.plotW+9,y-10);
+    ctx.lineTo(W-1,y-10);ctx.lineTo(W-1,y+10);
+    ctx.lineTo(geom.plotW+9,y+10);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='700 11px JetBrains Mono,monospace';
+    ctx.textAlign='center';
+    ctx.fillText((tag.arrow?tag.arrow+' ':'')+fmt(tag.price),
+      geom.plotW+9+(geom.axisW-10)/2,y+4);
+  });
+  ctx.lineWidth=1;ctx.setLineDash([]);
 }
 function openPositionsModule(){
   if(typeof setRightModule==='function')setRightModule('posicoes');
@@ -717,8 +848,17 @@ function bindPositionsModule(){
       if(find('[data-pos-delete-cancel]')){
         positionsState.deleteId='';renderPositionsModule();return;}
       if(b=find('[data-pos-delete-confirm]')){
+        const gone=positionsState.store.items
+          .find(p=>p.id===b.dataset.posDeleteConfirm);
         positionsState.store.items=positionsState.store.items
           .filter(p=>p.id!==b.dataset.posDeleteConfirm);
+        Object.keys(positionsState.store.labelOffsets).forEach(k=>{
+          if(k.startsWith(b.dataset.posDeleteConfirm+':'))
+            delete positionsState.store.labelOffsets[k];});
+        if(gone&&!positionsState.store.items.some(
+            p=>p.ticker===gone.ticker)){
+          delete positionsState.quotes[gone.ticker];
+          savePositionQuotes();}
         positionsState.deleteId='';savePositions();
         renderPositionsModule();renderPositionBoletaSummary();draw();return;}
     });
@@ -738,7 +878,8 @@ function bindPositionsModule(){
       positionsState.store.items=positionsState.store.items.map(p=>
         p.id===form.dataset.posCloseForm
           ?PositionsCore.closePosition(p,exitPrice,
-            exitAtRaw?new Date(exitAtRaw).toISOString():''):p);
+            exitAtRaw&&PositionsCore.parseSpLocal(exitAtRaw)!=null
+              ?new Date(PositionsCore.parseSpLocal(exitAtRaw)).toISOString():''):p);
       positionsState.closingId='';savePositions();
       renderPositionsModule();renderPositionBoletaSummary();draw();
     });

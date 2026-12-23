@@ -16,8 +16,12 @@ function search(q){
     state.radar.data.rows.forEach(r=>{if(r&&r.ticker&&!seen.has(r.ticker))
       all.push({t:r.ticker,sec:(r.sector||'Radar')+' · importar sob demanda',
         name:r.name||'',fin:0,alias:'',ok:true,radar:true});});
-  } else if(typeof ensureRadarData==='function'&&q.length>=2){
-    ensureRadarData().then(()=>{if(document.activeElement===$('search'))search($('search').value);});
+  } else if(typeof ensureRadarData==='function'&&q.length>=2&&!search._radarTried){
+    /* uma tentativa só: se o snapshot falhar, re-buscar aqui viraria
+       loop infinito de fetch+search com a busca focada */
+    search._radarTried=true;
+    ensureRadarData().then(()=>{if(state.radar.data&&
+      document.activeElement===$('search'))search($('search').value);});
   }
   /* ticker exato do catálogo SEMPRE primeiro (antes de importar e
      antes de qualquer outro que só começa com o texto digitado) */
@@ -50,7 +54,9 @@ $('search').addEventListener('keydown',e=>{
     if(pick)selectTicker(pick.t);
     else if(plausibleTicker(q))selectTicker(q);
     else showToast('Ticker não reconhecido: use um código da B3, ex.: PETR4, ABCP11, M1TA34.');}
-  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hideResults();}});
+  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hideResults();
+    if(typeof closeAddMenu==='function')closeAddMenu();
+    if(typeof closePopovers==='function')closePopovers();}});
 $('clearSearch').onclick=()=>{$('search').value='';$('search').focus();search('');};
 document.addEventListener('click',e=>{if(!e.target.closest('.search'))hideResults();
   /* painel flutuante não fecha ao clicar no gráfico (desktop): só ✕/Esc/botão */

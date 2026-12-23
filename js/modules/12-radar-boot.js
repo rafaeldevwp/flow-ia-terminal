@@ -31,7 +31,8 @@ function setRightModule(mod,opts){
   const rp=$('rpPosicoes');if(rp)rp.hidden=!isPos;
   $('rpOrdens').hidden=isRadar||isNews||isPos;
   $('rpTabs').style.display=(isRadar||isNews||isPos)?'none':'';
-  if(!isNews)document.body.classList.remove('news-full');
+  if(typeof syncNewsFull==='function')syncNewsFull(isNews&&newsState().full);
+  else if(!isNews)document.body.classList.remove('news-full');
   $('rightPanel').setAttribute('aria-label',isRadar?'Radar B3 — triagem de compra do dia':isNews?'Radar de Notícias — calendário econômico Brasil e mundo':isPos?'Posições manuais e resultado aberto':'Posição e boleta (sem ordem real)');
   const rb=$('radarTopBtn');
   if(rb){rb.classList.toggle('on',isRadar);rb.setAttribute('aria-pressed',String(isRadar));}
@@ -57,6 +58,14 @@ function setRightModule(mod,opts){
     renderPositionsModule();refreshPositionQuotes(false);}
   resize();
 }
+function focusTickerSearch(){
+  if(innerWidth<=900){document.body.dataset.mobile='grafico';syncMobileTabs();}
+  closePanel();closeMenus();
+  if(typeof closePopovers==='function')closePopovers();
+  const inp=$('search');if(!inp)return;
+  inp.scrollIntoView({block:'nearest'});
+  inp.focus();inp.select();search(inp.value);
+}
 function closeAddMenu(){
   const m=$('addMenu');if(m)m.hidden=true;
   const b=$('addBtn');if(b)b.setAttribute('aria-expanded','false');
@@ -71,7 +80,7 @@ function openAddMenu(){
   m.querySelectorAll('[data-module]').forEach(b=>b.onclick=()=>{
     closeAddMenu();
     const id=b.dataset.module;
-    if(id==='papel'){$('search').focus();search($('search').value);return;}
+    if(id==='papel'){focusTickerSearch();return;}
     if(id==='warren'){if(state.panel!=='warren')openWarren();return;}
     if(id==='radar'){setRightModule('radar');return;}
     if(id==='noticias'){setRightModule('noticias');return;}
@@ -90,7 +99,7 @@ async function ensureRadarData(){
     const r=await fetch('data-radar/radar.json');
     if(!r.ok)throw new Error('HTTP '+r.status);
     R.data=await r.json();R.error='';
-  }catch(e){R.error=e.message||'falha ao carregar';}
+  }catch(e){R.error=friendlyError(e);}
   R.loading=false;renderRadarModule();
 }
 function radarRowHtml(r,i){
@@ -111,14 +120,25 @@ function radarRowHtml(r,i){
 function renderRadarModule(){
   const R=state.radar,list=$('radarList'),meta=$('radarMeta');
   if(!list)return;
-  document.querySelectorAll('[data-radar-tab]').forEach(b=>
-    b.classList.toggle('on',b.dataset.radarTab===R.tab));
+  document.querySelectorAll('[data-radar-tab]').forEach(b=>{
+    b.classList.toggle('on',b.dataset.radarTab===R.tab);
+    b.setAttribute('aria-selected',String(b.dataset.radarTab===R.tab));});
   $('radarPriceBox').hidden=R.tab!=='sub';
+  const liqSel=$('radarLiq');
+  if(liqSel){liqSel.value=String(R.liq);
+    liqSel.disabled=R.tab==='all';
+    liqSel.title=R.tab==='all'
+      ?'Universo mostra todos, sem mínimo de liquidez (seu filtro fica guardado para as outras abas)'
+      :'Liquidez mínima por dia';}
+  const rs=$('radarSearch');
+  if(rs&&document.activeElement!==rs&&rs.value!==R.q)rs.value=R.q;
+  const mp=$('radarMaxPrice');
+  if(mp&&document.activeElement!==mp)mp.value=R.maxPrice;
   if(R.loading&&!R.data){list.innerHTML='<div class="radar-empty">Carregando snapshot do Radar…</div>';return;}
   if(!R.data){
     meta.textContent='Radar indisponível agora.';
-    list.innerHTML='<div class="radar-empty">Não foi possível carregar data-radar/radar.json ('+
-      escHtml(R.error||'sem rede')+').<br><button class="pbtn" id="radarRetry" style="margin-top:8px">Tentar de novo</button></div>';
+    list.innerHTML='<div class="radar-empty">Não foi possível carregar o snapshot do Radar ('+
+      escHtml(R.error||'sem rede')+').<br><button class="pbtn" id="radarRetry" style="margin-top:8px;min-height:44px">Tentar de novo</button></div>';
     const rt=$('radarRetry');if(rt)rt.onclick=()=>ensureRadarData();
     return;
   }
@@ -139,7 +159,10 @@ function renderRadarModule(){
       html+='<div class="rp-note">Mostrando os primeiros '+(R.tab==='all'?50:30)+' de '+rows.length+
         '. Busque para filtrar ou abra a tela cheia.</div>';
   }
-  list.innerHTML=html||'<div class="radar-empty">Nenhum papel passa nos filtros atuais.</div>';
+  list.innerHTML=html||'<div class="radar-empty">'+(R.q.trim()
+    ?'Nenhum papel com “'+escHtml(R.q.trim())+'” nesta aba/filtros. Apague a busca ou baixe a liquidez mínima.'
+    :'Nenhum papel passa nos filtros atuais (liquidez mínima '+
+      RadarCore.fmtMoney(R.liq)+'/dia). Baixe a liquidez ou troque de aba.')+'</div>';
   list.querySelectorAll('[data-radar-t]').forEach(b=>b.onclick=()=>{
     selectTicker(b.dataset.radarT);
     renderRadarModule();
@@ -147,13 +170,13 @@ function renderRadarModule(){
 }
 function bindRadarModule(){
   document.querySelectorAll('[data-radar-tab]').forEach(b=>b.onclick=()=>{
-    state.radar.tab=b.dataset.radarTab;
-    if(state.radar.tab==='all')state.radar.liq=0,$('radarLiq').value='0';
-    renderRadarModule();});
-  $('radarSearch').addEventListener('input',e=>{state.radar.q=e.target.value;renderRadarModule();});
-  $('radarLiq').addEventListener('change',e=>{state.radar.liq=+e.target.value;renderRadarModule();});
+    /* Universo ignora a liquidez na exibição, mas NÃO apaga o filtro
+       escolhido: voltar para Radar do dia restaura o ranking */
+    state.radar.tab=b.dataset.radarTab;savePrefs();renderRadarModule();});
+  $('radarSearch').addEventListener('input',e=>{state.radar.q=e.target.value;savePrefs();renderRadarModule();});
+  $('radarLiq').addEventListener('change',e=>{state.radar.liq=+e.target.value;savePrefs();renderRadarModule();});
   $('radarMaxPrice').addEventListener('input',e=>{
-    state.radar.maxPrice=+e.target.value||20;renderRadarModule();});
+    state.radar.maxPrice=+e.target.value||20;savePrefs();renderRadarModule();});
   const rb=$('radarTopBtn');
   if(rb)rb.onclick=()=>setRightModule(state.rpModule==='radar'?'ordens':'radar');
 }
@@ -174,7 +197,7 @@ function bindMesa(){
   $('helpBtn').onclick=e=>{e.stopPropagation();const h=$('helpPop');h.hidden=!h.hidden;
     $('helpBtn').setAttribute('aria-expanded',String(!h.hidden));};
   $('addBtn').onclick=e=>{e.stopPropagation();const m=$('addMenu');if(m.hidden)openAddMenu();else closeAddMenu();};
-  $('tabAdd').onclick=()=>{$('search').focus();$('search').select();search($('search').value);};
+  $('tabAdd').onclick=()=>focusTickerSearch();
   $('componentsBtn').onclick=()=>{
     if(innerWidth<=900){document.body.dataset.mobile='lista';syncMobileTabs();renderWatchlist();return;}
     const off=document.body.classList.toggle('no-panels');
@@ -233,7 +256,8 @@ function savePrefs(){safeSet('flowia:prefs',{ticker:state.ticker,tf:state.tf,
   chartType:state.chartType,showGrid:state.showGrid,showWatermark:state.showWatermark,
   showCrosshair:state.showCrosshair,showLastPrice:state.showLastPrice,
   logScale:state.logScale,invertScale:state.invertScale,
-  radarTab:state.radar.tab,radarLiq:state.radar.liq,radarMaxPrice:state.radar.maxPrice},
+  radarTab:state.radar.tab,radarLiq:state.radar.liq,radarMaxPrice:state.radar.maxPrice,
+  radarQ:state.radar.q},
   'as preferências');}
 function restorePrefs(){
   try{const p=JSON.parse(localStorage.getItem('flowia:prefs')||'null');
@@ -249,6 +273,7 @@ function restorePrefs(){
     if(['radar','sub','all'].includes(p.radarTab))state.radar.tab=p.radarTab;
     if(isFinite(p.radarLiq))state.radar.liq=p.radarLiq;
     if(isFinite(p.radarMaxPrice))state.radar.maxPrice=p.radarMaxPrice;
+    if(typeof p.radarQ==='string')state.radar.q=p.radarQ.slice(0,40);
   }catch(e){}
 }
 setInterval(()=>{if(typeof savePrefs==='function')savePrefs();},15000);
@@ -286,7 +311,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)savePrefs()
       clearTimeout(killer);
       if(!r.ok)throw new Error('HTTP '+r.status);
       state.index=await r.json();
-    }catch(e){state.indexError=String(e&&e.message||e);
+    }catch(e){state.indexError=friendlyError(e);
       if(attempt<2)await new Promise(r=>setTimeout(r,1200*(attempt+1)));}
   }
   if(!state.index)showMsg('<div><b style="color:var(--amber)">Não consegui carregar o índice de papéis</b><br>'+

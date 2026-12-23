@@ -332,14 +332,32 @@ const NoticiasCore=(()=>{
 /* ---------- UI do módulo ---------- */
 const NEWS_CACHE_KEY='flowia:noticias:v1';
 const NEWS_ALERT_KEY='flowia:noticias:alertas';
+const NEWS_FILTER_KEY='flowia:noticias:filtros';
+function newsLoadFilters(){
+  const out={period:'hoje',scope:'todos',impact:'todos',q:''};
+  try{const o=JSON.parse(localStorage.getItem(NEWS_FILTER_KEY)||'{}');
+    if(['hoje','amanha','semana','todos'].includes(o.period))out.period=o.period;
+    if(['todos','brasil','mundo'].includes(o.scope))out.scope=o.scope;
+    if(['todos','alto','alto-medio','medio','baixo','feriado'].includes(o.impact))
+      out.impact=o.impact;
+    if(typeof o.q==='string')out.q=o.q.slice(0,80);}catch(e){}
+  return out;
+}
+function newsSaveFilters(){
+  const N=newsState();
+  try{localStorage.setItem(NEWS_FILTER_KEY,JSON.stringify(
+    {period:N.period,scope:N.scope,impact:N.impact,q:N.q}));}catch(e){}
+}
 function newsState(){
   if(!state.noticias){
     let alerts={on:false,sound:false};
     try{alerts=Object.assign(alerts,
       JSON.parse(localStorage.getItem(NEWS_ALERT_KEY)||'{}'));}catch(e){}
+    const f=newsLoadFilters();
     state.noticias={events:[],market:{ibov:[],usd:[]},generatedAt:null,
       coverage:null,sources:[],loading:false,error:'',lastAt:0,
-      period:'hoje',scope:'todos',impact:'todos',q:'',selected:null,
+      dataAt:0,refreshFailedAt:0,bcbPartial:'',
+      period:f.period,scope:f.scope,impact:f.impact,q:f.q,selected:null,
       alerts,alerted:{},full:false,bcbAt:0,marketAt:0,calAt:0};
   }
   return state.noticias;
@@ -455,14 +473,22 @@ function renderNoticias(){
   const so=$('newsSoundBtn');
   if(so){so.classList.toggle('on',N.alerts.sound);
     so.textContent=N.alerts.sound?'🔊 Som ligado':'🔇 Som';}
+  const qIn=$('newsSearch');
+  if(qIn&&document.activeElement!==qIn&&qIn.value!==N.q)qIn.value=N.q;
   if(meta){
-    const upd=N.lastAt?new Date(N.lastAt).toLocaleTimeString('pt-BR',
-      {hour:'2-digit',minute:'2-digit'}):'—';
+    /* "atualizado" é a data DO DADO (snapshot generatedAt ou última
+       busca que trouxe dado novo), nunca a hora da tentativa */
+    const dataMs=N.dataAt||(N.generatedAt?Date.parse(N.generatedAt):0)||N.lastAt;
+    const upd=dataMs?new Date(dataMs).toLocaleString('pt-BR',
+      {timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',
+       hour:'2-digit',minute:'2-digit'}):'—';
     meta.textContent=(N.loading?'Atualizando agenda… ':'')+
-      N.events.length+' eventos na base · atualizado '+upd+
+      N.events.length+' eventos na base · dado de '+upd+
       (N.coverage?' · cobertura '+N.coverage.from+' a '+N.coverage.to:'')+
       ' · Brasil IBGE/BCB + mundo ForexFactory · Ibov/dólar Yahoo delay ~15 min'+
-      (N.error?' · erro: '+N.error:'');
+      (N.bcbPartial?' · '+N.bcbPartial:'')+
+      (N.error?' · última atualização falhou: '+N.error+
+        ' (mostrando o dado anterior, sem fingir que é novo)':'');
   }
   /* resumo: próximo alto impacto + maior movimento de hoje + linha do dia */
   if(sum){
@@ -491,11 +517,21 @@ function renderNoticias(){
   const rows=NoticiasCore.filterEvents(N.events,
     {period:N.period,scope:N.scope,impact:N.impact,q:N.q},now);
   if(!rows.length){
-    list.innerHTML='<div class="radar-empty">'+(N.loading
-      ?'Carregando calendário econômico real…'
-      :'Nenhum evento neste filtro. '+(N.error
-        ?'A fonte falhou ('+escHtml(N.error)+').<br><button class="pbtn" id="newsRetry" style="margin-top:8px;min-height:44px">Tentar novamente</button>'
-        :'Troque período/impacto ou busque outro termo.'))+'</div>';
+    let msg;
+    if(N.loading&&!N.events.length)
+      msg='Carregando calendário econômico real…';
+    else if(!N.events.length)
+      msg='Nenhum evento carregado ainda. '+(N.error
+        ?'A fonte falhou ('+escHtml(N.error)+').'
+        :'Toque em Atualizar para buscar a agenda.')+
+        '<br><button class="pbtn" id="newsRetry" style="margin-top:8px;min-height:44px">Tentar novamente</button>';
+    else if(N.q.trim())
+      msg='Nenhum evento com “'+escHtml(N.q.trim())+'” neste período/escopo/impacto. '+
+        'Apague a busca ou troque o período para ver a agenda.';
+    else
+      msg='Nenhum evento neste filtro ('+N.events.length+
+        ' na base). Troque período, escopo ou impacto.';
+    list.innerHTML='<div class="radar-empty">'+msg+'</div>';
     const rt=$('newsRetry');if(rt)rt.onclick=()=>refreshNoticias(true);
     return;
   }
@@ -531,8 +567,8 @@ function renderNoticias(){
 function newsSaveCache(){
   const N=newsState();
   try{localStorage.setItem(NEWS_CACHE_KEY,JSON.stringify({
-    at:Date.now(),events:N.events,market:N.market,coverage:N.coverage,
-    generatedAt:N.generatedAt}));}catch(e){}
+    at:Date.now(),dataAt:N.dataAt||0,events:N.events,market:N.market,
+    coverage:N.coverage,generatedAt:N.generatedAt}));}catch(e){}
 }
 function newsLoadCache(){
   const N=newsState();
@@ -541,6 +577,7 @@ function newsLoadCache(){
     if(o&&Array.isArray(o.events)&&o.events.length){
       N.events=o.events;N.market=o.market||N.market;
       N.coverage=o.coverage;N.generatedAt=o.generatedAt;N.lastAt=o.at||0;
+      N.dataAt=o.dataAt||(o.generatedAt?Date.parse(o.generatedAt):0)||0;
       return true;}
   }catch(e){}
   return false;
@@ -577,7 +614,7 @@ async function refreshNoticias(force){
   const N=newsState();
   if(N.loading)return;
   N.loading=true;renderNoticias();
-  const errors=[];
+  const errors=[];let gotData=false;
   const nowD=new Date(),fmt=d=>d.toISOString().slice(0,10);
   const from=fmt(new Date(nowD-14*86400000)),to=fmt(new Date(nowD.getTime()+21*86400000));
   const jobs=[];
@@ -586,25 +623,41 @@ async function refreshNoticias(force){
     const raw=await newsFetchViaProxy('https://nfs.faireconomy.media/ff_calendar_thisweek.json');
     N.events=NoticiasCore.mergeEvents(N.events,
       NoticiasCore.parseForexFactory(raw),'ff:');
-    N.calAt=Date.now();
-  })().catch(e=>errors.push('mundo: '+(e.message||e))));
+    N.calAt=Date.now();gotData=true;
+  })().catch(e=>errors.push('mundo: '+friendlyError(e))));
   /* Brasil IBGE: API oficial com CORS */
   jobs.push((async()=>{
     const data=await newsFetchJson('https://servicodados.ibge.gov.br/api/v3/calendario/?qtd=200&de='+from+'&ate='+to);
     N.events=NoticiasCore.mergeEvents(N.events,NoticiasCore.parseIbge(data),'ibge:');
-  })().catch(e=>errors.push('IBGE: '+(e.message||e))));
+    gotData=true;
+  })().catch(e=>errors.push('IBGE: '+friendlyError(e))));
   /* Brasil BCB: ICS oficial com CORS; pesado, no máx. a cada 6h */
   if(force||Date.now()-N.bcbAt>6*3600000){
     jobs.push((async()=>{
-      const all=[];
-      await Promise.all(NoticiasCore.BCB_LISTS.map(async([lista,impact])=>{
-        const txt=await newsFetchText('https://www.bcb.gov.br/api/exportarics/sitebcb/agendaics?lista='+encodeURIComponent(lista),20000);
-        all.push(...NoticiasCore.parseBcbIcs(txt,lista,impact)
-          .filter(e=>e.ts>=Date.now()/1000-14*86400&&e.ts<=Date.now()/1000+21*86400));
-      }));
-      N.events=NoticiasCore.mergeEvents(N.events,all,'bcb:');
-      N.bcbAt=Date.now();
-    })().catch(e=>errors.push('BCB: '+(e.message||e))));
+      /* cada lista do BCB é independente: uma falhar não derruba as
+         outras nem apaga os eventos BCB que já estavam na base */
+      const settled=await Promise.allSettled(NoticiasCore.BCB_LISTS.map(
+        async([lista,impact])=>{
+          const txt=await newsFetchText('https://www.bcb.gov.br/api/exportarics/sitebcb/agendaics?lista='+encodeURIComponent(lista),20000);
+          return NoticiasCore.parseBcbIcs(txt,lista,impact)
+            .filter(e=>e.ts>=Date.now()/1000-14*86400&&e.ts<=Date.now()/1000+21*86400);
+        }));
+      const ok=settled.filter(x=>x.status==='fulfilled');
+      const failed=settled.length-ok.length;
+      if(ok.length){
+        N.events=NoticiasCore.mergeEvents(N.events,
+          ok.flatMap(x=>x.value),'bcb:');
+        gotData=true;
+      }
+      N.bcbPartial=failed
+        ?'BCB parcial: '+ok.length+'/'+settled.length+
+          ' listas responderam (agenda do BCB pode estar incompleta)'
+        :'';
+      if(failed===settled.length)
+        errors.push('BCB: '+friendlyError(
+          settled[0]&&settled[0].reason));
+      else N.bcbAt=Date.now(); /* parcial: não martela de novo já */
+    })().catch(e=>errors.push('BCB: '+friendlyError(e))));
   }
   /* mercado: Ibovespa + dólar 15m via proxy */
   jobs.push((async()=>{
@@ -612,13 +665,15 @@ async function refreshNoticias(force){
       newsFetchViaProxy('https://query1.finance.yahoo.com/v8/finance/chart/%5EBVSP?interval=15m&range=1mo&includePrePost=false'),
       newsFetchViaProxy('https://query1.finance.yahoo.com/v8/finance/chart/BRL%3DX?interval=15m&range=1mo&includePrePost=false')]);
     const a=parseYahooChart(ibov),b=parseYahooChart(usd);
-    if(a&&a.bars.length)N.market.ibov=a.bars;
-    if(b&&b.bars.length)N.market.usd=b.bars;
+    if(a&&a.bars.length){N.market.ibov=a.bars;gotData=true;}
+    if(b&&b.bars.length){N.market.usd=b.bars;gotData=true;}
     N.marketAt=Date.now();
-  })().catch(e=>errors.push('mercado: '+(e.message||e))));
+  })().catch(e=>errors.push('mercado: '+friendlyError(e))));
   await Promise.all(jobs);
   N.loading=false;N.lastAt=Date.now();
-  N.error=errors.join(' · ').replace(/Failed to fetch/g,'sem rede').replace(/HTTP (\d+)/g,'erro HTTP $1 da fonte').replace(/timeout/g,'tempo esgotado');
+  if(gotData)N.dataAt=Date.now();
+  else N.refreshFailedAt=Date.now();
+  N.error=errors.join(' · ');
   newsSaveCache();renderNoticias();newsCheckAlerts();
 }
 async function ensureNoticiasData(){
@@ -635,8 +690,9 @@ async function ensureNoticiasData(){
               usd:((snap.market||{}).usd||{}).bars15m||[]};
     N.coverage=snap.coverage;N.sources=snap.sources||[];
     N.generatedAt=snap.generatedAt;N.lastAt=Date.now();
+    N.dataAt=snap.generatedAt?Date.parse(snap.generatedAt)||0:0;
     newsSaveCache();
-  }catch(e){N.error='snapshot local indisponível: '+String(e.message||e).replace(/Failed to fetch/g,'sem rede');}
+  }catch(e){N.error='snapshot local indisponível: '+friendlyError(e);}
   N.loading=false;renderNoticias();
   refreshNoticias(false);
 }
@@ -651,10 +707,23 @@ function newsBeep(){
   }catch(e){}
 }
 function newsToast(msg){
+  /* toast global do terminal: alerta aparece mesmo fora do módulo
+     Notícias (o #newsToast interno fica escondido com o bloco) */
+  if(typeof showToast==='function'){showToast(msg);return;}
   const t=$('newsToast');if(!t)return;
   t.textContent=msg;t.hidden=false;
   clearTimeout(newsToast._t);
   newsToast._t=setTimeout(()=>{t.hidden=true;},9000);
+}
+/* Fonte única da verdade da tela cheia: estado, classe e rótulo
+   sempre juntos (sair via +Adicionar e voltar não dessincroniza). */
+function syncNewsFull(on){
+  const N=newsState();
+  N.full=!!on;
+  document.body.classList.toggle('news-full',N.full);
+  const full=$('newsFull');
+  if(full){full.textContent=N.full?'⛶ Voltar ao gráfico':'⛶ Tela cheia';
+    full.setAttribute('aria-pressed',String(N.full));}
 }
 function newsCheckAlerts(){
   const N=newsState();
@@ -677,21 +746,18 @@ let newsTimer=null;
 function bindNoticiasModule(){
   const N=newsState();
   document.querySelectorAll('[data-news-period]').forEach(b=>b.onclick=()=>{
-    N.period=b.dataset.newsPeriod;renderNoticias();});
+    N.period=b.dataset.newsPeriod;newsSaveFilters();renderNoticias();});
   document.querySelectorAll('[data-news-scope]').forEach(b=>b.onclick=()=>{
-    N.scope=b.dataset.newsScope;renderNoticias();});
+    N.scope=b.dataset.newsScope;newsSaveFilters();renderNoticias();});
   const imp=$('newsImpact');
-  if(imp)imp.onchange=e=>{N.impact=e.target.value;renderNoticias();};
+  if(imp)imp.onchange=e=>{N.impact=e.target.value;newsSaveFilters();renderNoticias();};
   const q=$('newsSearch');
-  if(q)q.addEventListener('input',e=>{N.q=e.target.value;renderNoticias();});
+  if(q){q.value=N.q;
+    q.addEventListener('input',e=>{N.q=e.target.value;newsSaveFilters();renderNoticias();});}
   const rf=$('newsRefresh');
   if(rf)rf.onclick=()=>refreshNoticias(true);
   const full=$('newsFull');
-  if(full)full.onclick=()=>{
-    N.full=!N.full;
-    document.body.classList.toggle('news-full',N.full);
-    full.textContent=N.full?'⛶ Voltar ao gráfico':'⛶ Tela cheia';
-    resize();};
+  if(full)full.onclick=()=>{syncNewsFull(!N.full);resize();};
   const saveAlerts=()=>{try{localStorage.setItem(NEWS_ALERT_KEY,
     JSON.stringify(N.alerts));}catch(e){}renderNoticias();};
   const al=$('newsAlertBtn');
@@ -703,10 +769,13 @@ function bindNoticiasModule(){
   const top=$('newsTopBtn');
   if(top)top.onclick=()=>setRightModule(
     state.rpModule==='noticias'?'ordens':'noticias');
+  syncNewsFull(N.full);
   if(newsTimer)clearInterval(newsTimer);
   newsTimer=setInterval(()=>{
+    /* alerta de alto impacto vale fora do módulo também */
+    newsCheckAlerts();
     if(state.rpModule!=='noticias')return;
-    renderNoticias();newsCheckAlerts();
+    renderNoticias();
     if(Date.now()-N.lastAt>15*60000&&!document.hidden)refreshNoticias(false);
   },60000);
 }

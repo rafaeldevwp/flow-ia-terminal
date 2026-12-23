@@ -79,8 +79,7 @@ footer{color:var(--mut);font-size:12px;padding:18px 14px;max-width:1240px;margin
     <button id="tabRadar" class="on">Radar do dia</button>
     <button id="tabSub">Subradar: segmentadas e baratas</button>
     <button id="tabAll">Universo completo</button>
-    <a href="index.html">Gráfico Pro</a>
-    <a href="index.html">Gráfico</a>
+    <a href="index.html?module=radar">Gráfico (módulo Radar)</a>
   </nav>
 </header>
 <main>
@@ -105,6 +104,38 @@ const $=id=>document.getElementById(id);
 const WEIGHT_DEFS=RadarCore.WEIGHT_DEFS;
 let DATA=null,tab='radar',sortKey='score',sortDir=-1;
 const weights=RadarCore.defaultWeights();
+/* filtros persistem no reload (mesmo aparelho) */
+const RADAR_PREFS_KEY='flowia:radar-full:filtros';
+function saveRadarPrefs(){
+  try{localStorage.setItem(RADAR_PREFS_KEY,JSON.stringify({tab,sortKey,sortDir,
+    q:$('q').value,type:$('type').value,sector:$('sector').value,
+    liq:$('liq').value,maxPrice:$('maxPrice').value,limit:$('limit').value,
+    weights}));}catch(e){}
+}
+function loadRadarPrefs(){
+  try{const o=JSON.parse(localStorage.getItem(RADAR_PREFS_KEY)||'null');
+    if(!o)return;
+    if(['radar','sub','all'].includes(o.tab))tab=o.tab;
+    if(typeof o.sortKey==='string')sortKey=o.sortKey;
+    if(o.sortDir===1||o.sortDir===-1)sortDir=o.sortDir;
+    if(typeof o.q==='string')$('q').value=o.q;
+    if(typeof o.type==='string')$('type').value=o.type;
+    if(isFinite(+o.liq))$('liq').value=String(o.liq);
+    if(isFinite(+o.maxPrice)&&+o.maxPrice>0)$('maxPrice').value=o.maxPrice;
+    if(['25','50','100','250'].includes(String(o.limit)))$('limit').value=String(o.limit);
+    if(o.weights)Object.keys(weights).forEach(k=>{
+      if(isFinite(+o.weights[k]))weights[k]=Math.max(0,Math.min(50,+o.weights[k]));});
+    loadRadarPrefs._sector=typeof o.sector==='string'?o.sector:'';
+  }catch(e){}
+}
+function friendlyErr(e){
+  let m=String((e&&e.message)||e||'');
+  if(e&&e.name==='AbortError')return'tempo esgotado na fonte';
+  m=m.replace(/Failed to fetch/gi,'sem rede')
+    .replace(/Load failed/gi,'sem rede')
+    .replace(/\bHTTP (\d+)\b/g,'erro HTTP $1 da fonte');
+  return m||'falha desconhecida';
+}
 const scoreOf=r=>RadarCore.scoreOf(r,weights);
 const fmtMoney=RadarCore.fmtMoney,fmtPrice=RadarCore.fmtPrice;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -133,7 +164,7 @@ function tableHtml(rows){
   <th data-k="ticker">Papel</th><th data-k="score">Score</th><th data-k="price">Preço / dia</th>
   <th data-k="relVol" class="hideM">Volume rel.</th><th data-k="mom20" class="hideM">Momentum 20d</th>
   <th>Motivos</th><th>Gatilho / stop / alvo</th></tr></thead>
-  <tbody>${rows.map(rowHtml).join('')||'<tr><td colspan="7" class="mut">Nenhum papel passa nos filtros atuais.</td></tr>'}</tbody></table>`;
+  <tbody>${rows.map(rowHtml).join('')||'<tr><td colspan="7" class="mut">Nenhum papel passa nos filtros atuais'+($('q').value.trim()?' para “'+esc($('q').value.trim())+'”':'')+'. Apague a busca, baixe a liquidez mínima ou troque tipo/setor.</td></tr>'}</tbody></table>`;
 }
 function render(){
   if(!DATA)return;
@@ -143,7 +174,9 @@ function render(){
     `<div class="kpi"><b>${DATA.total}</b><span>papéis no universo</span></div>
      <div class="kpi"><b>${withData}</b><span>com dados reais (${(withData/DATA.total*100).toFixed(0)}%)</span></div>
      <div class="kpi"><b>${rows.length}</b><span>passam nos filtros</span></div>
-     <div class="kpi"><b>${rows[0]&&rows[0]._score!=null?rows[0].ticker+' · '+rows[0]._score.toFixed(0):'—'}</b><span>líder do ranking atual</span></div>`;
+     <div class="kpi"><b>${(()=>{const lead=rows.filter(r=>r._score!=null)
+       .reduce((a,r)=>!a||r._score>a._score?r:a,null);
+       return lead?lead.ticker+' · '+lead._score.toFixed(0):'—';})()}</b><span>líder por score nos filtros (independe da ordenação da tabela)</span></div>`;
   if(tab==='sub'){
     const groups=RadarCore.groupBySector(rows);
     $('content').innerHTML='<div class="note">“Barata” aqui é <b>preço nominal baixo</b> (até '+fmtPrice(+$('maxPrice').value)+'), não valuation: a fonte gratuita não traz P/L confiável para todo o universo. Ranking dentro de cada segmento.</div>'+
@@ -152,26 +185,35 @@ function render(){
     $('content').innerHTML=tableHtml(rows.slice(0,limit));
   }
   document.querySelectorAll('tr.row').forEach(tr=>tr.onclick=()=>{
-    location.href='index.html?ticker='+encodeURIComponent(tr.dataset.t);});
-  document.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{
-    const k=th.dataset.k;if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=k==='ticker'?1:-1;}render();});
+    location.href='index.html?module=radar&ticker='+encodeURIComponent(tr.dataset.t);});
+  document.querySelectorAll('th[data-k]').forEach(th=>{
+    th.title='Ordenar por esta coluna';
+    if(th.dataset.k===sortKey)th.textContent=th.textContent.replace(/ [▲▼]$/,'')+(sortDir<0?' ▼':' ▲');
+    th.onclick=()=>{
+      const k=th.dataset.k;if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=k==='ticker'?1:-1;}
+      saveRadarPrefs();render();};});
 }
 function setTab(t){tab=t;
   $('tabRadar').classList.toggle('on',t==='radar');
   $('tabSub').classList.toggle('on',t==='sub');
   $('tabAll').classList.toggle('on',t==='all');
   $('priceBox').hidden=t!=='sub';
-  if(t==='all')$('liq').value='0';
-  render();}
+  /* Universo ignora a liquidez na exibição sem apagar o filtro */
+  $('liq').disabled=t==='all';
+  $('liq').title=t==='all'?'Universo mostra todos, sem mínimo (filtro guardado para as outras abas)':'';
+  saveRadarPrefs();render();}
 $('tabRadar').onclick=()=>setTab('radar');
 $('tabSub').onclick=()=>setTab('sub');
 $('tabAll').onclick=()=>setTab('all');
 ['q','type','sector','liq','maxPrice','limit'].forEach(id=>{
-  $(id).addEventListener('input',render);$(id).addEventListener('change',render);});
-$('weights').innerHTML=WEIGHT_DEFS.map(([k,label,v])=>
-  `<div><label>${label} · <span id="wv-${k}">${v}</span></label><input type="range" min="0" max="50" value="${v}" data-w="${k}"></div>`).join('');
+  const h=()=>{saveRadarPrefs();render();};
+  $(id).addEventListener('input',h);$(id).addEventListener('change',h);});
+loadRadarPrefs();
+$('weights').innerHTML=WEIGHT_DEFS.map(([k,label])=>
+  `<div><label>${label} · <span id="wv-${k}">${weights[k]}</span></label><input type="range" min="0" max="50" value="${weights[k]}" data-w="${k}"></div>`).join('');
 document.querySelectorAll('[data-w]').forEach(inp=>inp.oninput=()=>{
-  weights[inp.dataset.w]=+inp.value;$('wv-'+inp.dataset.w).textContent=inp.value;render();});
+  weights[inp.dataset.w]=+inp.value;$('wv-'+inp.dataset.w).textContent=inp.value;
+  saveRadarPrefs();render();});
 (async()=>{
   try{
     const r=await fetch('data-radar/radar.json');if(!r.ok)throw new Error('HTTP '+r.status);
@@ -180,10 +222,12 @@ document.querySelectorAll('[data-w]').forEach(inp=>inp.oninput=()=>{
     $('meta').textContent=`Universo catalogado: ${DATA.total} papéis (${Object.entries(DATA.byType).map(([k,v])=>v+' '+k).join(' · ')}) · este snapshot enxuto traz ${DATA.rows.length} com métricas; os ${DATA.total-DATA.rows.length} sem dados não vêm no arquivo — digite o ticker na busca do gráfico para importar sob demanda · snapshot ${gen.toLocaleString('pt-BR')} · catálogo brapi + candles diários Yahoo (delay ~15 min)`;
     const sectors=[...new Set(DATA.rows.map(r=>r.sector).filter(Boolean))].sort();
     $('sector').innerHTML='<option value="">Todos os setores</option>'+sectors.map(s=>`<option>${esc(s)}</option>`).join('');
+    if(loadRadarPrefs._sector&&sectors.includes(loadRadarPrefs._sector))
+      $('sector').value=loadRadarPrefs._sector;
     $('foot').textContent=DATA.universeNote+' Os 245 mais líquidos por setor (vol. financeiro 20d ≥ R$ 1 mi/dia, top 15/setor) têm snapshot próprio no gráfico. Atualização: regenerar o snapshot enxuto com scripts/build_snapshot_enxuto.py a partir do Laboratório e republicar; o gráfico do papel atualiza sozinho com delay. Sem P/L na fonte gratuita — preço baixo não significa ação barata por valuation.';
-    render();
+    setTab(tab);
   }catch(e){
-    $('content').innerHTML='<p class="mut">Não foi possível carregar data-radar/radar.json ('+esc(e.message)+'). Regenere com scripts/build_snapshot_enxuto.py.</p>';
+    $('content').innerHTML='<p class="mut">Não foi possível carregar o snapshot do Radar ('+esc(friendlyErr(e))+'). <button onclick="location.reload()" style="min-height:44px;padding:8px 14px">Tentar novamente</button></p>';
   }
 })();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

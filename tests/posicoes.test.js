@@ -42,9 +42,11 @@ test('Posições: vendido, custos, alvo e parse com vírgula', () => {
   close(m.dayResult, 200);
   close(m.target.result, 790);
   close(m.stop.result, -410);
+  /* lote3: stop acima do médio = stop móvel permitido, com aviso */
   assert.deepEqual(C.validatePosition({ ticker: 'PETR4', side: 'long',
-    qty: 100, avgPrice: 40, stop: 41 }), [
-    'Para comprado, o stop normalmente fica abaixo do preço médio.']);
+    qty: 100, avgPrice: 40, stop: 41 }), []);
+  assert.match(C.validateWarnings({ ticker: 'PETR4', side: 'long',
+    qty: 100, avgPrice: 40, stop: 41 })[0], /stop móvel/);
 });
 
 test('Posições: resumo, encerrar, reabrir e persistência sanitizada', () => {
@@ -137,6 +139,6 @@ test('Posições UI: módulo, mobile, formulário, gráfico e cache v14', () => 
     '.pos-field input,.pos-close-form input{height:52px;font-size:16px}'])
     assert.ok(css.includes(m), 'css faltando: ' + m);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v16/);
+  assert.match(sw, /flow-ia-terminal-v17/);
   assert.ok(sw.includes('js/modules/15-posicoes.js'), 'sw shell módulo');
 });

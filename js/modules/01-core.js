@@ -407,6 +407,29 @@ function fmtDate(t,tf){const d=new Date(t*1000),o={timeZone:'America/Sao_Paulo'}
   if(tf==='1d'||tf==='1wk')return d.toLocaleDateString('pt-BR',{...o,day:'2-digit',month:'2-digit',year:'2-digit'});
   return d.toLocaleString('pt-BR',{...o,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});}
 function fmtFull(t){return new Date(t*1000).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}
+/* Erro cru (inglês do navegador/fonte) nunca vai para a tela dos
+   módulos: traduz o que é conhecido e resume o resto em pt-BR. */
+function friendlyError(e){
+  let s=String((e&&e.message)||e||'').trim();
+  if(e&&e.name==='AbortError')return'tempo esgotado na fonte';
+  if(e&&e.name==='AggregateError')return'todas as rotas da fonte falharam';
+  s=s.replace(/Failed to fetch/gi,'sem rede')
+    .replace(/NetworkError when attempting to fetch resource\.?/gi,'sem rede')
+    .replace(/Load failed/gi,'sem rede')
+    .replace(/The operation was aborted\.?/gi,'tempo esgotado na fonte')
+    .replace(/The user aborted a request\.?/gi,'tempo esgotado na fonte')
+    .replace(/HTTPError: HTTP Error (\d+):[^\n]*/gi,'erro HTTP $1 da fonte')
+    .replace(/\bHTTP (\d+)\b/g,'erro HTTP $1 da fonte')
+    .replace(/\btimeout\b/gi,'tempo esgotado')
+    .replace(/Unexpected token[^\n]*/gi,'resposta inválida da fonte')
+    .replace(/is not valid JSON/gi,'não é JSON válido')
+    .replace(/Cannot read properties of [^\n]*/gi,'dado incompleto da fonte')
+    .replace(/quota exceeded|QuotaExceededError/gi,'armazenamento do aparelho cheio');
+  /* sobrou frase longa em inglês sem tradução conhecida: resume */
+  if(s.length>90&&/\b(the|was|were|failed|error|request|resource)\b/i.test(s))
+    return'falha na fonte (detalhe técnico omitido)';
+  return s||'falha desconhecida';
+}
 /*VOLUME-TOOLTIP-START*/
 /* Tooltip das barras de volume (núcleo puro, testável sem DOM).
    Honestidade de dados: Yahoo OHLCV e o snapshot trazem volume em
