@@ -1,4 +1,4 @@
-/* ---------- Atualização do app / anti-cache-preso (v24) ---------- */
+/* ---------- Atualização do app / anti-cache-preso (v25) ---------- */
 /*UPDATE-CORE-START*/
 /* Núcleo puro (testável sem DOM): comparação de versões "vNN" e
    trava anti-loop de reload (um reload por versão por sessão). */
@@ -18,7 +18,7 @@ const UpdateCore=(()=>{
 })();
 /*UPDATE-CORE-END*/
 
-const APP_VERSION='v24';
+const APP_VERSION='v25';
 window.__flowAppVersion=APP_VERSION;
 let __swReg=null,__updateApplied=false,__bannerShownFor='';
 function showUpdateBanner(newVersion){

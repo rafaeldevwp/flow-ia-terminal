@@ -148,7 +148,7 @@ test('Notícias: surpresa vs consenso e explicação genérica', () => {
   assert.equal(C.countdown(sp(2026, 12, 23, 10, 30), sp(2026, 12, 23, 9, 0)), 'em 1h 30min');
 });
 
-test('Notícias UI: módulo, aba mobile, filtros, snapshot e cache v24', () => {
+test('Notícias UI: módulo, aba mobile, filtros, snapshot e cache v25', () => {
   const index = read('index.html');
   const css = read('css/app.css');
   const boot = read('js/modules/12-radar-boot.js');
@@ -197,13 +197,13 @@ test('Notícias UI: módulo, aba mobile, filtros, snapshot e cache v24', () => {
   for (const m of ['.flag-icon{','.globe-icon{','.news-ev-flag .flag-icon{'])
     assert.ok(css.includes(m), 'css bandeira faltando: ' + m);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v24/);
+  assert.match(sw, /flow-ia-terminal-v25/);
   assert.ok(sw.includes('js/modules/14-noticias.js'), 'sw shell módulo');
   assert.ok(!sw.includes('data-noticias/noticias.json'), 'snapshot pesado fora do precache essencial (runtime cache)');
 });
 
 
-test('Notícias v24: protótipo aprovado vira módulo (datepicker + acordeão)', () => {
+test('Notícias v25: protótipo aprovado vira módulo (datepicker + acordeão)', () => {
   const index = read('index.html');
   const css = read('css/app.css');
   /* datepicker: faixa de dias, calendário do mês, hoje, semanas */
@@ -232,7 +232,7 @@ test('Notícias v24: protótipo aprovado vira módulo (datepicker + acordeão)',
   assert.match(css, /body\.news-full #rpNoticias\{max-width:880px/);
 });
 
-test('Notícias v24: migração dos filtros salvos da UI antiga', () => {
+test('Notícias v25: migração dos filtros salvos da UI antiga', () => {
   const ui = src.slice(src.indexOf('const NEWS_DOW'),
                        src.indexOf('const newsFmtPct'));
   const run = saved => new Function('localStorage', 'NoticiasCore',

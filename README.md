@@ -7,6 +7,15 @@ Laboratório de Backtest) **continua no ar e intocado** até este estar melhor.
 Dados reais do Yahoo Finance com **delay ~15 min** — nunca tempo real, nunca
 simulação disfarçada de cotação. O selo de fonte/delay/erro fica sempre na tela.
 
+> **v25 — casca de app oficial:** a moldura aprovada no protótipo
+> (`prototipo-app.html`, que agora redireciona para cá) virou a tela
+> oficial: topo em duas faixas sem repetir preço, módulo largo com
+> título em uma linha, gráfico/módulo como cartões, dock de
+> ferramentas, abas flutuantes no celular, Radar de Notícias com
+> fontes menores e linha esmaecida dividindo os dias nas Notícias e
+> no gráfico (virada do pregão nos TFs intradiários). Código em
+> `css/app.css` (seção “Casca do app”) + `js/modules/18-app-shell.js`.
+
 ## Como rodar
 
 Sem build: ES modules direto no navegador. Precisa de servidor HTTP

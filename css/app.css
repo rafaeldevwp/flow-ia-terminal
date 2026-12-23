@@ -1580,3 +1580,411 @@ body.news-full #rpNoticias .news-vals{grid-template-columns:repeat(4,1fr)}
   .news-detail{animation:none}
   .news-chev{transition:none}
 }
+
+/* ============================================================
+   Casca do app (v25) — moldura moderna ao redor do gráfico,
+   aprovada no protótipo e incorporada à tela oficial.
+   Um sistema visual: superfícies em camadas, raio 16–18px,
+   espaçamento em grade de 4px, gráfico como herói.
+   ============================================================ */
+body.app-shell{
+  --app-bg:#070B14;--app-surface:#0C1322;--app-surface2:#111B30;
+  --app-line:#1B2947;--app-radius:18px;
+  background:
+    radial-gradient(1100px 520px at 18% -10%,#10264A55,transparent 60%),
+    radial-gradient(900px 480px at 105% 0%,#0B3B4D44,transparent 55%),
+    var(--app-bg);
+  padding:12px;gap:10px;
+}
+body.app-shell button{transition:background .15s,color .15s,border-color .15s}
+
+/* ---------- faixa 1: marca · busca · preço · delay ---------- */
+body.app-shell header#topbar{
+  min-height:58px;padding:0 14px;gap:12px;
+  background:linear-gradient(180deg,#0E1729,#0B1220);
+  border:1px solid var(--app-line);border-radius:var(--app-radius);
+  box-shadow:0 12px 32px #0006;
+}
+#appBrand{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+.app-mark{
+  width:34px;height:34px;border-radius:10px;display:flex;align-items:center;
+  justify-content:center;font-size:20px;font-weight:800;color:#04121F;
+  background:linear-gradient(135deg,#38BDF8,#0EA5FF 55%,#2563EB);
+  box-shadow:0 6px 16px #0EA5FF44;
+}
+.app-name{font:800 16px Inter,sans-serif;letter-spacing:-.02em}
+body.app-shell a.back,
+body.app-shell #workspaceBtn,
+body.app-shell #componentsBtn{display:none}
+body.app-shell #addBtn{
+  min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--app-line);
+  background:var(--app-surface2);color:var(--txt);font-weight:700;
+}
+body.app-shell #addBtn:hover{border-color:var(--acc);color:var(--acc);text-decoration:none}
+body.app-shell .top-center{justify-content:flex-start}
+body.app-shell .search{flex:0 1 320px}
+body.app-shell .search input{
+  height:40px;border:1px solid var(--app-line);border-radius:999px;
+  background:#0A1120;padding:0 38px 0 36px;
+}
+body.app-shell .search input:focus{border-color:var(--acc)}
+body.app-shell #quote{
+  margin-left:auto;padding:6px 12px;border:1px solid var(--app-line);
+  border-radius:999px;background:#0A1120;gap:9px;
+}
+body.app-shell #quote .qt{font-size:13px;color:var(--mut)}
+body.app-shell #quote .qp{font-size:15px}
+body.app-shell .badge{
+  border:1px solid #14532D;border-radius:999px;padding:5px 10px;
+  background:#052E16;color:#6EE7B7;font-size:10.5px;
+}
+body.app-shell .badge.snap{border-color:#7A4A00;background:#2A1D05;color:#FCD34D}
+body.app-shell .iconbtn{width:38px;height:38px;border-radius:11px}
+body.app-shell .iconbtn:hover{background:var(--app-surface2)}
+
+/* ---------- palco: gráfico + módulo como cartões do app ---------- */
+body.app-shell #main{gap:12px;padding:0;background:transparent}
+body.app-shell #chartcol,
+body.app-shell #rightPanel{
+  border:1px solid var(--app-line);border-radius:var(--app-radius);
+  background:var(--app-surface);box-shadow:0 16px 40px #0007;overflow:hidden;
+}
+body.app-shell #rightPanel{
+  flex-basis:348px;min-width:320px;max-width:400px;background:linear-gradient(180deg,#0D1626,#0A1120);
+}
+body.app-shell.news-full #rightPanel{max-width:none;min-width:0}
+body.app-shell.module-hidden #rightPanel{display:none}
+
+/* ---------- faixa 2: barra única do gráfico ---------- */
+body.app-shell #chartHead{
+  background:transparent;padding:8px 12px;border-bottom:1px solid #14213C;
+}
+body.app-shell #chartHead .row1{display:none}
+body.app-shell #chartHead .row2{
+  min-height:44px;gap:6px;overflow-x:auto;scrollbar-width:none;
+}
+/* recentes saem da barra: busca + Lista + preço no topo já identificam
+   e trocam o papel, sem faixa cortada disputando com os TFs */
+body.app-shell #assetTabs,body.app-shell #tabAdd{display:none}
+body.app-shell .atab{
+  min-height:32px;padding:3px 11px;border-radius:999px;font-size:12.5px;
+}
+body.app-shell .atab.on{background:#12325A;box-shadow:none;color:var(--txt)}
+body.app-shell #tabAdd{width:32px;height:32px;border-radius:50%;flex:0 0 auto}
+body.app-shell .tfs{
+  gap:2px;padding:3px;background:#0A1120;
+  border:1px solid var(--app-line);border-radius:999px;flex:0 0 auto;
+}
+body.app-shell .tfs button{min-width:42px;height:32px;border-radius:999px}
+body.app-shell .tfs button.on{background:#12325A;color:#7DD3FC;box-shadow:none}
+body.app-shell #indTopBtn,
+body.app-shell #stratTopBtn,
+body.app-shell #warrenTopBtn,
+body.app-shell #moreBtn{
+  min-height:38px;padding:0 13px;border:1px solid var(--app-line);
+  border-radius:999px;background:var(--app-surface2);color:var(--txt);
+  font-size:12.5px;font-weight:700;
+}
+body.app-shell #indTopBtn:hover,
+body.app-shell #stratTopBtn:hover,
+body.app-shell #warrenTopBtn:hover,
+body.app-shell #moreBtn:hover{border-color:var(--acc);color:#7DD3FC}
+body.app-shell #indTopBtn.on,
+body.app-shell #stratTopBtn.on,
+body.app-shell #warrenTopBtn.on{
+  background:#12325A;border-color:var(--acc);color:#7DD3FC;box-shadow:none;
+}
+/* secundário mora no ⋯ Mais (o menu já lista o que está escondido) */
+body.app-shell #radarTopBtn,
+body.app-shell #newsTopBtn,
+body.app-shell #candleBtn,
+body.app-shell #alertBtn,
+body.app-shell #eyeBtn,
+body.app-shell #compareBtn,
+body.app-shell #chartTypeBtn,
+body.app-shell #snapshotBtn,
+body.app-shell #appearanceBtn,
+body.app-shell #maxBtn,
+body.app-shell #liveInterval,
+body.app-shell #liveStatus{display:none}
+body.app-shell #candleClock{
+  border:1px solid #7A4A00;background:#2A1D05;color:#FCD34D;
+  border-radius:999px;padding:5px 10px;font-size:11px;
+}
+body.app-shell #moduleToggleBtn{border:1px solid var(--app-line);background:var(--app-surface2)}
+body.app-shell #listBtn{border:1px solid var(--app-line);background:var(--app-surface2)}
+
+/* trilho de ferramentas como dock do app */
+body.app-shell #toolrail{
+  flex-basis:50px;padding:10px 6px;gap:3px;background:transparent;
+  border-right:1px solid #14213C;
+}
+body.app-shell .toolbtn{width:37px;height:37px;min-height:37px;border-radius:11px}
+body.app-shell .toolbtn svg{width:18px;height:18px}
+body.app-shell .toolbtn:hover{background:var(--app-surface2)}
+body.app-shell .toolbtn.on{background:#12325A;color:#7DD3FC;box-shadow:none}
+body.app-shell #toolrail .sep{width:22px;background:var(--app-line)}
+
+/* legenda compacta e discreta */
+body.app-shell #legend{
+  top:12px;left:12px;max-width:min(340px,calc(100% - 110px));
+  max-height:56px;overflow:hidden;padding:7px 10px 7px 20px;
+  border-radius:12px;background:#0A1120D9;backdrop-filter:blur(6px);
+  font-size:10.5px;line-height:1.5;
+}
+body.app-shell.legend-open #legend{max-height:none}
+body.app-shell #legend b{font-size:12px}
+
+/* período/replay dentro do cartão, status de uma linha */
+body.app-shell #rangeBar{
+  min-height:44px;padding:4px 10px;background:transparent;
+  border-top:1px solid #14213C;gap:3px;
+}
+body.app-shell #rangeBar button{height:34px;border-radius:999px;min-width:44px}
+body.app-shell #rangeBar button.on{background:#12325A;color:#7DD3FC}
+body.app-shell footer#status{
+  min-height:28px;padding:5px 14px;background:transparent;border:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;
+}
+
+/* ---------- módulo direito respirável ---------- */
+body.app-shell .rp-body{padding:14px 16px 18px}
+body.app-shell .rp-tabs{padding:8px 12px 0 44px;gap:4px;border-bottom:1px solid #14213C}
+body.app-shell .rp-tabs button{
+  min-height:38px;border-radius:10px 10px 0 0;font-size:12px;
+}
+body.app-shell .rp-tabs button.on{background:#0A1120}
+body.app-shell #rpToggle{top:10px;left:8px;width:32px;height:38px;border-radius:10px}
+body.app-shell .radar-head{min-height:40px;gap:4px;margin-bottom:8px}
+body.app-shell .radar-head .ttl{
+  font:800 16px Inter,sans-serif;letter-spacing:-.01em;text-transform:none;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+body.app-shell #newsCalBtn,
+body.app-shell #newsRefresh,
+body.app-shell #newsFull,
+body.app-shell #radarFull{
+  width:38px;min-height:38px;border:1px solid var(--app-line);
+  border-radius:11px;background:var(--app-surface2);color:var(--mut);
+  display:inline-flex;align-items:center;justify-content:center;padding:0;
+}
+body.app-shell #radarFull{width:auto;padding:0 11px;font-size:12px}
+body.app-shell .news-scope-filters,
+body.app-shell .radar-tabs{
+  gap:3px;padding:3px;background:#0A1120;border:1px solid var(--app-line);
+  border-radius:13px;margin-bottom:10px;
+}
+body.app-shell .news-scope-filters button,
+body.app-shell .radar-tabs button{
+  min-height:40px;border-radius:10px;border-bottom:0;font-size:12.5px;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+}
+body.app-shell .news-scope-filters button.on,
+body.app-shell .radar-tabs button.on{background:#12325A;color:#7DD3FC}
+body.app-shell .news-datebar{
+  gap:2px;padding:4px;background:#0A1120;border:1px solid var(--app-line);
+  border-radius:15px;margin-bottom:10px;
+}
+body.app-shell .news-week-arrow{flex-basis:30px;min-height:56px;border-radius:10px}
+body.app-shell .news-day{flex-basis:44px;min-height:56px;border-radius:11px}
+body.app-shell .news-today-btn{min-height:44px;padding:0 9px}
+body.app-shell .news-day-head{font-size:17px;margin:2px 0 3px}
+body.app-shell .news-day-note{font-size:12.5px}
+body.app-shell #rpNoticias #newsSearch,
+body.app-shell #radarSearch{
+  height:44px;border:1px solid var(--app-line);border-radius:12px;
+  background:#0A1120;padding:0 13px;margin:6px 0 8px;width:100%;
+}
+body.app-shell .rp-more{min-height:38px;border-radius:999px;padding:0 12px}
+body.app-shell .rp-more:hover{background:var(--app-surface2)}
+body.app-shell #rpNoticias .news-row{padding:12px 4px;border-radius:12px}
+body.app-shell .radar-row{padding:11px 8px;border-radius:12px}
+body.app-shell .news-detail-box{margin-left:70px}
+body.app-shell .rp-note{font-size:11px;line-height:1.6}
+body.app-shell #moduleShowTab{
+  right:12px;border-radius:999px;padding:12px 9px;background:var(--app-surface2);
+}
+
+/* Radar de Notícias mais discreto: escala tipográfica menor e pesos
+   mais leves, sem encolher os alvos de toque nem virar microtexto. */
+body.app-shell #rpNoticias{font-size:12px}
+body.app-shell #rpNoticias .radar-head{min-height:44px;margin-bottom:6px}
+body.app-shell #rpNoticias .radar-head .ttl{
+  font-size:14.5px;font-weight:750;letter-spacing:-.01em;color:#E7EDF7;
+}
+body.app-shell #rpNoticias #newsCalBtn,
+body.app-shell #rpNoticias #newsRefresh,
+body.app-shell #rpNoticias #newsFull{
+  width:44px;min-height:44px;font-size:14px;
+}
+body.app-shell #rpNoticias .news-scope-filters{margin-bottom:8px}
+body.app-shell #rpNoticias .news-scope-filters button{
+  min-height:44px;font-size:11.5px;font-weight:650;gap:5px;
+}
+body.app-shell #rpNoticias .news-scope-filters .flag-icon{width:18px;height:12px}
+body.app-shell #rpNoticias .news-scope-filters .globe-icon{width:14px;height:14px}
+body.app-shell #rpNoticias .news-datebar{margin-bottom:8px}
+body.app-shell #rpNoticias .news-week-arrow{
+  flex-basis:44px;min-height:56px;font-size:16px;
+}
+body.app-shell #rpNoticias .news-day{flex-basis:44px;min-height:56px}
+body.app-shell #rpNoticias .news-day-dow{font-size:9px;font-weight:650}
+body.app-shell #rpNoticias .news-day-num{font-size:14px;font-weight:700}
+body.app-shell #rpNoticias .news-today-btn{
+  min-width:44px;min-height:44px;font-size:11.5px;font-weight:650;
+}
+body.app-shell #rpNoticias .news-day-head{
+  font-size:14.5px;font-weight:720;line-height:1.3;margin:2px 0 2px;
+}
+body.app-shell #rpNoticias .news-day-note{font-size:11.5px;line-height:1.5}
+body.app-shell #rpNoticias #newsSearch{height:44px;font-size:13px}
+body.app-shell #rpNoticias #newsCtlToggle{
+  min-height:44px;font-size:11.5px;font-weight:650;
+}
+body.app-shell #rpNoticias .news-view-filters button,
+body.app-shell #rpNoticias .news-alerts button{
+  min-height:44px;font-size:11.5px;font-weight:650;
+}
+body.app-shell #rpNoticias .radar-ctl label{font-size:11px}
+body.app-shell #rpNoticias .radar-ctl select{min-height:44px;font-size:12px}
+/* divisão dos dias: rótulo curto e linha bem esmaecida, sem caixa.
+   A cor deriva de --mut, então acompanha tema claro/escuro. */
+body.app-shell #rpNoticias .news-group-label{
+  display:flex;align-items:center;gap:10px;
+  padding:20px 2px 8px;
+  font-size:10.5px;font-weight:650;letter-spacing:.04em;
+  text-transform:none;white-space:nowrap;
+  color:color-mix(in srgb,var(--mut) 88%,transparent);
+}
+body.app-shell #rpNoticias .news-group-label::after{
+  content:"";flex:1 1 auto;height:1px;
+  background:color-mix(in srgb,var(--mut) 26%,transparent);
+}
+body.app-shell #rpNoticias .news-timeline>.news-group-label:first-child{
+  padding-top:10px;
+}
+body.app-shell #rpNoticias .news-row{min-height:56px;padding:10px 4px}
+body.app-shell #rpNoticias .news-ev-time{font-size:10.5px;font-weight:650}
+body.app-shell #rpNoticias .news-title{
+  font-size:12.5px;font-weight:650;line-height:1.4;color:#E7EDF7;
+}
+body.app-shell #rpNoticias .news-ev.past .news-title{color:#C3CEE0}
+body.app-shell #rpNoticias .news-ev-meta{font-size:11px;line-height:1.45}
+body.app-shell #rpNoticias .news-status{font-size:10.5px;font-weight:650}
+body.app-shell #rpNoticias .news-chev{font-size:11px}
+body.app-shell #rpNoticias .news-chip{
+  font-size:10px;font-weight:600;padding:2px 7px;
+}
+body.app-shell #rpNoticias .news-chip b{font-weight:750}
+body.app-shell #rpNoticias .news-detail-country{gap:7px;margin-bottom:6px}
+body.app-shell #rpNoticias .news-detail-country .flag-icon{width:24px;height:16px}
+body.app-shell #rpNoticias .news-detail-country .globe-icon{width:19px;height:19px}
+body.app-shell #rpNoticias .news-detail-country b{font-size:12.5px;font-weight:700}
+body.app-shell #rpNoticias .news-detail-country span{font-size:11px}
+body.app-shell #rpNoticias .news-detail-desc{
+  font-size:12.5px;line-height:1.6;color:#C3CEE0;margin-bottom:10px;
+}
+body.app-shell #rpNoticias .news-detail-desc .news-gen{font-size:10.5px}
+body.app-shell #rpNoticias .news-vals>div{padding:7px 10px}
+body.app-shell #rpNoticias .news-vals span{font-size:9.5px;font-weight:650}
+body.app-shell #rpNoticias .news-vals b{font-size:12.5px;font-weight:700}
+body.app-shell #rpNoticias .news-vals b.na{font-size:11.5px}
+body.app-shell #rpNoticias .news-impact-title{
+  font-size:10.5px;font-weight:700;letter-spacing:.05em;
+}
+body.app-shell #rpNoticias .news-impact-note{font-size:11px;line-height:1.5}
+body.app-shell #rpNoticias .news-src{font-size:11px;line-height:1.55}
+body.app-shell #rpNoticias .radar-meta{font-size:10.5px;line-height:1.5}
+body.app-shell #rpNoticias .rp-note{font-size:10.5px;line-height:1.55}
+body.app-shell #rpNoticias .news-cal-title{font-size:14px;font-weight:700}
+body.app-shell #rpNoticias .news-cal-wd{font-size:10px;font-weight:650}
+body.app-shell #rpNoticias .news-cal-day{
+  min-height:46px;font-size:13px;font-weight:600;
+}
+body.app-shell #rpNoticias .news-cal-foot button{
+  min-height:44px;font-size:12px;font-weight:650;
+}
+
+/* popovers/painéis na mesma linguagem */
+body.app-shell .popover,
+body.app-shell #sidePanel,
+body.app-shell #results,
+body.app-shell #watchlist{
+  background:#0D1626;border:1px solid var(--app-line);border-radius:16px;
+  box-shadow:0 22px 54px #000B;
+}
+body.app-shell .popover{top:74px}
+body.app-shell #addMenu{left:auto;right:120px;min-width:280px}
+body.app-shell .popover .menu-item{min-height:46px;border-radius:11px}
+body.app-shell .popover .menu-item:hover{background:#12325A;color:var(--txt)}
+
+/* ---------- celular: mesmo app, abas inferiores flutuantes ---------- */
+@media(max-width:900px){
+  body.app-shell{padding:8px;gap:8px}
+  body.app-shell header#topbar{min-height:56px;padding:0 10px;gap:8px}
+  .app-name{display:none}
+    body.app-shell #addBtn{padding:0 11px;min-height:40px}
+  body.app-shell .search{flex:1 1 auto;min-width:0}
+  body.app-shell #quote{display:none}
+  body.app-shell .badge{display:none}
+    body.app-shell #main{gap:8px}
+  body.app-shell #rightPanel{min-width:0;max-width:none;flex-basis:auto}
+  body.app-shell #chartHead{padding:6px 8px}
+  body.app-shell #assetTabs{max-width:170px}
+  body.app-shell #indTopBtn .btn-txt,
+  body.app-shell #stratTopBtn .btn-txt,
+  body.app-shell #warrenTopBtn .btn-txt,
+  body.app-shell #moreBtn .btn-txt{display:none}
+  body.app-shell #indTopBtn,
+  body.app-shell #stratTopBtn,
+  body.app-shell #warrenTopBtn,
+  body.app-shell #moreBtn{min-height:44px;padding:0 12px}
+  body.app-shell .tfs button{min-width:44px;height:38px}
+  body.app-shell #toolrail{flex-basis:44px;padding:8px 4px}
+  body.app-shell .toolbtn{width:36px;height:36px;min-height:36px}
+  body.app-shell #legend{max-width:calc(100% - 92px);max-height:50px}
+  body.app-shell footer#status{display:none}
+  body.app-shell #mobileTabs{
+    margin:0;padding:5px;border:1px solid var(--app-line);
+    border-radius:16px;background:#0C1322F2;box-shadow:0 14px 34px #0008;
+    padding-bottom:calc(5px + env(safe-area-inset-bottom));
+  }
+  body.app-shell #mobileTabs button{
+    min-height:48px;border-radius:12px;border-top:0;font-size:11.5px;
+  }
+  body.app-shell #mobileTabs button.on{background:#12325A;color:#7DD3FC}
+  body.app-shell .rp-body{padding:12px 14px calc(16px + env(safe-area-inset-bottom))}
+  body.app-shell .radar-head{padding-left:46px;min-height:48px}
+  body.app-shell #rpToggle{width:44px;height:44px;top:6px;left:6px}
+  body.app-shell .news-scope-filters button{min-height:48px}
+  body.app-shell #newsCalBtn,
+  body.app-shell #newsRefresh,
+  body.app-shell #newsFull{width:44px;min-height:44px}
+  body.app-shell .news-day{flex-basis:42px;min-height:58px}
+  body.app-shell .news-week-arrow{flex-basis:28px}
+  body.app-shell .news-today-btn{padding:0 6px}
+  body.app-shell #rpNoticias #newsSearch{height:50px;font-size:16px}
+  body.app-shell .rp-more{min-height:44px}
+  /* Notícias discreto também no celular, com leitura e toque folgados */
+  body.app-shell #rpNoticias .news-scope-filters button{min-height:48px}
+  body.app-shell #rpNoticias .news-week-arrow{flex-basis:44px;min-height:58px}
+  body.app-shell #rpNoticias .news-day{min-height:58px}
+  body.app-shell #rpNoticias .news-row{min-height:60px;padding:11px 4px}
+  body.app-shell #rpNoticias .news-title{font-size:13px}
+  body.app-shell #rpNoticias .news-detail-desc{font-size:12.5px}
+}
+/* paisagem baixa: gráfico manda, moldura encolhe */
+@media(max-height:500px) and (max-width:1024px){
+  body.app-shell{padding:6px;gap:6px}
+  body.app-shell header#topbar{min-height:46px}
+  .app-mark{width:30px;height:30px}
+  body.app-shell #chartHead{padding:4px 8px}
+  body.app-shell #chartHead .row2{min-height:40px}
+  body.app-shell #rangeBar{min-height:38px}
+  body.app-shell #rangeBar button{height:32px}
+  body.app-shell footer#status{display:none}
+  body.app-shell #mobileTabs button{min-height:42px}
+}
+@media(prefers-reduced-motion:reduce){
+  body.app-shell button{transition:none}
+}
