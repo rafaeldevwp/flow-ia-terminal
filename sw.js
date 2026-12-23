@@ -5,7 +5,7 @@
      e, se houver cópia boa, ela é servida.
    - Dados snapshot/Radar: stale-while-revalidate.
    - SKIP_WAITING por mensagem; update periódico é do cliente. */
-var CACHE = 'flow-ia-terminal-v20';
+var CACHE = 'flow-ia-terminal-v21';
 var SHELL = [".", "index.html", "radar.html", "css/app.css", "manifest.json",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png",
   "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",
@@ -18,7 +18,7 @@ var SHELL = [".", "index.html", "radar.html", "css/app.css", "manifest.json",
   "js/modules/09-panels.js", "js/modules/10-investing.js",
   "js/modules/11-search-desk.js", "js/modules/12-radar-boot.js",
   "js/modules/13-warren.js", "js/modules/14-noticias.js",
-  "js/modules/15-posicoes.js", "data-pro/index.json"];
+  "js/modules/15-posicoes.js", "js/modules/16-appearance.js", "data-pro/index.json"];
 var RUNTIME_MAX = 220; /* teto de entradas do cache */
 
 self.addEventListener('message', function (e) {

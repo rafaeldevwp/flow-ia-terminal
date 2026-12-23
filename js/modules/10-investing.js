@@ -166,7 +166,7 @@ function layoutSnapshot(){
     logScale:state.logScale,invertScale:state.invertScale,
     showGrid:state.showGrid,showWatermark:state.showWatermark,
     showCrosshair:state.showCrosshair,showLastPrice:state.showLastPrice,
-    tf:state.tf};
+    theme:state.theme,tf:state.tf};
 }
 function applyLayout(l){
   if(!l)return;
@@ -180,6 +180,8 @@ function applyLayout(l){
   state.logScale=!!l.logScale;state.invertScale=!!l.invertScale;
   state.showGrid=l.showGrid!==false;state.showWatermark=l.showWatermark!==false;
   state.showCrosshair=l.showCrosshair!==false;state.showLastPrice=l.showLastPrice!==false;
+  if(l.theme&&typeof applyChartTheme==='function')
+    applyChartTheme(l.theme,{redraw:false});
   saveIndInstances();computeIndicators();buildControls();
   if(l.tf&&TFS.some(x=>x[0]===l.tf)&&l.tf!==state.tf)applyTf(l.tf);else draw();
 }

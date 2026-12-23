@@ -348,6 +348,7 @@ function renderPanel(){
       '<span class="st">'+(on?'Ligado':'Desligado')+'</span></button>';
     panel.innerHTML='<button class="panel-close" id="panelClose" aria-label="Fechar ajustes">✕</button>'+
       '<h2>Ajustes do gráfico</h2><div class="sub">Só aparência e escala — não muda dado nenhum.</div>'+
+      '<button class="ind-item" id="openAppearance"><span class="dot" style="background:linear-gradient(135deg,'+state.theme.up+' 50%,'+state.theme.down+' 50%)"></span>🎨 Aparência — cores dos candles e fundo<span class="st">Abrir</span></button>'+
       item('grid','Grade de fundo',state.showGrid)+
       item('watermark','Marca d\'água '+state.ticker,state.showWatermark)+
       item('vol','Volume no rodapé',hasVol())+
@@ -388,6 +389,7 @@ function renderPanel(){
       else if(k==='magnet')state.magnet=!state.magnet;
       else if(k==='lock')state.lockDrawings=!state.lockDrawings;
       buildControls();draw();});
+    const oa=$('openAppearance');if(oa)oa.onclick=()=>openAppearancePanel();
     const ls=$('layoutSave');if(ls)ls.onclick=()=>{
       const name=($('layoutName').value||'').trim()||'Layout '+(Object.keys(loadLayouts()).length+1);
       const all=loadLayouts();all[name]=layoutSnapshot();saveLayouts(all);buildControls();};
@@ -417,6 +419,7 @@ function renderPanel(){
         showToast('Backup importado: '+n+' itens. Recarregando…');
         setTimeout(()=>location.reload(),900);
       }catch(e){showToast('Não consegui importar: '+(e.message||e));}};
+  }else if(state.panel==='appearance'){renderAppearancePanel(panel);
   }else if(state.panel==='warren'){renderWarrenPanel(panel);
   }else if(state.panel==='strat'){renderStratPanel(panel);
   }else if(state.panel==='stratcfg'){renderStratCfgPanel(panel);
@@ -570,6 +573,7 @@ const MORE_ITEMS=[
   ['candleBtn','Tipo de candle (sólido/vazado)'],
   ['alertBtn','🔔 Alertas / ajustes'],
   ['snapshotBtn','📷 Baixar imagem do gráfico (PNG)'],
+  ['appearanceBtn','🎨 Aparência — cores dos candles e fundo'],
   ['listBtn','☰ Lista de papéis'],
   ['maxBtn',()=>document.body.classList.contains('maximized')
     ?'⤡ Sair do gráfico maximizado':'⛶ Maximizar gráfico']];

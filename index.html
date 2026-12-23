@@ -102,6 +102,7 @@
         </select>
         <span id="liveStatus" role="status" aria-live="polite">snapshot</span>
         <span id="candleClock" title="Contador do relógio do candle (pregão B3 10h–17h, horário de São Paulo). O dado tem delay de ~15 min: é a contagem do relógio, não do dado.">⏱ —</span>
+        <button class="iconbtn" id="appearanceBtn" title="Aparência — cores dos candles e fundo do gráfico" aria-label="Aparência: cores dos candles e fundo do gráfico">🎨</button>
         <button class="iconbtn" id="maxBtn" title="Maximizar gráfico" aria-label="Maximizar gráfico" aria-pressed="false"></button>
         <button id="moreBtn" aria-haspopup="true" aria-expanded="false" title="Mais ações do gráfico" aria-label="Mais ações do gráfico">⋯ <span class="btn-txt">Mais</span></button>
       </div>
@@ -276,6 +277,7 @@
 <script src="js/modules/13-warren.js"></script>
 <script src="js/modules/14-noticias.js"></script>
 <script src="js/modules/15-posicoes.js"></script>
+<script src="js/modules/16-appearance.js"></script>
 <script src="js/modules/12-radar-boot.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
