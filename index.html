@@ -51,7 +51,7 @@
     <p><b>Radar de Notícias</b> (botão 📰 ou + Adicionar): calendário econômico do Brasil (IBGE/BCB oficiais) e do mundo, com o movimento observado do Ibovespa +15 min, +60 min e no fechamento depois de cada divulgação — movimento observado, não prova causal.</p>
     <p><b>Warren IA</b> (botão ✨ ao lado de Estratégias): assistente próprio do terminal que analisa os candles reais carregados, padrão e estratégias e desenha a análise no gráfico (níveis, tendência, padrão, Fibonacci, entrada/stop/alvos editáveis) — sem fundamento/notícia e sem ordem real.</p>
     <p><b>Posições</b> (+ Adicionar, aba Posições no celular ou resumo na boleta): cadastre manualmente uma compra/venda já feita e acompanhe resultado aberto em R$ e %, stop/alvo e linhas no gráfico. Fica só neste aparelho; preço Yahoo com delay ~15 min, sem ordem real.</p>
-    <p>Versão do app: <b id="appVersion">v23</b>. Se algo parecer desatualizado, Ajustes do gráfico (⚙) → <b>Forçar atualização</b> limpa o cache do app sem apagar desenhos, posições nem layouts.</p>
+    <p>Versão do app: <b id="appVersion">v24</b>. Se algo parecer desatualizado, Ajustes do gráfico (⚙) → <b>Forçar atualização</b> limpa o cache do app sem apagar desenhos, posições nem layouts.</p>
     <p>Atalhos: <b>Ctrl+K</b> busca, <b>Ctrl+\</b> mostra/esconde a área do módulo (Radar, Notícias, Posições, boleta), <b>Ctrl+Z</b> desfaz desenho, <b>Delete/Backspace</b> apaga o elemento selecionado (desenho, indicador, estratégia, padrão ou comparação), ou use a lixeira que aparece na tela, <b>Esc</b> fecha painéis.</p>
   </div>
 </header>
@@ -154,19 +154,25 @@
       <div class="rp-note">Triagem, não recomendação: score por tendência, momentum, volume, rompimento, Flow.IA e liquidez. “Barata” é preço nominal baixo, não valuation. Toque num papel para abrir no gráfico sem sair da tela.</div>
      </div>
      <div id="rpNoticias" hidden>
-      <div class="radar-head"><span class="ttl">📰 Radar de Notícias</span><span class="sp"></span><button id="newsRefresh" title="Atualizar agenda e impacto">↻ Atualizar</button><button id="newsFull" title="Expandir o módulo">⛶ Tela cheia</button></div>
-      <div class="radar-meta" id="newsMeta">Carregando calendário econômico…</div>
-      <div id="newsSummary"></div>
-      <div class="news-filters" role="tablist" aria-label="Período">
-        <button role="tab" aria-selected="true" data-news-period="hoje" class="on">Hoje</button>
-        <button role="tab" aria-selected="false" data-news-period="amanha">Amanhã</button>
-        <button role="tab" aria-selected="false" data-news-period="semana">Semana</button>
-        <button role="tab" aria-selected="false" data-news-period="todos">Todos</button>
-      </div>
+      <div class="radar-head"><span class="ttl">📰 Radar de Notícias</span><span class="sp"></span><button id="newsCalBtn" title="Abrir calendário do mês" aria-label="Abrir calendário do mês">📅</button><button id="newsRefresh" title="Atualizar agenda e impacto" aria-label="Atualizar agenda e impacto">↻</button><button id="newsFull" title="Expandir o módulo" aria-label="Expandir o módulo">⛶</button></div>
       <div class="news-filters news-scope-filters" role="tablist" aria-label="Escopo">
         <button role="tab" aria-selected="true" data-news-scope="todos" class="on"><span class="news-scope-icons"><svg class="flag-icon" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><g clip-path="url(#flagClip)"><rect width="24" height="16" fill="#009739"/><polygon points="12,1.6 22.2,8 12,14.4 1.8,8" fill="#FEDD00"/><circle cx="12" cy="8" r="3.4" fill="#012169"/><path d="M8.9 6.7 Q12.4 9.6 15.3 8.9" stroke="#fff" stroke-width="0.85" fill="none"/></g></svg><svg class="globe-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2" fill="#0B4F8A"/><g fill="none" stroke="#BFE3FF" stroke-width="1.25"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4.4" ry="9.2"/><path d="M2.8 12h18.4M4.6 6.2h14.8M4.6 17.8h14.8"/></g></svg></span><span>Brasil + Mundo</span></button>
         <button role="tab" aria-selected="false" data-news-scope="brasil"><span class="news-scope-icons"><svg class="flag-icon" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><g clip-path="url(#flagClip)"><rect width="24" height="16" fill="#009739"/><polygon points="12,1.6 22.2,8 12,14.4 1.8,8" fill="#FEDD00"/><circle cx="12" cy="8" r="3.4" fill="#012169"/><path d="M8.9 6.7 Q12.4 9.6 15.3 8.9" stroke="#fff" stroke-width="0.85" fill="none"/></g></svg></span><span>Brasil</span></button>
         <button role="tab" aria-selected="false" data-news-scope="mundo"><span class="news-scope-icons"><svg class="globe-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2" fill="#0B4F8A"/><g fill="none" stroke="#BFE3FF" stroke-width="1.25"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4.4" ry="9.2"/><path d="M2.8 12h18.4M4.6 6.2h14.8M4.6 17.8h14.8"/></g></svg></span><span>Mundo</span></button>
+      </div>
+      <div class="news-datebar">
+        <button class="news-week-arrow" id="newsPrevWeek" aria-label="Semana anterior">‹</button>
+        <div class="news-daystrip" id="newsDaystrip" role="listbox" aria-label="Escolher o dia"></div>
+        <button class="news-week-arrow" id="newsNextWeek" aria-label="Próxima semana">›</button>
+        <button class="news-today-btn" id="newsTodayBtn">Hoje</button>
+      </div>
+      <div id="newsSummary"></div>
+      <input id="newsSearch" type="search" placeholder="Buscar evento, país ou moeda…" autocomplete="off" aria-label="Buscar evento econômico">
+      <button class="rp-more" id="newsCtlToggle" aria-expanded="false">⋯ Impacto, período e alertas</button>
+      <div class="news-filters news-view-filters news-secondary" role="tablist" aria-label="Período">
+        <button role="tab" aria-selected="true" data-news-view="dia" class="on">Dia</button>
+        <button role="tab" aria-selected="false" data-news-view="semana">Semana</button>
+        <button role="tab" aria-selected="false" data-news-view="todos">Todos</button>
       </div>
       <div class="radar-ctl news-secondary">
         <label>Impacto esperado<select id="newsImpact" aria-label="Impacto esperado">
@@ -177,15 +183,31 @@
           <option value="baixo">Baixo</option>
           <option value="feriado">Feriados</option></select></label>
       </div>
-      <input id="newsSearch" type="search" placeholder="Buscar evento, país ou moeda…" autocomplete="off" aria-label="Buscar evento econômico">
-      <button class="rp-more" id="newsCtlToggle" aria-expanded="false">⋯ Impacto e alertas</button>
       <div class="news-alerts news-secondary">
         <button id="newsAlertBtn" title="Alertar evento de alto impacto próximo ou divulgado">🔕 Alertas</button>
         <button id="newsSoundBtn" title="Tocar som no alerta">🔇 Som</button>
       </div>
       <div id="newsToast" role="status" aria-live="polite" hidden></div>
       <div id="newsList"><div class="radar-empty">Carregando agenda real…</div></div>
-      <div class="rp-note">Depois de cada agenda: variação observada do Ibovespa +15 min, +60 min e no fechamento, vs último candle de 15m fechado antes da divulgação (fora do pregão: abertura seguinte vs fechamento anterior). É movimento observado, não prova de que o evento causou sozinho. Fontes: IBGE e BCB oficiais (Brasil), feed semanal público ForexFactory (mundo; sem resultado), Yahoo delay ~15 min (Ibovespa/dólar).</div>
+      <div class="radar-meta" id="newsMeta">Carregando calendário econômico…</div>
+      <div class="rp-note">Depois de cada agenda: variação observada do Ibovespa +15 min, +60 min e no fechamento, vs último candle de 15m fechado antes da divulgação (fora do pregão: abertura seguinte vs fechamento anterior). É movimento observado, não prova de que o evento causou sozinho. Fontes: IBGE e BCB oficiais (Brasil), feed semanal público ForexFactory (mundo; sem resultado na fonte), Yahoo delay ~15 min (Ibovespa/dólar). Horários em São Paulo.</div>
+      <div class="news-cal" id="newsCal" role="dialog" aria-modal="true" aria-label="Calendário do mês" hidden>
+        <div class="news-cal-back" id="newsCalBack"></div>
+        <div class="news-cal-sheet">
+          <div class="news-cal-head">
+            <span class="news-cal-title" id="newsCalTitle"></span>
+            <span class="news-cal-nav">
+              <button id="newsCalPrev" aria-label="Mês anterior">‹</button>
+              <button id="newsCalNext" aria-label="Próximo mês">›</button>
+            </span>
+          </div>
+          <div class="news-cal-grid" id="newsCalGrid"></div>
+          <div class="news-cal-foot">
+            <button class="news-cal-today" id="newsCalToday">Ir para hoje</button>
+            <button class="news-cal-close" id="newsCalClose">Fechar</button>
+          </div>
+        </div>
+      </div>
      </div>
 
      <div id="rpPosicoes" hidden>

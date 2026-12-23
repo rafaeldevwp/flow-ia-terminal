@@ -77,8 +77,10 @@ function syncCtlIndicators(){
   const rt=$('radarCtlToggle');
   if(rt)rt.classList.toggle('has-filter',
     state.radar.liq!==500000||state.radar.maxPrice!==20);
-  const nt=$('newsCtlToggle'),imp=$('newsImpact');
-  if(nt&&imp)nt.classList.toggle('has-filter',imp.value!=='todos');
+  const nt=$('newsCtlToggle');
+  if(nt&&typeof newsState==='function'){const N=newsState();
+    nt.classList.toggle('has-filter',
+      N.impact!=='todos'||N.view!=='dia'||!!N.q.trim());}
 }
 function bindCtlToggle(btnId,boxId){
   const btn=$(btnId),box=$(boxId);if(!btn||!box)return;

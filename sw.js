@@ -1,4 +1,4 @@
-/* Service worker do Flow.IA Terminal (v23 — anti-cache-preso).
+/* Service worker do Flow.IA Terminal (v24 — anti-cache-preso).
    Causa do "parece que tem cache": HTML vinha da rede, mas JS/CSS
    eram cache-first (stale-while-revalidate) — a versão nova só
    entrava no carregamento seguinte, misturando HTML novo com
@@ -13,8 +13,8 @@
      decide é o cliente (banner "Nova versão — Atualizar" ou o
      cliente antigo, que já manda SKIP_WAITING ao detectar).
    - Activate apaga caches antigos e assume os clientes. */
-var APP_VERSION = 'v23';
-var CACHE = 'flow-ia-terminal-v23';
+var APP_VERSION = 'v24';
+var CACHE = 'flow-ia-terminal-v24';
 var SHELL = [".", "index.html", "radar.html", "css/app.css", "manifest.json",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png",
   "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",

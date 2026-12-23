@@ -148,7 +148,7 @@ test('Notícias: surpresa vs consenso e explicação genérica', () => {
   assert.equal(C.countdown(sp(2026, 12, 23, 10, 30), sp(2026, 12, 23, 9, 0)), 'em 1h 30min');
 });
 
-test('Notícias UI: módulo, aba mobile, filtros, snapshot e cache v10', () => {
+test('Notícias UI: módulo, aba mobile, filtros, snapshot e cache v24', () => {
   const index = read('index.html');
   const css = read('css/app.css');
   const boot = read('js/modules/12-radar-boot.js');
@@ -156,10 +156,12 @@ test('Notícias UI: módulo, aba mobile, filtros, snapshot e cache v10', () => {
   assert.ok(index.includes('id="newsTopBtn"'), 'botão Notícias');
   assert.ok(index.includes('data-mobile-tab="noticias"'), 'aba mobile');
   assert.ok(index.includes('js/modules/14-noticias.js'), 'módulo carregado');
-  for (const m of ['data-news-period="hoje"', 'data-news-period="amanha"',
-                   'data-news-period="semana"', 'data-news-scope="brasil"',
+  for (const m of ['data-news-view="dia"', 'data-news-view="semana"',
+                   'data-news-view="todos"', 'data-news-scope="brasil"',
                    'id="newsImpact"', 'id="newsSearch"', 'id="newsRefresh"',
                    'id="newsAlertBtn"', 'id="newsSoundBtn"', 'id="newsFull"',
+                   'id="newsDaystrip"', 'id="newsCalBtn"', 'id="newsCalGrid"',
+                   'id="newsTodayBtn"', 'id="newsPrevWeek"', 'id="newsNextWeek"',
                    'Impacto esperado', 'movimento observado'])
     assert.ok(index.includes(m), 'index faltando: ' + m);
   assert.ok(boot.includes("id:'noticias'"), 'módulo no +Adicionar');
@@ -168,11 +170,13 @@ test('Notícias UI: módulo, aba mobile, filtros, snapshot e cache v10', () => {
                    'data-noticias/noticias.json', 'servicodados.ibge.gov.br',
                    'agendaics?lista=', 'ff_calendar_thisweek.json',
                    '%5EBVSP', 'BRL%3DX', 'aguardando divulgação',
-                   'janela em andamento', 'não prova causal'])
+                   'janela em andamento', 'não é prova causal'])
     assert.ok(src.includes(m), 'src faltando: ' + m);
   for (const m of ['#rpNoticias[hidden]', '.news-row', '.news-chip.up',
                    'body[data-mobile="noticias"] #rightPanel',
-                   '.news-filters button{min-height:48px;', 'body.news-full'])
+                   '.news-filters button{min-height:48px;', 'body.news-full',
+                   '.news-daystrip{', '.news-cal-sheet{', '.news-timeline::before',
+                   '.news-detail-box{', '.news-impact-dots.alto i{'])
     assert.ok(css.includes(m), 'css faltando: ' + m);
   const snap = JSON.parse(read('data-noticias/noticias.json'));
   assert.ok(snap.events.length >= 50, 'snapshot com eventos reais');
@@ -190,10 +194,73 @@ test('Notícias UI: módulo, aba mobile, filtros, snapshot e cache v10', () => {
                    "CNY:'CN'","CAD:'CA'","AUD:'AU'","NZD:'NZ'","CHF:'CH'",
                    'news-detail-country'])
     assert.ok(src.includes(m), 'bandeira faltando: ' + m);
-  for (const m of ['.flag-icon{','.globe-icon{','.news-cc{display:inline-flex'])
+  for (const m of ['.flag-icon{','.globe-icon{','.news-ev-flag .flag-icon{'])
     assert.ok(css.includes(m), 'css bandeira faltando: ' + m);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v23/);
+  assert.match(sw, /flow-ia-terminal-v24/);
   assert.ok(sw.includes('js/modules/14-noticias.js'), 'sw shell módulo');
   assert.ok(!sw.includes('data-noticias/noticias.json'), 'snapshot pesado fora do precache essencial (runtime cache)');
+});
+
+
+test('Notícias v24: protótipo aprovado vira módulo (datepicker + acordeão)', () => {
+  const index = read('index.html');
+  const css = read('css/app.css');
+  /* datepicker: faixa de dias, calendário do mês, hoje, semanas */
+  for (const m of ['newsDaystrip', 'newsCalBtn', 'newsCalGrid', 'newsCalTitle',
+                   'newsTodayBtn', 'newsPrevWeek', 'newsNextWeek',
+                   'newsCalPrev', 'newsCalNext', 'newsCalToday', 'newsCalClose'])
+    assert.ok(index.includes('id="' + m + '"'), 'datepicker faltando: ' + m);
+  for (const m of ['renderNewsStrip', 'renderNewsCal', 'newsSelectDay',
+                   'newsOpenCal', 'newsCloseCal', 'newsDayDots',
+                   'newsImpactDots', 'newsEventHtml', 'newsDaySummary',
+                   'openIds', 'aria-expanded'])
+    assert.ok(src.includes(m), 'ui nova faltando: ' + m);
+  /* detalhe expandido: descrição, país/moeda, valores, surpresa, fonte */
+  for (const m of ['news-detail-box', 'news-detail-country', 'news-detail-desc',
+                   'Surpresa', 'abrir fonte', 'Impacto observado na bolsa',
+                   'sem consenso/resultado na fonte'])
+    assert.ok(src.includes(m), 'detalhe faltando: ' + m);
+  /* preservado: fontes, atualização, alertas, busca, escopo/impacto */
+  for (const m of ['refreshNoticias', 'newsCheckAlerts', 'newsBeep',
+                   'servicodados.ibge.gov.br', 'agendaics?lista=',
+                   'ff_calendar_thisweek.json', 'syncNewsFull'])
+    assert.ok(src.includes(m), 'preservado faltando: ' + m);
+  /* bloco estreito + celular: timeline compacta e bottom sheet */
+  assert.match(css, /\.news-timeline::before\{content:"";position:absolute;left:57px/);
+  assert.match(css, /@media\(max-width:900px\)\{[^}]*\.news-cal-sheet\{left:0;right:0;top:auto;bottom:0/s);
+  assert.match(css, /body\.news-full #rpNoticias\{max-width:880px/);
+});
+
+test('Notícias v24: migração dos filtros salvos da UI antiga', () => {
+  const ui = src.slice(src.indexOf('const NEWS_DOW'),
+                       src.indexOf('const newsFmtPct'));
+  const run = saved => new Function('localStorage', 'NoticiasCore',
+    'const NEWS_FILTER_KEY="k"; const state={};' + ui +
+    ';return newsLoadFilters();')(
+    { getItem: () => JSON.stringify(saved) }, C);
+  const today = (() => { const p = C.spParts(Date.now());
+    return { y: p.y, m: p.m, d: p.d }; })();
+  const key = dt => dt.y + '-' + String(dt.m).padStart(2, '0') + '-' +
+    String(dt.d).padStart(2, '0');
+  /* hoje → dia de hoje; escopo/impacto/busca continuam */
+  let f = run({ period: 'hoje', scope: 'brasil', impact: 'alto', q: 'ipca' });
+  assert.equal(f.view, 'dia'); assert.equal(key(f.day), key(today));
+  assert.equal(f.scope, 'brasil'); assert.equal(f.impact, 'alto');
+  assert.equal(f.q, 'ipca');
+  /* amanhã → dia de amanhã */
+  f = run({ period: 'amanha' });
+  assert.equal(f.view, 'dia');
+  assert.equal(key(f.day), key((() => {
+    const t = new Date(Date.UTC(today.y, today.m - 1, today.d + 1));
+    return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
+  })()));
+  /* semana/todos → visão correspondente, sem perda */
+  assert.equal(run({ period: 'semana' }).view, 'semana');
+  assert.equal(run({ period: 'todos' }).view, 'todos');
+  /* dia escolhido restaurado só no mesmo dia em que foi escolhido */
+  f = run({ view: 'dia', day: '2026-12-28', daySavedOn: key(today) });
+  assert.equal(key(f.day), '2026-12-28');
+  f = run({ view: 'dia', day: '2026-12-28', daySavedOn: '2020-01-01' });
+  assert.equal(key(f.day), key(today), 'não abre preso num dia velho');
 });
