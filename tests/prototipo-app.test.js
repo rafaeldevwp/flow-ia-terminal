@@ -54,3 +54,14 @@ test('Protótipo app: Radar de Notícias com fontes menores e discretas', () => 
   /* busca do celular mantém 16px para não disparar zoom do navegador */
   assert.match(css, /#rpNoticias #newsSearch\{height:50px;font-size:16px\}/);
 });
+
+test('Protótipo app: linha esmaecida dividindo os dias nas Notícias', () => {
+  /* rótulo curto + linha sutil derivada de --mut (claro/escuro) */
+  assert.match(css, /#rpNoticias \.news-group-label\{[^}]*display:flex/);
+  assert.match(css, /#rpNoticias \.news-group-label::after\{[^}]*height:1px/);
+  assert.match(css, /color-mix\(in srgb,var\(--mut\) 26%,transparent\)/);
+  assert.match(js, /function shortDay/);
+  assert.match(js, /decorateNewsDays/);
+  /* só no protótipo: a oficial não carrega a casca */
+  assert.doesNotMatch(official, /prototipo-app/);
+});

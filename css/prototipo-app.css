@@ -273,7 +273,22 @@ body.app-proto #rpNoticias .news-alerts button{
 }
 body.app-proto #rpNoticias .radar-ctl label{font-size:11px}
 body.app-proto #rpNoticias .radar-ctl select{min-height:44px;font-size:12px}
-body.app-proto #rpNoticias .news-group-label{font-size:10px;font-weight:700}
+/* divisão dos dias: rótulo curto e linha bem esmaecida, sem caixa.
+   A cor deriva de --mut, então acompanha tema claro/escuro. */
+body.app-proto #rpNoticias .news-group-label{
+  display:flex;align-items:center;gap:10px;
+  padding:20px 2px 8px;
+  font-size:10.5px;font-weight:650;letter-spacing:.04em;
+  text-transform:none;white-space:nowrap;
+  color:color-mix(in srgb,var(--mut) 88%,transparent);
+}
+body.app-proto #rpNoticias .news-group-label::after{
+  content:"";flex:1 1 auto;height:1px;
+  background:color-mix(in srgb,var(--mut) 26%,transparent);
+}
+body.app-proto #rpNoticias .news-timeline>.news-group-label:first-child{
+  padding-top:10px;
+}
 body.app-proto #rpNoticias .news-row{min-height:56px;padding:10px 4px}
 body.app-proto #rpNoticias .news-ev-time{font-size:10.5px;font-weight:650}
 body.app-proto #rpNoticias .news-title{
