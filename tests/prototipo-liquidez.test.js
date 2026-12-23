@@ -15,6 +15,12 @@ function loadCore() {
   vm.runInContext(js, ctx);
   return ctx.LiquidityCore;
 }
+function loadZoom() {
+  const ctx = { console, Intl };
+  vm.createContext(ctx);
+  vm.runInContext(js, ctx);
+  return ctx.ZoomCore;
+}
 const bar = (t, o, h, l, c) => ({ t, o, h, l, c, v: 1000 });
 
 /* série sintética: dois topos iguais em 110, dois fundos iguais em 90,
@@ -110,4 +116,51 @@ test('Liquidez (protótipo): página separada, oficial v25 intocada', () => {
   /* bloco de liquidez maior */
   assert.match(js, /blockH = Math\.max\(26, Math\.min\(42/,
     'bloco alto ao redor do nível');
+});
+
+test('Zoom (protótipo): teto de espaçamento impede candle esticado', () => {
+  const z = loadZoom();
+  /* desktop ~860px de gráfico: mínimo de candles p/ passo <= 24px */
+  const minD = z.minCount(860, 0);
+  assert.ok(860 / minD <= z.MAX_STEP, 'passo dentro do teto no desktop');
+  assert.ok(minD >= 30, 'nunca mais 8 candles boiando na tela');
+  /* celular ~296px */
+  const minM = z.minCount(296, 0);
+  assert.ok(296 / minM <= z.MAX_STEP && minM >= 12, 'teto também no celular');
+  /* aproximar sem parar para no teto, não em 8 */
+  let count = 120;
+  for (let i = 0; i < 60; i++) count = z.gestureCount(count, 0.87, 860, 0, 2000);
+  assert.equal(count, minD, 'zoom máximo para no mínimo de candles');
+  /* afastar com gesto para no piso de espaçamento */
+  count = 120;
+  for (let i = 0; i < 80; i++) count = z.gestureCount(count, 1.15, 860, 0, 5000);
+  assert.equal(count, z.maxCount(860), 'zoom mínimo do gesto tem piso');
+  assert.ok(860 / count >= z.MIN_STEP, 'candles não espremem no gesto');
+  /* já além do limite (período Máx): retorno gradual, sem salto */
+  assert.ok(z.gestureCount(1500, 0.87, 860, 0, 5000) > 1000,
+    'sair do Máx aproximando é gradual');
+  assert.equal(z.gestureCount(8, 0.87, 860, 0, 2000), 8,
+    'já esticado não estica mais (normalização corrige a vista)');
+});
+
+test('Zoom (protótipo): preço limitado e roda suave proporcional', () => {
+  const z = loadZoom();
+  let r = { zoom: 1, center: 100 };
+  for (let i = 0; i < 40; i++) r = z.priceZoom(r.zoom, r.center, 100, 1.12);
+  assert.equal(r.zoom, z.PRICE_MAX, 'zoom de preço para em 3,5x (era 12x)');
+  for (let i = 0; i < 40; i++) r = z.priceZoom(r.zoom, r.center, 100, 0.9);
+  assert.equal(r.zoom, z.PRICE_MIN, 'afastar preço para em 0,4x');
+  /* âncora fica na mesma altura: centro compensa */
+  const a = z.priceZoom(1, 100, 110, 2);
+  assert.equal(a.center, 105, 'âncora preservada no zoom vertical');
+  /* roda: clique ~12%, trackpad fino bem menos, sinal certo */
+  assert.ok(z.wheelFactor(100, 0, false) > 1.1 &&
+    z.wheelFactor(100, 0, false) < 1.13, 'clique de roda afasta ~12%');
+  assert.ok(z.wheelFactor(-4, 0, false) < 1 &&
+    z.wheelFactor(-4, 0, false) > 0.99, 'trackpad fino é suave');
+  assert.ok(z.wheelFactor(-10, 0, true) < 0.93, 'pinça do trackpad responde');
+  /* guarda só no protótipo, oficial intocada */
+  assert.match(js, /installZoomGuard/, 'guarda instalada no protótipo');
+  assert.doesNotMatch(official, /ZoomCore|prototipo-liquidez/,
+    'oficial não carrega a guarda nem o protótipo');
 });

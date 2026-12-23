@@ -186,6 +186,58 @@ const LiquidityCore = (() => {
 })();
 if (typeof globalThis !== 'undefined') globalThis.LiquidityCore = LiquidityCore;
 
+/* ---------- guarda de zoom (protótipo) ----------
+   Causa do "esticado": o motor oficial deixa o zoom de tempo chegar
+   a 8 candles na tela (DragCore.zoomCount com mínimo 8). Num desktop
+   com ~860px de gráfico isso dá >100px de espaçamento por candle —
+   corpo fino (teto de 14px) boiando num vazio enorme — e a escala de
+   preço automática, calculada só sobre esses 8 candles, estica os
+   corpos na vertical. O zoom de preço ainda ia até 12x.
+   Correção: teto de espaçamento por candle (passo máximo), piso de
+   espaçamento ao afastar, e zoom de preço entre 0,4x e 3,5x. */
+const ZoomCore = (() => {
+  const MAX_STEP = 24;   /* px por candle no zoom máximo */
+  const MIN_STEP = 2;    /* px por candle ao afastar com gesto */
+  const PRICE_MIN = 0.4, PRICE_MAX = 3.5;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  /* mínimo de candles p/ o passo não passar do teto (futureSlots são
+     os espaços de projeção à direita, que também consomem largura) */
+  function minCount(plotW, futureSlots) {
+    if (!plotW || plotW < 80) return 12;
+    return Math.max(12, Math.ceil(plotW / MAX_STEP - (futureSlots || 0)));
+  }
+  function maxCount(plotW) {
+    if (!plotW || plotW < 80) return 400;
+    return Math.max(minCount(plotW, 0), Math.floor(plotW / MIN_STEP));
+  }
+  /* gesto de zoom (roda/pinça/eixo tempo): factor<1 aproxima.
+     Se já estiver além do limite (período Máx, layout antigo), o
+     retorno é gradual — nunca salta de uma vez. */
+  function gestureCount(count, factor, plotW, futureSlots, hardMax) {
+    let next = count * factor;
+    if (plotW) {
+      if (factor < 1) next = Math.max(next, Math.min(count, minCount(plotW, futureSlots)));
+      else if (factor > 1) next = Math.min(next, Math.max(count, maxCount(plotW)));
+    }
+    return clamp(next, 8, hardMax || Infinity);
+  }
+  function priceZoom(zoom, center, anchor, factor) {
+    const z = clamp(zoom * factor, PRICE_MIN, PRICE_MAX);
+    const ratio = zoom / z;
+    return { zoom: z, center: anchor - (anchor - center) * ratio };
+  }
+  /* roda do mouse/trackpad: proporcional ao delta (suave no trackpad,
+     ~12% por clique de roda), ctrl+roda = pinça do trackpad */
+  function wheelFactor(deltaY, deltaMode, ctrlKey) {
+    let d = deltaMode === 1 ? deltaY * 33 : deltaMode === 2 ? deltaY * 400 : deltaY;
+    d = clamp(d, -160, 160);
+    return Math.exp(d * (ctrlKey ? 0.008 : 0.0011));
+  }
+  return { MAX_STEP, MIN_STEP, PRICE_MIN, PRICE_MAX,
+    minCount, maxCount, gestureCount, priceZoom, wheelFactor };
+})();
+if (typeof globalThis !== 'undefined') globalThis.ZoomCore = ZoomCore;
+
 /* ---------- protótipo no navegador ----------
    Ferramenta no menu lateral (trilho de ferramentas), padrão enxuto:
    poucas marcas, bloco de liquidez alto e translúcido, etiqueta curta
@@ -431,15 +483,141 @@ if (typeof document !== 'undefined' && typeof state !== 'undefined') {
     ctx.restore();
   }
 
+  /* ---------- guarda de zoom aplicada (só protótipo) ----------
+     Limita roda/pinça/eixo tempo/eixo preço sem tocar no motor
+     oficial: troca as duas funções puras do DragCore por versões
+     com teto, normaliza a vista a cada redesenho (layout antigo,
+     troca de largura) e ancora roda/pinça no cursor/dedos. */
+  function plotWidth() {
+    const wrap = document.getElementById('wrap');
+    const w = wrap ? wrap.clientWidth - 64 : 0;
+    return w > 80 ? w : (geom ? geom.plotW : 0);
+  }
+  function normalizeView() {
+    if (!state.bars.length) return;
+    const plotW = plotWidth();
+    const future = geom ? (geom.futureSlots || 0) : 0;
+    const minC = ZoomCore.minCount(plotW, future);
+    if (state.view.count < minC) {
+      /* preserva o centro da vista ao desfazer o zoom exagerado */
+      const center = state.view.end - state.view.count / 2;
+      state.view.count = minC;
+      state.view.end = typeof clampViewEnd === 'function'
+        ? clampViewEnd(center + minC / 2) : center + minC / 2;
+    }
+    const pz = state.priceScale && state.priceScale.zoom;
+    if (pz && (pz > ZoomCore.PRICE_MAX || pz < ZoomCore.PRICE_MIN))
+      state.priceScale.zoom = Math.max(ZoomCore.PRICE_MIN,
+        Math.min(ZoomCore.PRICE_MAX, pz));
+  }
+  function installZoomGuard() {
+    if (window.__zoomGuardInstalled) return;
+    window.__zoomGuardInstalled = true;
+    if (typeof DragCore !== 'undefined') {
+      DragCore.zoomCount = (count, factor, min, max) =>
+        ZoomCore.gestureCount(count, factor, plotWidth(),
+          geom ? (geom.futureSlots || 0) : 0, max);
+      DragCore.priceZoom = (zoom, center, anchor, factor) =>
+        ZoomCore.priceZoom(zoom, center, anchor, factor);
+    }
+    const wrap = document.getElementById('wrap');
+    if (!wrap || typeof cv === 'undefined') return;
+    /* roda suave e ancorada no cursor (captura antes do handler
+       oficial, que só olhava o sinal do delta: 15% por evento) */
+    wrap.addEventListener('wheel', e => {
+      if (e.target !== cv || !geom || !state.bars.length) return;
+      const pos = evPos(e), zone = zoneAt(pos);
+      if (zone !== 'plot' && zone !== 'timeAxis') return;
+      e.preventDefault(); e.stopPropagation();
+      hideVolumeTooltip();
+      const x = Math.min(pos.x, geom.plotW);
+      const idxUnder = geom.idxFloatAt(x);
+      const future = geom.futureSlots || 0;
+      const factor = ZoomCore.wheelFactor(e.deltaY, e.deltaMode,
+        e.ctrlKey || e.metaKey);
+      const newCount = DragCore.zoomCount(state.view.count, factor, 8,
+        Math.max(20, state.bars.length * 1.2));
+      const stepNew = geom.plotW / (newCount + future);
+      state.view.count = newCount;
+      state.view.end = clampViewEnd(idxUnder - x / stepNew + 0.5 + newCount);
+      draw();
+    }, { capture: true, passive: false });
+    /* pinça ancorada no ponto médio dos dedos: foto antes do handler
+       oficial (captura) e correção depois (bolha), com pan junto */
+    const own = new Map();
+    let pinchSnap = null, lastTap = null;
+    wrap.addEventListener('pointerdown', e => {
+      if (e.target === cv)
+        own.set(e.pointerId, { x: e.clientX, y: e.clientY, t: Date.now() });
+    }, true);
+    wrap.addEventListener('pointermove', e => {
+      if (own.size === 2 && own.has(e.pointerId) && geom) {
+        const pts = [...own.values()];
+        pinchSnap = { midX: (pts[0].x + pts[1].x) / 2 -
+            cv.getBoundingClientRect().left,
+          count: state.view.count, end: state.view.end,
+          step: geom.step, plotW: geom.plotW,
+          future: geom.futureSlots || 0 };
+      }
+      if (own.has(e.pointerId))
+        own.set(e.pointerId, { ...own.get(e.pointerId),
+          x: e.clientX, y: e.clientY });
+    }, true);
+    wrap.addEventListener('pointermove', e => {
+      if (!pinchSnap || own.size !== 2 || !geom) return;
+      const pts = [...own.values()];
+      const midX = (pts[0].x + pts[1].x) / 2 -
+        cv.getBoundingClientRect().left;
+      const snap = pinchSnap; pinchSnap = null;
+      if (Math.abs(state.view.count - snap.count) < 1e-9 &&
+          Math.abs(midX - snap.midX) < 0.5) return;
+      const idxUnder = (snap.end - snap.count) + snap.midX / snap.step;
+      const stepNew = snap.plotW / (state.view.count + snap.future);
+      state.view.end = clampViewEnd(
+        idxUnder - midX / stepNew + state.view.count);
+      draw();
+    });
+    const endOwn = e => {
+      const rec = own.get(e.pointerId);
+      own.delete(e.pointerId);
+      if (own.size < 2) pinchSnap = null;
+      /* duplo toque restaura a vista (duplo clique já é do oficial) */
+      if (e.type === 'pointerup' && e.pointerType === 'touch' && rec &&
+          own.size === 0 && Date.now() - rec.t < 300 &&
+          (state.tool === 'cursor' || state.tool === 'hand') && geom &&
+          zoneAt(evPos(e)) === 'plot') {
+        const now = Date.now();
+        if (lastTap && now - lastTap.t < 350 &&
+            Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 44) {
+          lastTap = null;
+          if (typeof resetChartView === 'function') resetChartView();
+        } else lastTap = { t: now, x: e.clientX, y: e.clientY };
+      }
+    };
+    wrap.addEventListener('pointerup', endOwn);
+    wrap.addEventListener('pointercancel', endOwn);
+  }
+
   function install() {
     mountPanel();
     mountRailButton();
     if (window.__liquidityInstalled || typeof draw !== 'function') return;
     window.__liquidityInstalled = true;
+    installZoomGuard();
     const origDraw = draw;
     draw = function () {
+      try { normalizeView(); } catch (e) { /* nunca quebra o gráfico */ }
       origDraw();
-      try { drawLiquidity(); } catch (e) { /* nunca quebra o gráfico */ }
+      try {
+        drawLiquidity();
+        if (geom) window.__zoomInfo = {
+          count: state.view.count, step: +geom.step.toFixed(2),
+          bodyW: +Math.min(14, geom.step * 0.68).toFixed(2),
+          plotW: Math.round(geom.plotW),
+          minCount: ZoomCore.minCount(geom.plotW, geom.futureSlots || 0),
+          maxStep: ZoomCore.MAX_STEP,
+          priceZoom: state.priceScale ? state.priceScale.zoom : 1 };
+      } catch (e) { /* nunca quebra o gráfico */ }
     };
     if (typeof buildControls === 'function') {
       const origBuild = buildControls;
