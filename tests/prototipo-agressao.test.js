@@ -109,3 +109,15 @@ test('Agressão: protótipo isolado, oficial v29 intocada', () => {
   assert.match(js, /tick a tick/, 'ressalva do feed negócio a negócio');
   assert.match(js, /proto-agressao/, 'preferência própria do protótipo');
 });
+
+test('Ponte Profit: protótipo consome localhost e rotula real vs inferência', () => {
+  assert.match(js, /127\.0\.0\.1:8766\/agressao\.json/);
+  assert.match(js, /Agressão real · Profit/);
+  assert.match(js, /Importar JSON/);
+  assert.match(js, /aggBridgeEntry/);
+  const coletor = fs.readFileSync(
+    path.join(root, 'ponte-profit/coletor.py'), 'utf8');
+  assert.match(coletor, /RTDTrading\.RTDServer/);
+  assert.match(coletor, /127\.0\.0\.1/);
+  assert.doesNotMatch(coletor, /0\.0\.0\.0/);
+});

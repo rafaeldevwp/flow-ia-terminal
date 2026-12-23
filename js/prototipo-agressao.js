@@ -156,6 +156,37 @@ const AGG_COLORS = {
   light: { compra: '#0E7490', venda: '#C2410C' }
 };
 let aggCacheKey = '', aggResult = null, aggPanelOpen = false;
+/* Ponte Profit Rico -> FlowGraph: coletor local em 127.0.0.1:8766.
+   Com ponte e dado fresco do papel, o bloco usa agressao REAL do
+   Profit; sem ponte, volta a inferencia rotulada. */
+const AGG_BRIDGE_URL = 'http://127.0.0.1:8766/agressao.json';
+let aggBridge = null, aggBridgeAt = 0, aggBridgeTimer = null;
+function aggBridgeEntry() {
+  if (!aggBridge || !aggBridge.papeis) return null;
+  const e = aggBridge.papeis[String(state.ticker || '').toUpperCase()];
+  if (!e || e.agressao_compra == null || e.agressao_venda == null)
+    return null;
+  const age = Date.now() / 1000 - (e.atualizado_ts || 0);
+  return age < 30 ? e : null;
+}
+async function pollAggressionBridge() {
+  try {
+    const ctl = new AbortController();
+    const to = setTimeout(() => ctl.abort(), 1500);
+    const r = await fetch(AGG_BRIDGE_URL, { signal: ctl.signal,
+      cache: 'no-store' });
+    clearTimeout(to);
+    if (!r.ok) throw new Error('ponte ' + r.status);
+    aggBridge = await r.json(); aggBridgeAt = Date.now();
+  } catch (e) { aggBridge = null; }
+  syncAggressionPanel(aggResult ? aggResult.events.length : null);
+  if (state.aggression && state.aggression.on) draw();
+}
+function startAggressionBridge() {
+  if (aggBridgeTimer) return;
+  pollAggressionBridge();
+  aggBridgeTimer = setInterval(pollAggressionBridge, 2000);
+}
 
 function saveAggressionPrefs() {
   try {
@@ -232,6 +263,7 @@ function aggressionPanel() {
     '<span class="agg-buy">compra</span>' +
     '<span class="agg-sell">venda</span>' +
     '<span id="aggCount"></span>' +
+    '<span id="aggSeal" style="color:var(--mut);font-weight:600"></span>' +
     '<span class="agg-chev" aria-hidden="true">⌄</span></button>' +
     '<div id="aggPanelBody" hidden>' +
     '<p><span class="agg-buy">Agressão compra</span> (ciano) e ' +
@@ -248,11 +280,26 @@ function aggressionPanel() {
     ['enxuta', 'normal', 'completa'].map(d =>
       '<button type="button" data-agg-density="' + d + '">' +
       d[0].toUpperCase() + d.slice(1) + '</button>').join('') +
-    '</span></div></div>';
+    '</span></div>' +
+    '<div class="agg-row" style="margin-top:8px">' +
+    '<span id="aggBridgeInfo">Ponte Profit: procurando em ' +
+    '127.0.0.1:8766…</span>' +
+    '<label style="cursor:pointer;text-decoration:underline">' +
+    'Importar JSON<input id="aggImport" type="file" ' +
+    'accept="application/json" hidden></label></div></div>';
   const wrap = document.getElementById('wrap');
   if (wrap) wrap.appendChild(panel);
   panel.querySelector('#aggPanelHead').onclick = () => {
     aggPanelOpen = !aggPanelOpen; syncAggressionPanel();
+  };
+  const imp = panel.querySelector('#aggImport');
+  if (imp) imp.onchange = async () => {
+    try {
+      aggBridge = JSON.parse(await imp.files[0].text());
+      aggBridgeAt = Date.now();
+      syncAggressionPanel(aggResult ? aggResult.events.length : null);
+      draw();
+    } catch (e) {}
   };
   panel.querySelectorAll('[data-agg-density]').forEach(b => {
     b.onclick = () => {
@@ -282,6 +329,26 @@ function syncAggressionPanel(count) {
     aggPanelOpen ? '⌃' : '⌄';
   const c = document.getElementById('aggCount');
   if (c && count != null) c.textContent = '· ' + count;
+  const entry = typeof state !== 'undefined' ? aggBridgeEntry() : null;
+  const seal = document.getElementById('aggSeal');
+  if (seal) seal.textContent = entry
+    ? '· Agressão real · Profit' : '· inferência';
+  const info = document.getElementById('aggBridgeInfo');
+  if (info) info.textContent = entry
+    ? 'Ponte Profit conectada: compra ' + fmt(entry.agressao_compra, 0) +
+      ' · venda ' + fmt(entry.agressao_venda, 0) + ' · saldo ' +
+      fmt(entry.saldo, 0) + ' (acumulado do dia, tempo real).'
+    : 'Ponte Profit: não conectada — marcas por inferência. ' +
+      'Rode iniciar-ponte.bat no PC do Profit.';
+  const imp = panel.querySelector('#aggImport');
+  if (imp) imp.onchange = async () => {
+    try {
+      aggBridge = JSON.parse(await imp.files[0].text());
+      aggBridgeAt = Date.now();
+      syncAggressionPanel(aggResult ? aggResult.events.length : null);
+      draw();
+    } catch (e) {}
+  };
   panel.querySelectorAll('[data-agg-density]').forEach(b => {
     const on = b.dataset.aggDensity === state.aggression.density;
     b.classList.toggle('on', on);
@@ -349,9 +416,13 @@ function drawAggression() {
     return;
   }
   const res = aggressionResult();
+  const bridge = aggBridgeEntry();
+  info.bridge = bridge ? { fonte: bridge.fonte,
+    compra: bridge.agressao_compra, venda: bridge.agressao_venda,
+    saldo: bridge.saldo, ultimo: bridge.ultimo } : null;
   const light = themeDerived().light;
   const col = light ? AGG_COLORS.light : AGG_COLORS.dark;
-  const visible = res.events.filter(ev => {
+  const visible = bridge ? [] : res.events.filter(ev => {
     const y = geom.Y(ev.price);
     return ev.idx >= geom.start - 2 && ev.idx < geom.end + 2 &&
       y > -40 && y < geom.priceH + 40;
@@ -430,6 +501,39 @@ function drawAggression() {
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(lb.text, lb.x + 6, lb.topL + lb.h / 2 + 0.5);
   });
+  if (bridge) {
+    const price = bridge.ultimo || state.bars[state.bars.length - 1].c;
+    const y = geom.Y(price);
+    const side = (bridge.saldo || 0) >= 0 ? 'compra' : 'venda';
+    const color = col[side];
+    const top = side === 'compra' ? y - blockH : y;
+    ctx.globalAlpha = 0.16; ctx.fillStyle = color;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(0, top, geom.plotW, blockH, 5);
+    else ctx.rect(0, top, geom.plotW, blockH);
+    ctx.fill();
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = color; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(0, Math.round(y) + 0.5);
+    ctx.lineTo(geom.plotW, Math.round(y) + 0.5); ctx.stroke();
+    const text = 'Agressão real ' + side + ' · ' + fmt(price) +
+      ' · compra ' + fmt(bridge.agressao_compra, 0) + ' · venda ' +
+      fmt(bridge.agressao_venda, 0) + ' · saldo ' + fmt(bridge.saldo, 0);
+    ctx.font = '600 9.5px Inter,sans-serif';
+    const w = Math.min(geom.plotW - 8, ctx.measureText(text).width + 12);
+    const x = Math.max(4, geom.plotW - w - 5);
+    const ty = Math.max(2, Math.min(geom.priceH - 17,
+      top + (blockH - 15) / 2));
+    ctx.globalAlpha = 0.94;
+    ctx.fillStyle = light ? '#FFFFFF' : '#0B1220';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, ty, w, 15, 7);
+    else ctx.rect(x, ty, w, 15);
+    ctx.fill(); ctx.strokeStyle = color; ctx.stroke();
+    ctx.globalAlpha = 1; ctx.fillStyle = color;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, x + 6, ty + 8);
+    info.count = 1;
+  }
   ctx.restore();
 }
 
@@ -439,6 +543,7 @@ if (typeof document !== 'undefined' && typeof state !== 'undefined') {
   aggressionPanel();
   syncAggressionPanel(null);
   aggressionRailBtn();
+  startAggressionBridge();
   /* o trilho é reconstruído a cada buildControls: reinsere o botão */
   const rail = document.getElementById('toolrail');
   if (rail && typeof MutationObserver !== 'undefined') {
