@@ -373,7 +373,7 @@ function renderPanel(){
       '<div class="panel-actions"><button class="pbtn" id="backupExport">Exportar backup (.json)</button>'+
       '<label class="pbtn" style="display:inline-flex;align-items:center;cursor:pointer">Importar backup<input type="file" id="backupImport" accept="application/json" hidden></label></div>'+
       '<div class="group">Aplicativo</div>'+
-      '<div class="sub">Versão atual: <b>'+(window.__flowAppVersion||'v28')+'</b>. Forçar atualização limpa só o cache do app — desenhos, posições, layouts e tema ficam.</div>'+
+      '<div class="sub">Versão atual: <b>'+(window.__flowAppVersion||'v29')+'</b>. Forçar atualização limpa só o cache do app — desenhos, posições, layouts e tema ficam.</div>'+
       '<div class="panel-actions"><button class="pbtn" id="checkUpdate">Verificar atualização</button>'+
       '<button class="pbtn" id="forceUpdate">🔄 Forçar atualização / limpar cache do app</button></div>'+
       '<div class="panel-actions"><button class="pbtn" id="resetView">Resetar escala / voltar ao fim</button></div>';

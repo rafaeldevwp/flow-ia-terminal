@@ -248,6 +248,8 @@ function syncLiquidityPanel(count){
   const btn=document.getElementById('liqRailBtn');
   if(btn){btn.classList.toggle('on',state.liquidity.on);
     btn.setAttribute('aria-pressed',String(state.liquidity.on));}
+  /* painel da estrutura empilha acima deste, sem sobrepor */
+  if(typeof syncStructurePanel==='function')syncStructurePanel();
 }
 function toggleLiquidity(){
   state.liquidity.on=!state.liquidity.on;

@@ -2030,3 +2030,44 @@ body.app-shell .popover .menu-item:hover{background:#12325A;color:var(--txt)}
   #liqPanelHead{min-height:44px}
   #liqPanel .liq-seg button{min-height:40px;padding:0 12px}
 }
+
+
+/* ============================================================
+   Ferramenta de estrutura BOS/CHoCH (v29): botão no menu lateral
+   abaixo da liquidez, painel recolhível empilhado acima do
+   painel da liquidez, marcas enxutas.
+   ============================================================ */
+#structRailBtn{position:relative}
+#structRailBtn.on{color:#F59E0B}
+#structRailBtn.on::after{content:'';position:absolute;right:3px;top:3px;
+  width:6px;height:6px;border-radius:50%;background:#F59E0B}
+#structPanel{position:absolute;left:10px;bottom:10px;z-index:9;
+  max-width:min(320px,calc(100% - 20px));max-height:calc(100% - 20px);
+  overflow-y:auto;border-radius:12px;border:1px solid var(--line);
+  background:color-mix(in srgb,var(--panel) 86%,transparent);
+  backdrop-filter:blur(8px);color:var(--txt);
+  font:400 11.5px/1.5 Inter,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+#structPanel[hidden]{display:none}
+#structPanelHead{display:flex;align-items:center;gap:7px;width:100%;
+  border:0;background:none;color:var(--txt);cursor:pointer;
+  font:600 11.5px Inter,sans-serif;padding:0 12px;min-height:34px;
+  text-align:left}
+#structPanelHead .st-chev{margin-left:auto;color:var(--mut);font-size:13px}
+#structTrend{color:var(--mut);font-weight:400}
+#structPanelBody{padding:0 12px 10px}
+#structPanelBody p{margin:0 0 8px;color:var(--mut)}
+#structPanelBody b{color:var(--txt)}
+#structPanel .st-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  color:var(--mut)}
+#structPanel .st-seg{display:inline-flex;border:1px solid var(--line);
+  border-radius:999px;overflow:hidden}
+#structPanel .st-seg button{border:0;background:transparent;color:var(--mut);
+  font:600 11px Inter,sans-serif;padding:0 10px;min-height:30px;cursor:pointer}
+#structPanel .st-seg button.on{color:#F59E0B;
+  box-shadow:inset 0 -2px 0 #F59E0B}
+@media(max-width:900px){
+  #structRailBtn{width:40px;height:44px;min-height:44px}
+  #structPanel{left:62px;right:8px;max-width:min(430px,calc(100% - 70px))}
+  #structPanelHead{min-height:44px}
+  #structPanel .st-seg button{min-height:40px;padding:0 12px}
+}

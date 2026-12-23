@@ -381,6 +381,7 @@ function buildControls(){
     railBtn('erase','Apagar desenho',{on:state.tool==='erase',pressed:state.tool==='erase',attrs:'data-tool="erase"',danger:true})+
     '<div class="sep"></div>'+
     railBtn('liquidity','Liquidez — pontos de compra e venda',{on:state.liquidity.on,pressed:state.liquidity.on,attrs:'id="liqRailBtn"'})+
+    railBtn('structure','Estrutura — BOS e CHoCH',{on:state.structure.on,pressed:state.structure.on,attrs:'id="structRailBtn"'})+
     railBtn('ind','Indicadores',{on:state.panel==='ind',pressed:state.panel==='ind',attrs:'id="indBtn" aria-haspopup="true" aria-expanded="'+(state.panel==='ind')+'"',badge:activeIndCount()||''})+
     railBtn('list','Meus desenhos',{on:state.panel==='draw',pressed:state.panel==='draw',attrs:'id="drawBtn" aria-haspopup="true" aria-expanded="'+(state.panel==='draw')+'"',badge:nd||''})+
     railBtn('undo','Desfazer último (Ctrl+Z)',{attrs:'id="undoBtn"',disabled:!state.undoStack.length})+
@@ -397,6 +398,7 @@ function buildControls(){
   const patBtn=rail.querySelector('[data-patterns]');if(patBtn)patBtn.onclick=e=>{e.stopPropagation();openPatterns();};
   rail.querySelectorAll('[data-tool]:not([data-toolcat])').forEach(b=>b.onclick=()=>selectTool(b.dataset.tool));
   const liqBtn=$('liqRailBtn');if(liqBtn)liqBtn.onclick=e=>{e.stopPropagation();toggleLiquidity();buildControls();};
+  const structBtn=$('structRailBtn');if(structBtn)structBtn.onclick=e=>{e.stopPropagation();toggleStructure();buildControls();};
   $('indBtn').onclick=e=>{e.stopPropagation();togglePanel('ind');};
   $('drawBtn').onclick=e=>{e.stopPropagation();togglePanel('draw');};
   $('undoBtn').onclick=()=>undoDraw();

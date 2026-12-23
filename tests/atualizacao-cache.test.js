@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
-test('versão única v28 em sw, cliente e version.json', () => {
-  assert.match(read('sw.js'), /APP_VERSION = 'v28'/);
-  assert.match(read('sw.js'), /flow-ia-terminal-v28/);
-  assert.match(read('js/modules/17-update.js'), /APP_VERSION='v28'/);
-  assert.equal(JSON.parse(read('version.json')).version, 'v28');
+test('versão única v29 em sw, cliente e version.json', () => {
+  assert.match(read('sw.js'), /APP_VERSION = 'v29'/);
+  assert.match(read('sw.js'), /flow-ia-terminal-v29/);
+  assert.match(read('js/modules/17-update.js'), /APP_VERSION='v29'/);
+  assert.equal(JSON.parse(read('version.json')).version, 'v29');
   assert.ok(read('index.html').includes('id="appVersion"'));
 });
 

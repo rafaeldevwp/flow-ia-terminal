@@ -332,6 +332,7 @@ function draw(){
   drawCompare(start,end,X,priceH,plotW);drawStrategyMarks(start,end,X,Y,bw);
   drawOverlayIndicators();
   if(typeof drawLiquidity==='function')drawLiquidity();
+  if(typeof drawStructure==='function')drawStructure();
   /* último preço */
   const last=bars[bars.length-1],ly=Y(last.c);
   if(state.showLastPrice&&ly>0&&ly<priceH){ctx.strokeStyle=ChartTheme.alpha(last.c>=last.o?TH.up:TH.down,0.55);ctx.setLineDash([5,4]);

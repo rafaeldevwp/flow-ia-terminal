@@ -148,7 +148,7 @@ test('Notícias: surpresa vs consenso e explicação genérica', () => {
   assert.equal(C.countdown(sp(2026, 12, 23, 10, 30), sp(2026, 12, 23, 9, 0)), 'em 1h 30min');
 });
 
-test('Notícias UI: módulo, aba mobile, filtros, snapshot e cache v28', () => {
+test('Notícias UI: módulo, aba mobile, filtros, snapshot e cache v29', () => {
   const index = read('index.html');
   const css = read('css/app.css');
   const boot = read('js/modules/12-radar-boot.js');
@@ -197,7 +197,7 @@ test('Notícias UI: módulo, aba mobile, filtros, snapshot e cache v28', () => {
   for (const m of ['.flag-icon{','.globe-icon{','.news-ev-flag .flag-icon{'])
     assert.ok(css.includes(m), 'css bandeira faltando: ' + m);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v28/);
+  assert.match(sw, /flow-ia-terminal-v29/);
   assert.ok(sw.includes('js/modules/14-noticias.js'), 'sw shell módulo');
   assert.ok(!sw.includes('data-noticias/noticias.json'), 'snapshot pesado fora do precache essencial (runtime cache)');
 });

@@ -7,6 +7,13 @@ Laboratório de Backtest) **continua no ar e intocado** até este estar melhor.
 Dados reais do Yahoo Finance com **delay ~15 min** — nunca tempo real, nunca
 simulação disfarçada de cotação. O selo de fonte/delay/erro fica sempre na tela.
 
+> **v29 — estrutura BOS/CHoCH:** ferramenta ⌁ no menu lateral, abaixo
+> da liquidez (BOS discreto a favor da tendência, CHoCH destacado
+> contra, verde para cima/rosa para baixo, sensibilidade
+> interna/externa na legenda recolhível; só fechamento rompe, sem
+> look-ahead; `prototipo-estrutura.html` redireciona para cá).
+> Código em `js/modules/20-estrutura.js`.
+>
 > **v26 — liquidez + zoom:** ferramenta de liquidez no menu lateral
 > (compra acima dos topos, venda abaixo dos fundos, padrão enxuto,
 > bloco maior translúcido, cinza já varrida; `prototipo-liquidez.html`

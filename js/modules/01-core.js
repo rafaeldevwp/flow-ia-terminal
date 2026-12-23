@@ -46,6 +46,7 @@ curve:'<path d="M4 19C8 6 16 6 20 15"/><circle cx="4" cy="19" r="1.7"/><circle c
 triangle:'<path d="M12 5l8 14H4z"/>',
 patterns:'<path d="M3 17l4-6 4 4 4-8 3 5 3-3"/><path d="M3 20h18" stroke-dasharray="3 3"/>',
 liquidity:'<path d="M12 3.5c2.8 3.6 5.5 7.1 5.5 10.3a5.5 5.5 0 1 1-11 0C6.5 10.6 9.2 7.1 12 3.5z"/>',
+structure:'<path d="M3 18l5-7 4 4 6-9"/><path d="M3 9h18" stroke-dasharray="3 3"/><path d="M18 6l3-1-1 3"/>',
 patHs:'<path d="M3 16l3-6 3 5 3-9 3 9 3-5 3 6"/><path d="M3 19h18" stroke-dasharray="3 3"/>',
 patIhs:'<path d="M3 8l3 6 3-5 3 9 3-9 3 5 3-6"/><path d="M3 5h18" stroke-dasharray="3 3"/>',
 patDoubleTop:'<path d="M3 18l4-11 4 8 4-8 6 11"/><path d="M3 15h18" stroke-dasharray="3 3"/>',
@@ -137,7 +138,8 @@ const state={ticker:'PETR4',tf:'60m',index:null,data:null,bars:[],view:{end:0,co
   magnet:false,lockDrawings:false,compare:null,toolLast:{},freehand:null,replay:{on:false,idx:0,playing:false,timer:null},
   priceScale:{zoom:1,center:null},crossY:-1,liveCache:{},live:{mode:'snapshot',source:'snapshot',updatedAt:null,nextAt:null,intervalSec:60,inFlight:false,key:'',proxy:'',error:'',fallback:'',sourceSymbol:'',notice:''},legendPos:null,panelSize:null,patternLabelOffset:{x:0,y:0},patternLabelOffsets:{},volumeHover:null,
   subArea:{expanded:false,maxUid:null,scroll:0,loaded:false},
-  liquidity:{on:false,density:'enxuta'}};
+  liquidity:{on:false,density:'enxuta'},
+  structure:{on:false,sensitivity:'interna'}};
 const $=id=>document.getElementById(id);
 const cv=$('chart'),ctx=cv.getContext('2d');
 let W=0,H=0,geom=null;
