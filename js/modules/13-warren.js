@@ -1,4 +1,4 @@
-/* ---------- Warren IA: assistente analista do Flow.IA Terminal ----------
+/* ---------- Warren IA: assistente analista do FlowGraph ----------
    Conceito inspirado em assistentes de análise de plataformas de gráfico,
    mas próprio deste sistema: lê SOMENTE os candles reais já carregados
    (Yahoo, delay ~15 min), o padrão detectado pelo motor da casa e as
@@ -1331,7 +1331,7 @@ function renderWarrenPanel(panel){
   panel.innerHTML=
     '<button class="panel-close" id="panelClose" aria-label="Fechar Warren IA">✕</button>'+
     '<h2>✨ Warren IA</h2>'+
-    '<div class="sub">assistente do Flow.IA Terminal — lê os candles reais carregados '+
+    '<div class="sub">assistente do FlowGraph — lê os candles reais carregados '+
     '(Yahoo, delay ~15 min), o padrão detectado e suas estratégias, e '+
     '<b>desenha só o mais relevante no gráfico</b> (padrão forte, nível-chave '+
     'e entrada/stop/alvo editáveis; o resto fica no texto). Sem base fundamentalista/notícias e sem ordem real.</div>'+

@@ -73,3 +73,16 @@ test('Casca do app v25: linha esmaecida dividindo os dias', () => {
   /* casca na oficial, sem chip de protótipo */
   assert.doesNotMatch(js, /Protótipo|protoBrand|protoOfficial/);
 });
+
+test('Nome FlowGraph: marca, título, manifest e instalação', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+  assert.match(html, /<title>FlowGraph — Gráfico B3<\/title>/);
+  assert.match(html, /apple-mobile-web-app-title" content="FlowGraph"/);
+  assert.match(html, /Instalar o FlowGraph/);
+  assert.match(js, /app-name">FlowGraph</, 'marca no topo');
+  assert.equal(manifest.name, 'FlowGraph — Gráfico B3');
+  assert.equal(manifest.short_name, 'FlowGraph');
+  assert.doesNotMatch(html + js, /Flow\.IA Terminal/, 'nome antigo fora da interface');
+  /* estratégia Flow.IA e Warren IA mantêm os nomes */
+  assert.match(html, /Warren IA/);
+});

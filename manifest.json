@@ -1,6 +1,6 @@
 {
- "name": "Flow.IA Terminal — Gráfico B3",
- "short_name": "Flow.IA",
+ "name": "FlowGraph — Gráfico B3",
+ "short_name": "FlowGraph",
  "description": "Gráfico B3 modular: candles reais Yahoo (delay ~15 min), indicadores, desenhos, Radar e boleta paper.",
  "id": "./",
  "start_url": "./",

@@ -127,13 +127,13 @@ test('Warren UI: botão, módulo, aba mobile, chat e ações', () => {
                    'Compare os tempos gráficos','warrenInput','warrenRefresh',
                    'warrenCopy','warrenInd','warrenDraw','warrenToggleDraw','warrenClearDraw',
                    'warrenFixDraw','warrenDensity','warrenClear',
-                   'flowia:warren:msgs','assistente do Flow.IA Terminal',
+                   'flowia:warren:msgs','assistente do FlowGraph',
                    'Sem base fundamentalista'])
     assert.ok(src.includes(m), 'faltando: ' + m);
   for (const m of ['#warrenTopBtn','#sidePanel.warren-panel','.warren-msgs',
                    '.warren-q{min-height:44px}','86dvh'])
     assert.ok(css.includes(m), 'css faltando: ' + m);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v27/);
+  assert.match(sw, /flow-ia-terminal-v28/);
   assert.ok(sw.includes('js/modules/13-warren.js'), 'sw shell warren');
 });

@@ -1,4 +1,4 @@
-# Flow.IA Terminal — proxy próprio de dados (Cloudflare Worker, plano gratuito)
+# FlowGraph — proxy próprio de dados (Cloudflare Worker, plano gratuito)
 # Deploy:  npx wrangler deploy   (na pasta worker/, após `npx wrangler login`)
 # Sem segredos: a proteção é allowlist de origem + allowlist de URL.
 name = "flow-ia-proxy"

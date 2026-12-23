@@ -373,7 +373,7 @@ function renderPanel(){
       '<div class="panel-actions"><button class="pbtn" id="backupExport">Exportar backup (.json)</button>'+
       '<label class="pbtn" style="display:inline-flex;align-items:center;cursor:pointer">Importar backup<input type="file" id="backupImport" accept="application/json" hidden></label></div>'+
       '<div class="group">Aplicativo</div>'+
-      '<div class="sub">Versão atual: <b>'+(window.__flowAppVersion||'v27')+'</b>. Forçar atualização limpa só o cache do app — desenhos, posições, layouts e tema ficam.</div>'+
+      '<div class="sub">Versão atual: <b>'+(window.__flowAppVersion||'v28')+'</b>. Forçar atualização limpa só o cache do app — desenhos, posições, layouts e tema ficam.</div>'+
       '<div class="panel-actions"><button class="pbtn" id="checkUpdate">Verificar atualização</button>'+
       '<button class="pbtn" id="forceUpdate">🔄 Forçar atualização / limpar cache do app</button></div>'+
       '<div class="panel-actions"><button class="pbtn" id="resetView">Resetar escala / voltar ao fim</button></div>';
@@ -405,19 +405,19 @@ function renderPanel(){
     const cu=$('checkUpdate');if(cu)cu.onclick=()=>window.flowCheckUpdate&&flowCheckUpdate(true);
     const fu=$('forceUpdate');if(fu)fu.onclick=()=>{showToast('Limpando o cache do app e recarregando…');window.flowForceUpdate&&flowForceUpdate();};
     const be=$('backupExport');if(be)be.onclick=()=>{
-      const out={app:'flow-ia-terminal',version:2,exportedAt:new Date().toISOString(),data:{}};
+      const out={app:'flowgraph',version:2,exportedAt:new Date().toISOString(),data:{}};
       Object.keys(localStorage).forEach(k=>{
         if((k.startsWith('grafico-pro:')||k.startsWith('flowia:'))&&
            !k.startsWith('flowia:import:'))out.data[k]=localStorage.getItem(k);});
       const a=document.createElement('a');
-      a.download='flow-ia-backup-'+new Date().toISOString().slice(0,10)+'.json';
+      a.download='flowgraph-backup-'+new Date().toISOString().slice(0,10)+'.json';
       a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],
         {type:'application/json'}));a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),4000);
       showToast('Backup exportado (sem cache de importação). Guarde o arquivo.');};
     const bi=$('backupImport');if(bi)bi.onchange=async()=>{
       try{const o=JSON.parse(await bi.files[0].text());
-        if(!o||o.app!=='flow-ia-terminal'||!o.data)throw new Error('arquivo inválido');
+        if(!o||(o.app!=='flowgraph'&&o.app!=='flow-ia-terminal')||!o.data)throw new Error('arquivo inválido');
         let n=0;Object.entries(o.data).forEach(([k,v])=>{
           if((k.startsWith('grafico-pro:')||k.startsWith('flowia:'))&&
              !k.startsWith('flowia:import:')&&typeof v==='string'&&

@@ -15,7 +15,7 @@
     var brand = document.createElement('div');
     brand.id = 'appBrand';
     brand.innerHTML = '<span class="app-mark" aria-hidden="true">∿</span>' +
-      '<span class="app-name">Flow.IA</span>';
+      '<span class="app-name">FlowGraph</span>';
     topbar.insertBefore(brand, topbar.firstChild);
   }
 

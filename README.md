@@ -1,4 +1,4 @@
-# Flow.IA Terminal — fase 1 (esqueleto funcional)
+# FlowGraph — fase 1 (esqueleto funcional)
 
 Sistema novo de gráfico B3, modular, construído a partir da arquitetura em
 `arquitetura_sistema_grafico.md`. O Gráfico Pro atual (HTML único no
@@ -178,7 +178,7 @@ erro e botão **Tentar novamente** — nenhum dado é inventado.
 
 Botão **✨ Warren IA** ao lado de Estratégias (também no menu
 **+ Adicionar** e na aba **Warren** do celular): assistente próprio do
-Flow.IA Terminal, em formato de chat, que analisa o papel/TF atuais a
+FlowGraph, em formato de chat, que analisa o papel/TF atuais a
 partir dos candles reais já carregados (Yahoo, delay ~15 min), do padrão
 detectado pelo motor da casa e das estratégias ativas/armadas. Entrega
 resumo executivo com viés e confiança qualitativa (concordância das

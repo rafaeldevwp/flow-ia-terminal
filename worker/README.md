@@ -1,4 +1,4 @@
-# Proxy próprio do Flow.IA Terminal (Cloudflare Worker)
+# Proxy próprio do FlowGraph (Cloudflare Worker)
 
 Sai dos proxies públicos instáveis (`corsproxy.link`, `allorigins`) para um
 Worker gratuito na conta do dono, com cache de borda. **Não tira o delay**:

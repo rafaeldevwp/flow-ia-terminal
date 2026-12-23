@@ -1,4 +1,4 @@
-/* Flow.IA Terminal — proxy próprio (Cloudflare Worker, plano gratuito).
+/* FlowGraph — proxy próprio (Cloudflare Worker, plano gratuito).
  *
  * NÃO é proxy aberto: só aceita GET de origens conhecidas (Pages do
  * dono + localhost) e só repassa para uma allowlist estrita de URLs
@@ -164,7 +164,7 @@ export async function handleRequest(request, env, ctx) {
     return jsonError(405, 'method_not_allowed', 'Só GET.', origin);
   if (!origin)
     return jsonError(403, 'origin_not_allowed',
-      'Este proxy só atende o Flow.IA Terminal.', null);
+      'Este proxy só atende o FlowGraph.', null);
   if (url.pathname !== '/' && url.pathname !== '/proxy')
     return jsonError(404, 'not_found', 'Use /?url=<url codificada>.', origin);
   if (rateLimited(request, Date.now())) {
@@ -177,7 +177,7 @@ export async function handleRequest(request, env, ctx) {
   const target = validateInnerUrl(url.searchParams.get('url'));
   if (!target)
     return jsonError(400, 'url_not_allowed',
-      'URL fora da allowlist do Flow.IA Terminal.', origin);
+      'URL fora da allowlist do FlowGraph.', origin);
 
   const cache = (typeof caches !== 'undefined' && caches.default) || null;
   const cacheKey = new Request('https://flow-ia-proxy.cache/' +

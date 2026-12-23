@@ -1,5 +1,5 @@
 {
-  "description": "Flow.IA Terminal — gráfico B3 modular, paridade completa com o protótipo Gráfico Pro. Sem build.",
+  "description": "FlowGraph — gráfico B3 modular, paridade completa com o protótipo Gráfico Pro. Sem build.",
   "name": "flow-ia-terminal",
   "private": true,
   "scripts": {

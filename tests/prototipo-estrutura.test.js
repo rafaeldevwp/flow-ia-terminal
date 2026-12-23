@@ -112,14 +112,14 @@ test('Estrutura (protótipo): teto de marcas e sensibilidade', () => {
   assert.equal(core.SENS.externa, 5);
 });
 
-test('Estrutura (protótipo): página separada, oficial v27 sem o protótipo', () => {
+test('Estrutura (protótipo): página separada, oficial v28 sem o protótipo', () => {
   assert.match(proto, /js\/prototipo-estrutura\.js/,
     'protótipo carrega a ferramenta');
   assert.match(proto, /js\/modules\/19-liquidez\.js/,
     'protótipo reaproveita a casca oficial (liquidez convive)');
   assert.doesNotMatch(official, /prototipo-estrutura/,
     'oficial sem o protótipo');
-  assert.match(version, /"v27"/, 'oficial continua v27');
+  assert.match(version, /"v28"/, 'oficial continua v28');
   assert.match(js, /id="structRailBtn"|id=\\"structRailBtn\\"/,
     'ferramenta no menu lateral');
   assert.match(js, /não é garantia/, 'legenda honesta');
