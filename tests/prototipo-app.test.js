@@ -36,3 +36,21 @@ test('Protótipo app: corrige os cortes da captura do usuário', () => {
   /* celular: abas de app e alvos grandes */
   assert.match(css, /#mobileTabs button\{\s*min-height:48px/);
 });
+
+test('Protótipo app: Radar de Notícias com fontes menores e discretas', () => {
+  /* escala reduzida só no módulo de Notícias do protótipo */
+  assert.match(css, /#rpNoticias \.radar-head \.ttl\{[^}]*font-size:14\.5px/);
+  assert.match(css, /#rpNoticias \.news-scope-filters button\{[^}]*font-size:11\.5px/);
+  assert.match(css, /#rpNoticias \.news-day-num\{font-size:14px/);
+  assert.match(css, /#rpNoticias \.news-day-head\{[^}]*font-size:14\.5px/);
+  assert.match(css, /#rpNoticias \.news-title\{[^}]*font-size:12\.5px/);
+  assert.match(css, /#rpNoticias \.news-detail-desc\{[^}]*font-size:12\.5px/);
+  assert.match(css, /#rpNoticias \.news-chip\{[^}]*font-size:10px/);
+  /* toque continua folgado: controles e linhas com pelo menos 44px */
+  assert.match(css, /#rpNoticias #newsCalBtn,[\s\S]*?width:44px;min-height:44px/);
+  assert.match(css, /#rpNoticias \.news-week-arrow\{[^}]*flex-basis:44px;min-height:56px/);
+  assert.match(css, /#rpNoticias \.news-row\{min-height:56px/);
+  assert.match(css, /#rpNoticias \.news-row\{min-height:60px/);
+  /* busca do celular mantém 16px para não disparar zoom do navegador */
+  assert.match(css, /#rpNoticias #newsSearch\{height:50px;font-size:16px\}/);
+});
