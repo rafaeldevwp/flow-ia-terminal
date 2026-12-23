@@ -251,3 +251,17 @@ ativo, linha do preço médio com etiqueta estilo Profit
 (“Comprado 300 · +R$ 75,00 (+0,78%)”), stop e alvo com etiquetas
 anti-colisão arrastáveis e botão para ocultar/mostrar as linhas — sem
 apagar desenhos manuais nem do Warren IA.
+
+## Proxy próprio de dados (Cloudflare Worker)
+
+Em `worker/` fica o proxy próprio gratuito que substitui os proxies
+públicos instáveis: allowlist estrita de origem (este Pages + localhost)
+e de URL (Yahoo chart + calendário econômico), cache de borda com TTL
+curto e stale-if-error, timeout/retry controlados, limite por IP e
+erros em JSON — sem segredos e sem virar proxy aberto. Detalhes e
+deploy em `worker/README.md`. Worker implantado em
+`https://flow-ia-dados.rafadibike.workers.dev` e configurado em
+`LIVE_WORKER_URL` (`js/modules/03-data-live.js`) como rota primária
+(gráfico, Posições, Warren via gráfico e Notícias); os
+proxies públicos viram só fallback. O delay ~15 min da fonte Yahoo
+continua o mesmo e declarado na tela.

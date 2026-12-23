@@ -139,11 +139,11 @@ function applyTf(tf){
 }
 /*LIVE-CORE-START*/
 /* Atualização automática (delay ~15 min): núcleo puro e testável.
-   Para trocar os proxies públicos por um Worker próprio (Cloudflare),
-   basta preencher LIVE_WORKER_URL com a URL do Worker que recebe
-   ?url=<url do Yahoo codificada> e devolve o JSON com CORS liberado;
-   ele passa a ser a primeira (e preferida) rota da cascata. */
-const LIVE_WORKER_URL='';
+   Proxy próprio: o Worker em worker/ (Cloudflare, gratuito, allowlist
+   de origem/URL + cache) vira a rota primária ao preencher
+   LIVE_WORKER_URL com a URL pública dele (sem barra final); os
+   proxies públicos ficam só como fallback. Ver worker/README.md. */
+const LIVE_WORKER_URL='https://flow-ia-dados.rafadibike.workers.dev';
 /*IMPORT-CORE-START*/
 /* Mapeamento B3 -> Yahoo (núcleo puro, testável):
    - ação/unit/BDR/FII/ETF: ticker + ".SA" (ex.: CYRE3.SA, M2ST34.SA,
@@ -186,7 +186,8 @@ function yahooChartUrl(symbol,tf,wide){
 }
 function liveProxyUrls(inner,workerUrl){
   const enc=encodeURIComponent(inner),out=[];
-  if(workerUrl)out.push({name:'worker',kind:'yahoo',url:workerUrl+(workerUrl.includes('?')?'&':'?')+'url='+enc});
+  if(workerUrl)out.push({name:'worker',kind:'yahoo',
+    url:workerUrl.replace(/\/+$/,'')+'/?url='+enc});
   /* testado em 22-23/12/2026 com Origin do Pages: corsproxy.link
      responde 200 com ACAO:* em ~1s; allorigins responde devagar
      (raw ~16s, get ~4s); codetabs 521 e corsproxy.io 401 — fora. */
@@ -354,7 +355,10 @@ async function fetchYahooViaProxies(ticker,tf,gen,opts){
   for(const symbol of candidates){
     const routes=liveRoutes(ticker,tf,LIVE_WORKER_URL,symbol,wide);
     const last=state.live.proxy;
-    routes.sort((a,b)=>(b.name===last)-(a.name===last));
+    /* Worker próprio é sempre a rota primária; entre os fallbacks,
+       o último que funcionou vai na frente. */
+    routes.sort((a,b)=>(a.name!=='worker')-(b.name!=='worker')||
+      (b.name===last)-(a.name===last));
     async function raceOnce(){
       const ctrls=routes.map(()=>new AbortController());
       const timers=[];

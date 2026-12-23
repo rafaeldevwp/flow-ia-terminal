@@ -600,15 +600,23 @@ async function newsFetchText(url,timeoutMs){
     return await r.text();
   }finally{clearTimeout(t);}
 }
-/* primeira rota de proxy que responder (mesma cascata do gráfico) */
+/* Worker próprio primeiro; só se ele falhar corre os proxies
+   públicos (mesma cascata do gráfico, sem martelar todos à toa) */
 async function newsFetchViaProxy(innerUrl){
   const routes=liveProxyUrls(innerUrl,LIVE_WORKER_URL);
-  return await Promise.any(routes.map(async route=>{
+  const worker=routes.find(route=>route.name==='worker');
+  const tryRoute=async route=>{
     const json=await newsFetchJson(route.url,18000);
     const out=unwrapYahooJson(json);
     if(out==null)throw new Error(route.name+' sem dados');
     return out;
-  }));
+  };
+  if(worker){
+    try{return await tryRoute(worker);}
+    catch(e){/* cai para os públicos abaixo */}
+  }
+  const rest=routes.filter(route=>route.name!=='worker');
+  return await Promise.any(rest.map(tryRoute));
 }
 async function refreshNoticias(force){
   const N=newsState();

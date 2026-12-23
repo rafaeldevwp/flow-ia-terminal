@@ -5,7 +5,7 @@
      e, se houver cópia boa, ela é servida.
    - Dados snapshot/Radar: stale-while-revalidate.
    - SKIP_WAITING por mensagem; update periódico é do cliente. */
-var CACHE = 'flow-ia-terminal-v18';
+var CACHE = 'flow-ia-terminal-v19';
 var SHELL = [".", "index.html", "radar.html", "css/app.css", "manifest.json",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png",
   "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",
