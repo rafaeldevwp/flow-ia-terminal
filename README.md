@@ -69,6 +69,17 @@ O gráfico não busca dado — recebe candles prontos.
 - **Indicadores configuráveis**: EMA, SMA, Bollinger, VWAP, volume, RSI, MACD —
   adicionar/remover, período(s), cor, visível; painéis inferiores automáticos;
   configuração salva no aparelho. Padrão: EMA 9/21/80 + volume + RSI.
+- **Painéis inferiores expansíveis** (RSI/MACD/estocástico/ADX e afins):
+  altura mínima legível com níveis rotulados sem sobreposição (RSI 30/50/70,
+  MACD zero, estocástico 20/50/80...); alça grande “⠿ arraste” no topo de cada
+  painel — arrastar para cima expande, para baixo reduz, duplo clique/toque
+  alterna expandido/restaurado; botões −/+ por painel, ⛶ maximiza um painel
+  (os outros viram cabeçalho temporário) e barra “Indicadores” com
+  ⤢ Expandir/⤡ Reduzir o conjunto (o gráfico principal encolhe) e ↺ Padrão.
+  Se a pilha não couber, ela rola por dentro (roda/arrasto sobre os painéis,
+  botões ▲▼ e barra lateral) em vez de comprimir todos até ilegível.
+  Alturas e estado expandido/maximizado persistem no aparelho; altura salva
+  antiga abaixo do mínimo legível volta ao padrão.
 - **Desenhos essenciais**: tendência, horizontal, retângulo, Fibonacci
   (retração 0–100%), medida (% e nº de candles). Arrastar para desenhar ou
   clique-clique; arrastar corpo e alças; excluir pelo botão ou tecla Delete;

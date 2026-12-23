@@ -777,3 +777,57 @@ body.news-full #rightPanel{flex:1 1 auto}
   .news-detail{font-size:13.5px}
   .news-vals{grid-template-columns:1fr 1fr 1fr}
 }
+
+/* ---------- Painéis inferiores expansíveis (indicadores) ----------
+   Divisória grande com alça visível, barra da área (expandir/reduzir/
+   padrão/rolar), botões por painel e rolagem interna da pilha. */
+#subControls{overflow:hidden}
+.sub-pane{overflow:visible}
+.sub-divider{top:-15px;height:30px;z-index:5}
+.sub-divider::after{left:0;right:0;top:14px;height:2px;background:#35507E}
+.sub-divider:hover::after,.sub-divider.dragging::after{background:var(--acc);height:3px}
+.sub-grip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  display:inline-flex;align-items:center;gap:4px;padding:3px 12px;
+  border:1px solid #35507E;border-radius:999px;background:#10263F;
+  color:#BFE7FF;font:700 10.5px Inter,sans-serif;letter-spacing:.04em;
+  pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px #0009}
+.sub-divider:hover .sub-grip,.sub-divider.dragging .sub-grip{
+  border-color:var(--acc);background:#0B3556;color:#fff}
+.sub-head{top:18px;max-width:calc(100% - 76px)}
+.sub-head .sub-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub-head button.on{color:#fff;background:#0B3556;border:1px solid var(--acc)}
+.sub-pane.max .sub-head{border-color:var(--acc)}
+.sub-pane.min .sub-head{top:1px}
+#subAreaBar{position:absolute;right:70px;transform:translateY(-50%);z-index:8;
+  display:flex;align-items:center;gap:4px;padding:3px;
+  background:#0E1830F2;border:1px solid #35507E;border-radius:999px;
+  box-shadow:0 10px 28px #000B;pointer-events:auto}
+#subAreaBar .sub-area-title{color:var(--mut);font:800 10.5px Inter,sans-serif;
+  letter-spacing:.06em;text-transform:uppercase;padding:0 4px 0 8px}
+#subAreaBar button{min-height:34px;padding:0 11px;border:1px solid transparent;
+  border-radius:999px;background:transparent;color:var(--txt);
+  font:700 12px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+#subAreaBar button:hover{background:#1B2A44;border-color:#35507E}
+#subAreaBar button[data-subarea-toggle]{background:#0B3556;border-color:var(--acc);color:#E0F2FE}
+#subAreaBar button[hidden]{display:none}
+#subScrollbar{position:absolute;right:1px;width:14px;z-index:7;
+  pointer-events:auto;cursor:grab;touch-action:none;
+  background:#0E183066;border-left:1px solid #1C2A47}
+#subScrollbar:active{cursor:grabbing}
+#subScrollThumb{position:absolute;left:2px;right:2px;border-radius:99px;
+  background:#35507E;min-height:36px}
+#subScrollbar:hover #subScrollThumb{background:var(--acc)}
+@media(max-width:900px){
+  .sub-divider{height:34px;top:-17px}
+  .sub-divider::after{top:16px}
+  .sub-grip{left:36%;padding:5px 12px;font-size:11px}
+  .sub-head{left:58px;top:20px;max-width:calc(100% - 130px)}
+  .sub-head .sub-val{display:none}
+  .sub-head button{width:36px;height:38px;flex:0 0 auto}
+  .sub-pane.min .sub-head{top:1px}
+  #subAreaBar{right:68px;max-width:calc(100% - 76px)}
+  #subAreaBar .sub-area-title{display:none}
+  #subAreaBar button{min-height:40px;padding:0 10px;font-size:12.5px}
+  #subScrollbar{width:16px}
+}
+@media(max-width:900px){.sub-head button[data-sub-cfg]{display:none}}

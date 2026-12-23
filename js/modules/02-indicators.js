@@ -130,14 +130,14 @@ const IND_TYPES={
    calc:(b,p)=>({vol:true,lines:p.ma>0?[{arr:smaArr(b.map(x=>x.v),p.ma),label:'Vol média '+p.ma}]:[]})},
  atr:{name:'ATR — Average True Range',group:'Volatilidade',overlay:false,color:'#fb923c',params:[P('period','Período',14)],
    calc:(b,p)=>({lines:[{arr:atrArr(b,p.period),label:'ATR '+p.period}]})},
- rsi:{name:'RSI / IFR',group:'Osciladores',overlay:false,color:'#c084fc',range:[0,100],levels:[30,70],
+ rsi:{name:'RSI / IFR',group:'Osciladores',overlay:false,color:'#c084fc',range:[0,100],levels:[30,50,70],
    params:[P('period','Período',14),{k:'src',label:'Fonte',def:'close',opts:SRC_OPTS}],
    calc:(b,p)=>({lines:[{arr:rsiArr(srcArr(b,p.src),p.period),label:'RSI '+p.period}]})},
- stoch:{name:'Estocástico',group:'Osciladores',overlay:false,color:'#38bdf8',range:[0,100],levels:[20,80],
+ stoch:{name:'Estocástico',group:'Osciladores',overlay:false,color:'#38bdf8',range:[0,100],levels:[20,50,80],
    params:[P('period','Período %K',14),P('smoothK','Suavização %K',3),P('smoothD','Suavização %D',3)],
    calc:(b,p)=>{const r=stochArr(b,p.period,p.smoothK,p.smoothD);
      return{lines:[{arr:r.k,label:'%K'},{arr:r.d,label:'%D',color:'#FF7A00'}]};}},
- macd:{name:'MACD',group:'Osciladores',overlay:false,color:'#0EA5FF',
+ macd:{name:'MACD',group:'Osciladores',overlay:false,color:'#0EA5FF',levels:[0],
    params:[P('fast','EMA rápida',12),P('slow','EMA lenta',26),P('signal','Sinal',9),{k:'src',label:'Fonte',def:'close',opts:SRC_OPTS}],
    calc:(b,p)=>{const c=srcArr(b,p.src),e1=emaArr(c,p.fast),e2=emaArr(c,p.slow);
      const line=c.map((_,i)=>e1[i]!=null&&e2[i]!=null?e1[i]-e2[i]:null);
@@ -149,9 +149,9 @@ const IND_TYPES={
      return{lines:[{arr:r.adx,label:'ADX'},{arr:r.plus,label:'DI+',color:'#16C784'},{arr:r.minus,label:'DI−',color:'#FF3B5C'}]};}},
  obv:{name:'OBV — On Balance Volume',group:'Preço e volume',overlay:false,color:'#34d399',params:[],
    calc:b=>({lines:[{arr:obvArr(b),label:'OBV'}]})},
- mfi:{name:'MFI — Money Flow Index',group:'Osciladores',overlay:false,color:'#f472b6',range:[0,100],levels:[20,80],params:[P('period','Período',14)],
+ mfi:{name:'MFI — Money Flow Index',group:'Osciladores',overlay:false,color:'#f472b6',range:[0,100],levels:[20,50,80],params:[P('period','Período',14)],
    calc:(b,p)=>({lines:[{arr:mfiArr(b,p.period),label:'MFI '+p.period}]})},
- cci:{name:'CCI — Commodity Channel',group:'Osciladores',overlay:false,color:'#a3e635',levels:[-100,100],params:[P('period','Período',20)],
+ cci:{name:'CCI — Commodity Channel',group:'Osciladores',overlay:false,color:'#a3e635',levels:[-100,0,100],params:[P('period','Período',20)],
    calc:(b,p)=>({lines:[{arr:cciArr(b,p.period),label:'CCI '+p.period}]})},
  pivot:{name:'Pivot Points clássico',group:'Preço e volume',overlay:true,color:'#E2E8F0',params:[],
    calc:b=>{const dayKey=t=>new Date(t*1000).toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
@@ -169,7 +169,7 @@ const IND_TYPES={
      const arr=b.map((x,i)=>{if(i<start)return null;const tp=(x.h+x.l+x.c)/3;pv+=tp*x.v;vv+=x.v;
        return vv?pv/vv:null;});
      return{lines:[{arr,label:'VWAP ancorada'}]};}},
- williams:{name:'Williams %R',group:'Osciladores',overlay:false,color:'#fb7185',range:[-100,0],levels:[-80,-20],params:[P('period','Período',14)],
+ williams:{name:'Williams %R',group:'Osciladores',overlay:false,color:'#fb7185',range:[-100,0],levels:[-80,-50,-20],params:[P('period','Período',14)],
    calc:(b,p)=>({lines:[{arr:williamsArr(b,p.period),label:'%R '+p.period}]})}
 };
 /*IND-COLOR-START*/
@@ -283,6 +283,11 @@ function loadIndInstances(){
   try{const raw=JSON.parse(localStorage.getItem('grafico-pro:indicadores')||'null');
     if(Array.isArray(raw)&&raw.length){state.indInstances=raw.filter(x=>IND_TYPES[x.type]);
       state.indInstances.forEach(x=>{x.params={...defaultIndParams(x.type),...x.params};
+        /* altura salva antiga/comprimida não pode travar o painel ilegível:
+           abaixo do mínimo legível volta ao padrão; acima do teto, corta */
+        if(x.paneHeight!=null&&(!isFinite(x.paneHeight)||
+            x.paneHeight<DragCore.SUB_MIN_H))delete x.paneHeight;
+        else if(x.paneHeight>DragCore.SUB_MAX_H)x.paneHeight=DragCore.SUB_MAX_H;
         const n=parseInt(String(x.uid).slice(1));if(n>=indUid)indUid=n+1;});
       if(normalizeIndColors(state.indInstances))saveIndInstances();
       return;}}catch(e){}

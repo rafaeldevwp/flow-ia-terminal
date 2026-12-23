@@ -134,7 +134,8 @@ const state={ticker:'PETR4',tf:'60m',index:null,data:null,bars:[],view:{end:0,co
   hideDrawings:false,showGrid:true,showWatermark:true,candleStyle:'solid',quoteLoading:{},
   chartType:'candles',logScale:false,invertScale:false,showCrosshair:true,showLastPrice:true,
   magnet:false,lockDrawings:false,compare:null,toolLast:{},freehand:null,replay:{on:false,idx:0,playing:false,timer:null},
-  priceScale:{zoom:1,center:null},crossY:-1,liveCache:{},live:{mode:'snapshot',source:'snapshot',updatedAt:null,nextAt:null,intervalSec:60,inFlight:false,key:'',proxy:'',error:'',fallback:'',sourceSymbol:'',notice:''},legendPos:null,panelSize:null,patternLabelOffset:{x:0,y:0},patternLabelOffsets:{},volumeHover:null};
+  priceScale:{zoom:1,center:null},crossY:-1,liveCache:{},live:{mode:'snapshot',source:'snapshot',updatedAt:null,nextAt:null,intervalSec:60,inFlight:false,key:'',proxy:'',error:'',fallback:'',sourceSymbol:'',notice:''},legendPos:null,panelSize:null,patternLabelOffset:{x:0,y:0},patternLabelOffsets:{},volumeHover:null,
+  subArea:{expanded:false,maxUid:null,scroll:0,loaded:false}};
 const $=id=>document.getElementById(id);
 const cv=$('chart'),ctx=cv.getContext('2d');
 let W=0,H=0,geom=null;
@@ -245,17 +246,67 @@ const DragCore={
     const ratio=zoom/z; /* faixa nova / faixa antiga */
     return{zoom:z,center:anchor-(anchor-center)*ratio};
   },
-  /* alturas dos painéis inferiores: respeita altura pedida/minimizado e
-     encolhe proporcionalmente se estourar o espaço disponível */
-  subLayout:(panes,avail,defH)=>{
-    const want=panes.map(pn=>pn.min?28:DragCore.clamp(pn.h||defH,56,460));
-    const total=want.reduce((a,b)=>a+b,0);
-    const scale=total>avail&&total>0?avail/total:1;
-    let top=0;
-    return panes.map((pn,i)=>{
-      const h=Math.max(pn.min?28:44,Math.round(want[i]*(pn.min?1:scale)));
-      const out={uid:pn.uid,top,h};top+=h;return out;
+  /* Painéis inferiores (RSI/MACD/estocástico/ADX...): altura mínima
+     LEGÍVEL sempre. Nada de comprimir proporcionalmente até os níveis
+     sumirem (era a causa do "comprimido"): se a soma passar do espaço,
+     o total passa do disponível e a área rola por dentro.
+     - min: cabeçalho de 28px (minimizado de propósito)
+     - expanded: conjunto expandido, cada painel ganha altura de leitura
+     - maxUid: um painel maximizado, os outros viram cabeçalho temporário
+       (sem apagar a altura salva de cada um) */
+  SUB_MIN_H:118,SUB_HEAD_H:28,SUB_EXPANDED_H:176,SUB_MAX_H:560,
+  subLayout:(panes,avail,defH,opts)=>{
+    opts=opts||{};
+    const minH=opts.minH||DragCore.SUB_MIN_H;
+    const maxUid=opts.maxUid&&panes.some(pn=>pn.uid===opts.maxUid)?opts.maxUid:null;
+    const want=panes.map(pn=>{
+      if(maxUid)return pn.uid===maxUid?null:DragCore.SUB_HEAD_H;
+      if(pn.min)return DragCore.SUB_HEAD_H;
+      let h=DragCore.clamp(pn.h||defH,minH,DragCore.SUB_MAX_H);
+      if(opts.expanded)h=Math.max(h,opts.expandedH||DragCore.SUB_EXPANDED_H);
+      return h;
     });
+    if(maxUid){
+      const others=want.reduce((a,b)=>a+(b||0),0);
+      const idx=panes.findIndex(pn=>pn.uid===maxUid);
+      want[idx]=Math.max(190,Math.round(avail-others));
+    }
+    let top=0;
+    const out=panes.map((pn,i)=>{
+      const h=Math.round(want[i]);
+      const row={uid:pn.uid,top,h,min:h<=DragCore.SUB_HEAD_H,
+        maximized:pn.uid===maxUid};
+      top+=h;return row;
+    });
+    out.total=top;out.avail=avail;
+    out.overflow=Math.max(0,top-avail);
+    return out;
+  },
+  /* rolagem interna da pilha de painéis, sempre dentro do excedente */
+  subScrollClamp:(scroll,total,avail)=>
+    DragCore.clamp(scroll||0,0,Math.max(0,(total||0)-(avail||0))),
+  /* divisória no TOPO do painel: arrastar para CIMA expande (dy negativo
+     aumenta), para baixo reduz. O sinal era invertido e o painel encolhia
+     justamente quando o usuário tentava expandir. */
+  subDragHeight:(startH,dy,minH,maxH)=>
+    DragCore.clamp(Math.round(startH-dy),minH||DragCore.SUB_MIN_H,
+      maxH||DragCore.SUB_MAX_H),
+  /* rótulos de nível/escala sem sobreposição: empurra para baixo o que
+     colidir, depois recolhe de baixo para cima dentro do painel */
+  levelLabelYs:(items,top,bottom,gap)=>{
+    gap=gap||15;
+    const rows=(items||[]).map((it,i)=>({...it,i,y:it.y}))
+      .sort((a,b)=>a.y-b.y);
+    rows.forEach((r,i)=>{
+      r.y=DragCore.clamp(r.y,top,bottom);
+      if(i>0)r.y=Math.max(r.y,rows[i-1].y+gap);
+    });
+    for(let i=rows.length-1;i>=0;i--){
+      rows[i].y=Math.min(rows[i].y,bottom-(rows.length-1-i)*gap);
+      if(i>0)rows[i-1].y=Math.min(rows[i-1].y,rows[i].y-gap);
+    }
+    rows.forEach(r=>{r.y=DragCore.clamp(r.y,top,bottom);});
+    return rows.sort((a,b)=>a.i-b.i);
   },
   reorder:(ids,uid,targetIdx)=>{
     const from=ids.indexOf(uid);if(from<0)return ids.slice();

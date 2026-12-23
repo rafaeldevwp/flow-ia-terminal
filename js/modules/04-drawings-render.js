@@ -148,12 +148,28 @@ function draw(){
     const sc=$('subControls');if(sc)sc.innerHTML='';return;}
   const vis=visible(),{start,end}=vis,n=vis.count;
   const axisW=64,plotW=W-axisW,dateH=22;
+  loadSubArea();
   const subInsts=state.indInstances.filter(x=>x.visible&&!IND_TYPES[x.type].overlay&&x.type!=='vol');
-  const defSubH=subInsts.length?Math.max(72,Math.min(120,(H*0.42)/subInsts.length)):0;
-  const subAvail=Math.max(0,H-dateH-170);
+  if(state.subArea.maxUid&&!subInsts.some(x=>x.uid===state.subArea.maxUid))
+    state.subArea.maxUid=null;
+  /* altura padrão já legível (níveis visíveis), não a fatia comprimida
+     de antes; expandir o conjunto/maximizar encolhe o gráfico principal,
+     que continua utilizável, em vez de espremer os indicadores */
+  const mobSub=W<=900;
+  const defSubH=!subInsts.length?0:subInsts.length===1?(mobSub?148:158)
+    :subInsts.length===2?(mobSub?126:138):(mobSub?118:128);
+  const subBig=state.subArea.expanded||!!state.subArea.maxUid;
+  const mainMin=subBig?DragCore.clamp(H*0.30,118,250)
+    :DragCore.clamp(H*0.40,160,320);
+  const subAvail=subInsts.length?Math.max(90,H-dateH-mainMin):0;
   const subLayout=DragCore.subLayout(
-    subInsts.map(x=>({uid:x.uid,h:x.paneHeight,min:!!x.paneMin})),subAvail,defSubH);
-  const subH=subLayout.reduce((a,pn)=>a+pn.h,0);
+    subInsts.map(x=>({uid:x.uid,h:x.paneHeight,min:!!x.paneMin})),
+    subAvail,defSubH,{expanded:state.subArea.expanded,
+      maxUid:state.subArea.maxUid});
+  state.subArea.scroll=DragCore.subScrollClamp(
+    state.subArea.scroll,subLayout.total,subAvail);
+  const subScroll=state.subArea.scroll;
+  const subH=Math.min(subLayout.total,subAvail);
   const mainH=H-subH-dateH,volInst=state.indInstances.find(x=>x.type==='vol'&&x.visible),volH=volInst?mainH*0.14:0,priceH=mainH-volH;
   let lo=Infinity,hi=-Infinity,vmax=0;
   for(let i=start;i<end;i++){lo=Math.min(lo,bars[i].l);hi=Math.max(hi,bars[i].h);vmax=Math.max(vmax,bars[i].v);}
@@ -180,9 +196,13 @@ function draw(){
   geom={start,end,startF:vis.startF,endF:vis.endF,count:vis.count,step,plotW,axisW,dateH,
     priceH,mainH,subH,subTop,subInsts,lo,hi,autoLo,autoHi,X,Y,futureSlots,
     volH,volMax:vmax,volBarW:bw,volumeVisible:!!volInst,
+    subAvail,subTotal:subLayout.total,subOverflow:subLayout.overflow,
+    subScroll,subExpanded:state.subArea.expanded,subMaxUid:state.subArea.maxUid,
     labelHits:[],patternLabelRect:null,patternLabelRects:[],comparePts:[],compareLabelRect:null,patternHit:null,
     subPanes:subInsts.map((inst,i)=>({uid:inst.uid,inst,
-      top:subTop+subLayout[i].top,h:subLayout[i].h,lo:null,hi:null})),
+      top:subTop+subLayout[i].top-subScroll,h:subLayout[i].h,
+      layoutTop:subLayout[i].top,min:subLayout[i].min,
+      maximized:subLayout[i].maximized,lo:null,hi:null})),
     priceAt:y=>inv(flo+(state.invertScale?y/priceH:1-y/priceH)*(fhi-flo)),
     idxAt:x=>Math.max(0,Math.min(bars.length-1,Math.floor(vis.startF+x/step))),
     idxFloatAt:x=>vis.startF+x/step};
@@ -375,34 +395,58 @@ function drawCompare(start,end,X,priceH,plotW){
     geom.compareLabelRect.y,geom.compareLabelRect.w,geom.compareLabelRect.h);}
   ctx.fillText(cmpLabel,8,16);
 }
+function subFmtVal(v){
+  if(v==null||!isFinite(v))return'—';
+  const a=Math.abs(v);
+  if(a>=10000)return fmtVol(v);
+  if(a>=100||Number.isInteger(v))return fmt(v,0);
+  if(a>=1)return fmt(v,2);
+  return fmt(v,3);
+}
 function drawSubpanels(plotW,top,start,end,X){
+  /* recorte da área: pilha maior que o espaço rola por dentro, sem
+     vazar sobre a barra de períodos/abas nem comprimir os painéis */
+  ctx.save();ctx.beginPath();ctx.rect(0,top,W,Math.max(0,H-top));ctx.clip();
   geom.subPanes.forEach(pane=>{
     const inst=pane.inst,h=pane.h,t=pane.top,calc=IND_CALC[inst.uid]||{lines:[]};
     const type=IND_TYPES[inst.type];
+    if(t+h<top||t>H)return;
     ctx.fillStyle='#0B1526';ctx.fillRect(0,t,plotW,h);
-    ctx.strokeStyle='#27395E';ctx.beginPath();ctx.moveTo(0,t+0.5);ctx.lineTo(plotW,t+0.5);ctx.stroke();
+    ctx.fillStyle='#0D1830';ctx.fillRect(plotW,t,geom.axisW,h);
+    ctx.strokeStyle='#35507E';ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.moveTo(0,t+0.7);ctx.lineTo(W,t+0.7);ctx.stroke();
+    ctx.lineWidth=1;
     ctx.font='11px JetBrains Mono,monospace';ctx.textAlign='left';
-    if(inst.paneMin)return;
+    if(pane.min)return;
     let lo=Infinity,hi=-Infinity;
     const scan=arr=>{for(let i=start;i<end;i++){const v=arr&&arr[i];
       if(v!=null&&isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}}};
     (calc.lines||[]).forEach(ln=>scan(ln.arr));scan(calc.hist);
     if(type.range){lo=Math.min(lo,type.range[0]);hi=Math.max(hi,type.range[1]);}
+    /* respiro do cabeçalho/divisória: a escala começa abaixo deles */
+    const plotTop=t+60,plotBot=t+h-10,plotH=Math.max(24,plotBot-plotTop);
     if(!isFinite(lo)){pane.lo=pane.hi=null;
-      ctx.fillStyle='#5B6B84';ctx.fillText('sem dados (warmup)',10,t+42);return;}
+      ctx.fillStyle='#5B6B84';ctx.fillText('sem dados (warmup)',10,plotTop+16);return;}
     if(hi===lo){hi+=1;lo-=1;}
-    const pad=(hi-lo)*0.08;lo-=pad;hi+=pad;
+    const pad=(hi-lo)*0.06;lo-=pad;hi+=pad;
     const zoom=inst.paneZoom||1;
     if(zoom!==1){const c=(lo+hi)/2,r=(hi-lo)/zoom;lo=c-r/2;hi=c+r/2;}
-    pane.lo=lo;pane.hi=hi;
-    const Yv=v=>t+h-6-(v-lo)/(hi-lo)*(h-40);
+    pane.lo=lo;pane.hi=hi;pane.plotTop=plotTop;pane.plotBot=plotBot;
+    const Yv=v=>plotBot-(v-lo)/(hi-lo)*plotH;
     pane.Yv=Yv;
-    pane.valueAt=y=>lo+(1-(y-(t+34))/(h-40))*(hi-lo);
+    pane.valueAt=y=>lo+(plotBot-y)/plotH*(hi-lo);
     ctx.save();ctx.beginPath();ctx.rect(0,t,plotW,h);ctx.clip();
-    (type.levels||[]).forEach(v=>{if(v<lo||v>hi)return;
-      ctx.strokeStyle='#2A3B57';ctx.setLineDash([4,4]);ctx.beginPath();
-      ctx.moveTo(0,Yv(v));ctx.lineTo(plotW,Yv(v));ctx.stroke();ctx.setLineDash([]);
-      ctx.fillStyle='#5B6B84';ctx.fillText(String(v),plotW+6,Yv(v)+4);});
+    /* grade leve em quartis quando há altura para ela ajudar */
+    if(h>=150)for(let g=1;g<4;g++){const y=plotTop+plotH*g/4;
+      ctx.strokeStyle='#14263F';ctx.beginPath();
+      ctx.moveTo(0,y);ctx.lineTo(plotW,y);ctx.stroke();}
+    const levelVals=(type.levels||[]).filter(v=>v>=lo&&v<=hi);
+    levelVals.forEach(v=>{
+      const zero=v===0;
+      ctx.strokeStyle=zero?'#5B7BA8':'#2E4568';
+      ctx.lineWidth=zero?1.4:1;ctx.setLineDash(zero?[]:[5,4]);
+      ctx.beginPath();ctx.moveTo(0,Yv(v));ctx.lineTo(plotW,Yv(v));ctx.stroke();
+      ctx.setLineDash([]);ctx.lineWidth=1;});
     if(calc.hist){const mid=Yv(0),step=geom.step;
       for(let i=start;i<end;i++){const v=calc.hist[i];if(v==null)continue;
         ctx.fillStyle=v>=0?'#7DD3FC66':'#2E7CD666';
@@ -410,31 +454,151 @@ function drawSubpanels(plotW,top,start,end,X){
     (calc.lines||[]).forEach(ln=>strokeIndLine(ctx,ln.arr,X,Yv,start,end,
       indLineColor(inst,ln),
       inst.width+(isSel('indicator',inst.uid)?1.8:0),null));
-    /* crosshair horizontal sincronizado neste painel */
     if(state.crossY>=t&&state.crossY<t+h&&state.showCrosshair){
       ctx.strokeStyle='#0EA5FF66';ctx.setLineDash([4,4]);ctx.beginPath();
       ctx.moveTo(0,state.crossY);ctx.lineTo(plotW,state.crossY);ctx.stroke();ctx.setLineDash([]);
-      ctx.fillStyle='#14304F';ctx.fillRect(plotW+1,state.crossY-10,geom.axisW-2,20);
-      ctx.fillStyle='#BFE7FF';ctx.textAlign='center';
-      ctx.fillText(fmt(pane.valueAt(state.crossY)),plotW+geom.axisW/2,state.crossY+4);
-      ctx.textAlign='left';
     }
     ctx.restore();
-    ctx.fillStyle='#5B6B84';
-    ctx.fillText(fmt(hi),plotW+6,t+40);
-    ctx.fillText(fmt(lo),plotW+6,t+h-6);
+    /* escala + níveis: rótulos anti-colisão na faixa da direita */
+    const labels=[
+      {txt:subFmtVal(hi),y:plotTop+4,kind:'scale'},
+      ...levelVals.map(v=>({txt:subFmtVal(v),y:Yv(v)+4,kind:'level',v})),
+      {txt:subFmtVal(lo),y:plotBot,kind:'scale'}];
+    DragCore.levelLabelYs(labels,plotTop+2,plotBot+2,15).forEach(lb=>{
+      if(lb.kind==='level'){
+        ctx.fillStyle='#16283F';
+        const w=Math.min(geom.axisW-4,ctx.measureText(lb.txt).width+10);
+        ctx.beginPath();ctx.roundRect(plotW+2,lb.y-10,w,15,4);ctx.fill();
+        ctx.fillStyle='#BFE7FF';
+      }else ctx.fillStyle='#8A94A8';
+      ctx.fillText(lb.txt,plotW+6,lb.y);
+    });
+    if(state.crossY>=t&&state.crossY<t+h&&state.showCrosshair){
+      ctx.fillStyle='#14304F';ctx.fillRect(plotW+1,state.crossY-10,geom.axisW-2,20);
+      ctx.fillStyle='#BFE7FF';ctx.textAlign='center';
+      ctx.fillText(subFmtVal(pane.valueAt(state.crossY)),plotW+geom.axisW/2,state.crossY+4);
+      ctx.textAlign='left';
+    }
   });
+  ctx.restore();
 }
 /* Controles DOM dos painéis inferiores: divisória (redimensionar), título
    (reordenar), minimizar/fechar/configurar e escala própria arrastável.
    Elementos são reutilizados entre desenhos para não matar o arrasto. */
 let subDragActive=false;
+/* Estado da área de indicadores (expandido/maximizado) persistido junto
+   das alturas de cada painel (que vivem na instância do indicador). */
+function loadSubArea(){
+  if(state.subArea.loaded)return;
+  state.subArea.loaded=true;
+  try{const raw=JSON.parse(localStorage.getItem('grafico-pro:subarea')||'null');
+    if(raw){state.subArea.expanded=!!raw.expanded;
+      state.subArea.maxUid=raw.maxUid||null;}}catch(e){}
+}
+function saveSubArea(){
+  try{localStorage.setItem('grafico-pro:subarea',JSON.stringify(
+    {expanded:state.subArea.expanded,maxUid:state.subArea.maxUid}));}catch(e){}
+}
+function ensureSubPaneVisible(uid){
+  if(!geom)return;
+  const pane=geom.subPanes.find(pn=>pn.uid===uid);if(!pane)return;
+  let sc=state.subArea.scroll||0;
+  if(pane.layoutTop<sc)sc=pane.layoutTop;
+  else if(pane.layoutTop+pane.h>sc+geom.subAvail)
+    sc=pane.layoutTop+Math.min(pane.h,geom.subAvail)-geom.subAvail;
+  state.subArea.scroll=DragCore.subScrollClamp(sc,geom.subTotal,geom.subAvail);
+}
+function setSubPaneHeight(inst,h,keepBottom){
+  const cur=geom&&geom.subPanes.find(pn=>pn.uid===inst.uid);
+  const oldH=cur?cur.h:(inst.paneHeight||DragCore.SUB_MIN_H);
+  inst.paneMin=false;
+  if(state.subArea.maxUid===inst.uid)state.subArea.maxUid=null;
+  inst.paneHeight=DragCore.clamp(Math.round(h),
+    DragCore.SUB_MIN_H,DragCore.SUB_MAX_H);
+  /* manter a base do painel no lugar: o topo acompanha o dedo/cursor */
+  if(keepBottom)state.subArea.scroll=(state.subArea.scroll||0)+
+    (inst.paneHeight-oldH);
+  saveIndInstances();saveSubArea();draw();
+  if(!keepBottom){ensureSubPaneVisible(inst.uid);draw();}
+}
+function toggleSubPaneExpanded(inst){
+  const cur=geom&&geom.subPanes.find(pn=>pn.uid===inst.uid);
+  const h=cur?cur.h:(inst.paneHeight||0);
+  if(state.subArea.maxUid===inst.uid||h>=DragCore.SUB_EXPANDED_H+24){
+    if(state.subArea.maxUid===inst.uid)
+      state.subArea.expanded=!!state.subArea.prevExpanded;
+    state.subArea.maxUid=null;
+    setSubPaneHeight(inst,132,true);
+  }else setSubPaneHeight(inst,214,true);
+}
+function resetSubArea(){
+  state.indInstances.forEach(inst=>{
+    delete inst.paneHeight;delete inst.paneMin;delete inst.paneZoom;});
+  state.subArea.expanded=false;state.subArea.maxUid=null;
+  state.subArea.scroll=0;
+  saveIndInstances();saveSubArea();draw();
+}
 function subPaneValue(inst){
   const calc=IND_CALC[inst.uid];if(!calc)return'';
   const ci=state.cross>=0?state.cross:state.bars.length-1;
   const ln=(calc.lines||[])[0];
   const v=ln?ln.arr[ci]:(calc.hist?calc.hist[ci]:null);
-  return v==null?'':' '+fmt(v);
+  return v==null?'':' '+subFmtVal(v);
+}
+function buildSubAreaBar(){
+  const bar=document.createElement('div');
+  bar.id='subAreaBar';bar.dataset.uid='__area';
+  bar.innerHTML='<span class="sub-area-title">Indicadores</span>'+
+    '<button data-subarea-scroll="-1" title="Rolar painéis para cima" '+
+      'aria-label="Rolar painéis de indicadores para cima">▲</button>'+
+    '<button data-subarea-scroll="1" title="Rolar painéis para baixo" '+
+      'aria-label="Rolar painéis de indicadores para baixo">▼</button>'+
+    '<button data-subarea-toggle title="Expandir a área de indicadores '+
+      '(o gráfico encolhe) ou reduzir de volta"></button>'+
+    '<button data-subarea-reset title="Restaurar alturas padrão dos '+
+      'painéis de indicadores">↺ Padrão</button>';
+  bar.querySelectorAll('button').forEach(b=>
+    b.addEventListener('pointerdown',e=>e.stopPropagation()));
+  bar.querySelector('[data-subarea-toggle]').onclick=()=>{
+    state.subArea.expanded=!state.subArea.expanded;
+    if(!state.subArea.expanded)state.subArea.maxUid=null;
+    saveSubArea();draw();};
+  bar.querySelector('[data-subarea-reset]').onclick=()=>resetSubArea();
+  bar.querySelectorAll('[data-subarea-scroll]').forEach(b=>{
+    b.onclick=()=>{
+      state.subArea.scroll=(state.subArea.scroll||0)+
+        (+b.dataset.subareaScroll)*Math.max(90,(geom?geom.subAvail:160)*0.7);
+      draw();};});
+  bar.addEventListener('dblclick',e=>e.stopPropagation());
+  return bar;
+}
+function buildSubScrollbar(){
+  const track=document.createElement('div');
+  track.id='subScrollbar';track.dataset.uid='__scroll';
+  track.title='Arraste para rolar os painéis de indicadores';
+  track.innerHTML='<div id="subScrollThumb"></div>';
+  track.addEventListener('pointerdown',e=>{
+    if(!geom||geom.subOverflow<=0)return;
+    e.preventDefault();e.stopPropagation();
+    track.setPointerCapture(e.pointerId);subDragActive=true;
+    const rect=track.getBoundingClientRect();
+    const startY=e.clientY,startScroll=state.subArea.scroll||0;
+    const thumbH=Math.max(36,rect.height*geom.subAvail/geom.subTotal);
+    const travel=Math.max(1,rect.height-thumbH);
+    const move=ev=>{
+      state.subArea.scroll=startScroll+
+        (ev.clientY-startY)/travel*geom.subOverflow;
+      draw();};
+    const up=()=>{
+      track.removeEventListener('pointermove',move);
+      track.removeEventListener('pointerup',up);
+      track.removeEventListener('pointercancel',up);
+      subDragActive=false;draw();};
+    track.addEventListener('pointermove',move);
+    track.addEventListener('pointerup',up);
+    track.addEventListener('pointercancel',up);
+  });
+  return track;
 }
 function syncSubControls(){
   const box=$('subControls');if(!box||!geom)return;
@@ -447,69 +611,152 @@ function syncSubControls(){
     let el=existing[pane.uid];
     if(!el){el=buildSubPaneEl(pane);box.appendChild(el);}
     el.style.top=pane.top+'px';el.style.height=pane.h+'px';
-    el.classList.toggle('min',!!pane.inst.paneMin);
+    el.classList.toggle('min',!!pane.min);
+    el.classList.toggle('max',!!pane.maximized);
     el.classList.toggle('sel',isSel('indicator',pane.uid));
     const name=el.querySelector('.sub-name'),val=el.querySelector('.sub-val');
     if(name)name.textContent=indLabel(pane.inst);
     if(name)name.style.color=pane.inst.color;
     if(val)val.textContent=subPaneValue(pane.inst);
     const minBtn=el.querySelector('[data-sub-min]');
-    if(minBtn){minBtn.textContent=pane.inst.paneMin?'▢':'—';
-      minBtn.title=pane.inst.paneMin?'Expandir painel':'Minimizar painel';}
+    if(minBtn){minBtn.textContent=pane.min?'▢':'—';
+      minBtn.title=pane.min?'Restaurar painel':'Minimizar painel';
+      minBtn.setAttribute('aria-label',minBtn.title);}
+    const maxBtn=el.querySelector('[data-sub-max]');
+    if(maxBtn){maxBtn.textContent=pane.maximized?'⤡':'⛶';
+      maxBtn.title=pane.maximized?'Restaurar painel':'Maximizar painel';
+      maxBtn.setAttribute('aria-label',maxBtn.title);
+      maxBtn.classList.toggle('on',!!pane.maximized);}
   });
+  /* barra da área + barra de rolagem interna */
+  if(panes.length){
+    seen.add('__area');
+    let bar=existing['__area'];
+    if(!bar){bar=buildSubAreaBar();box.appendChild(bar);}
+    bar.style.top=geom.subTop+'px';
+    const tg=bar.querySelector('[data-subarea-toggle]');
+    const big=geom.subExpanded||!!geom.subMaxUid;
+    tg.textContent=big?'⤡ Reduzir':'⤢ Expandir';
+    tg.setAttribute('aria-label',big?'Reduzir área de indicadores':
+      'Expandir área de indicadores');
+    bar.querySelectorAll('[data-subarea-scroll]').forEach(b=>{
+      b.hidden=geom.subOverflow<=0;});
+    if(geom.subOverflow>0){
+      seen.add('__scroll');
+      let track=existing['__scroll'];
+      if(!track){track=buildSubScrollbar();box.appendChild(track);}
+      track.style.top=geom.subTop+'px';
+      track.style.height=geom.subH+'px';
+      const thumb=track.querySelector('#subScrollThumb');
+      const thumbH=Math.max(36,geom.subH*geom.subAvail/geom.subTotal);
+      thumb.style.height=thumbH+'px';
+      thumb.style.top=((geom.subH-thumbH)*
+        (geom.subOverflow?geom.subScroll/geom.subOverflow:0))+'px';
+    }
+  }
   Object.entries(existing).forEach(([uid,el])=>{if(!seen.has(uid))el.remove();});
   if(!subDragActive){
-    /* mantém a ordem do DOM igual à ordem visual (sem recriar nós) */
-    panes.forEach(pane=>{const el=existing[pane.uid]||box.querySelector('[data-uid="'+pane.uid+'"]');
+    /* ordem do DOM = ordem visual; barra/rolagem sempre por cima */
+    panes.forEach(pane=>{const el=box.querySelector(
+      '[data-uid="'+pane.uid+'"]');if(el)box.appendChild(el);});
+    ['__area','__scroll'].forEach(uid=>{
+      const el=box.querySelector('[data-uid="'+uid+'"]');
       if(el)box.appendChild(el);});
   }
 }
 function buildSubPaneEl(pane){
   const el=document.createElement('div');
   el.className='sub-pane';el.dataset.uid=pane.uid;
-  el.innerHTML='<div class="sub-divider" title="Arraste para redimensionar o painel"></div>'+
+  el.innerHTML='<div class="sub-divider" role="separator" aria-orientation="horizontal" '+
+      'aria-label="Redimensionar painel: arraste para cima para expandir, '+
+      'para baixo para reduzir. Duplo clique alterna expandido e restaurado" '+
+      'title="Arraste para cima para expandir · para baixo para reduzir · '+
+      'duplo clique expande/restaura"><span class="sub-grip">⠿ arraste</span></div>'+
     '<div class="sub-head" title="Arraste para reordenar o painel"><span class="grip">⠿</span>'+
     '<span class="sub-name"></span><span class="sub-val val"></span>'+
+    '<button data-sub-less title="Reduzir altura do painel" aria-label="Reduzir altura do painel">−</button>'+
+    '<button data-sub-more title="Expandir altura do painel" aria-label="Expandir altura do painel">+</button>'+
+    '<button data-sub-max title="Maximizar painel" aria-label="Maximizar painel">⛶</button>'+
     '<button data-sub-cfg title="Configurar indicador" aria-label="Configurar indicador">⚙</button>'+
-    '<button data-sub-min title="Minimizar painel" aria-label="Minimizar ou expandir painel">—</button>'+
+    '<button data-sub-min title="Minimizar painel" aria-label="Minimizar painel">—</button>'+
     '<button data-sub-close title="Excluir indicador (desfazer restaura)" aria-label="Excluir indicador">✕</button></div>'+
     '<div class="sub-scale" title="Arraste para zoom da escala · duplo clique reseta"></div>';
   const instOf=()=>state.indInstances.find(x=>x.uid===pane.uid);
+  const curH=()=>{const cur=geom&&geom.subPanes.find(pn=>pn.uid===pane.uid);
+    const inst=instOf();
+    return cur?cur.h:(inst&&inst.paneHeight)||DragCore.SUB_MIN_H;};
   el.querySelectorAll('button').forEach(b=>b.addEventListener('pointerdown',e=>e.stopPropagation()));
-  el.querySelector('[data-sub-close]').onclick=()=>deleteIndicator(pane.uid);
+  el.querySelector('[data-sub-close]').onclick=()=>{
+    if(state.subArea.maxUid===pane.uid){state.subArea.maxUid=null;saveSubArea();}
+    deleteIndicator(pane.uid);};
   el.querySelector('[data-sub-min]').onclick=()=>{
-    const inst=instOf();if(inst){inst.paneMin=!inst.paneMin;saveIndInstances();draw();}};
+    const inst=instOf();if(!inst)return;
+    if(state.subArea.maxUid===pane.uid)state.subArea.maxUid=null;
+    inst.paneMin=!inst.paneMin;
+    saveIndInstances();saveSubArea();draw();
+    ensureSubPaneVisible(pane.uid);draw();};
+  el.querySelector('[data-sub-more]').onclick=()=>{
+    const inst=instOf();if(inst)setSubPaneHeight(inst,curH()+48,false);};
+  el.querySelector('[data-sub-less]').onclick=()=>{
+    const inst=instOf();if(inst)setSubPaneHeight(inst,curH()-48,false);};
+  el.querySelector('[data-sub-max]').onclick=()=>{
+    const inst=instOf();if(!inst)return;
+    inst.paneMin=false;
+    if(state.subArea.maxUid===pane.uid){
+      state.subArea.maxUid=null;
+      /* restaurar volta ao estado do conjunto de antes de maximizar */
+      state.subArea.expanded=!!state.subArea.prevExpanded;
+    }else{
+      state.subArea.prevExpanded=state.subArea.expanded;
+      state.subArea.maxUid=pane.uid;
+      state.subArea.expanded=true;
+    }
+    saveIndInstances();saveSubArea();draw();
+    ensureSubPaneVisible(pane.uid);draw();};
   el.querySelector('[data-sub-cfg]').onclick=()=>{
     state.configUid=pane.uid;state.panel='indcfg';buildControls();};
-  /* divisória: redimensionar altura */
+  /* divisória GRANDE no topo do painel: arrastar para CIMA expande,
+     para baixo reduz; duplo clique/toque alterna expandido/restaurado */
   const divider=el.querySelector('.sub-divider');
+  let lastTap=0,lastToggle=0;
   divider.addEventListener('pointerdown',e=>{
     const inst=instOf();if(!inst)return;
     e.preventDefault();e.stopPropagation();
-    divider.setPointerCapture(e.pointerId);divider.classList.add('dragging');
+    try{divider.setPointerCapture(e.pointerId);}catch(err){}
+    divider.classList.add('dragging');
     subDragActive=true;
-    const startY=e.clientY;
-    const cur=geom.subPanes.find(pn=>pn.uid===pane.uid);
-    const startH=inst.paneMin?28:(cur?cur.h:(inst.paneHeight||100));
+    const startY=e.clientY,startScroll=state.subArea.scroll||0;
+    const startH=curH();
+    let moved=false;
     const move=ev=>{
+      const dy=ev.clientY-startY;
+      if(Math.abs(dy)>3)moved=true;
+      if(!moved)return;
       inst.paneMin=false;
-      inst.paneHeight=DragCore.clamp(startH+(ev.clientY-startY),56,460);
+      if(state.subArea.maxUid===pane.uid)state.subArea.maxUid=null;
+      inst.paneHeight=DragCore.subDragHeight(startH,dy);
+      /* base fixa: o topo (e a alça) acompanha o cursor/dedo */
+      state.subArea.scroll=startScroll+(inst.paneHeight-startH);
       draw();
     };
-    const up=()=>{
+    const up=ev=>{
       divider.removeEventListener('pointermove',move);
       divider.removeEventListener('pointerup',up);
       divider.removeEventListener('pointercancel',up);
       divider.classList.remove('dragging');subDragActive=false;
-      saveIndInstances();draw();
+      if(moved){saveIndInstances();saveSubArea();draw();return;}
+      /* duplo toque manual (celular nem sempre dispara dblclick) */
+      const now=Date.now();
+      if(now-lastTap<380){lastTap=0;lastToggle=now;toggleSubPaneExpanded(inst);}
+      else{lastTap=now;draw();}
     };
     divider.addEventListener('pointermove',move);
     divider.addEventListener('pointerup',up);
     divider.addEventListener('pointercancel',up);
   });
-  divider.addEventListener('dblclick',()=>{
-    const inst=instOf();if(inst){delete inst.paneHeight;inst.paneMin=false;
-      saveIndInstances();draw();}});
+  divider.addEventListener('dblclick',e=>{
+    e.preventDefault();e.stopPropagation();
+    const inst=instOf();if(inst&&Date.now()-lastToggle>600)toggleSubPaneExpanded(inst);});
   /* título: reordenar arrastando na vertical */
   const head=el.querySelector('.sub-head');
   head.addEventListener('pointerdown',e=>{

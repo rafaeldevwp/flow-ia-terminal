@@ -211,6 +211,7 @@ function setCursor(pos){
       :drag.mode==='timeAxis'?'ew-resize':'grabbing';return;}
   const zone=zoneAt(pos);
   if(zone==='priceAxis'){cv.style.cursor='ns-resize';return;}
+  if(zone==='sub'&&geom.subOverflow>0){cv.style.cursor='grab';return;}
   if(zone==='timeAxis'){cv.style.cursor='ew-resize';return;}
   if(pos&&geom&&geom.labelHits&&DragCore.labelHit(pos,geom.labelHits,4)){
     cv.style.cursor='move';return;}
@@ -356,6 +357,7 @@ cv.addEventListener('pointerdown',e=>{
      ou desenho travado; arrastar continua sendo pan do gráfico */
   const candidate=hit?{kind:'drawing',index:hit.index}:hitElement(pos,tol);
   drag={mode:'pan',x:pos.x,y:pos.y,moved:false,pointerType:e.pointerType,candidate,
+    zone,subScrollStart:state.subArea.scroll||0,
     end:state.view.end,
     center:state.priceScale.center!=null?state.priceScale.center:(geom.lo+geom.hi)/2,
     origCenter:state.priceScale.center,
@@ -439,12 +441,18 @@ cv.addEventListener('pointermove',e=>{
     if(drag.mode==='pan'){
       state.view.end=clampViewEnd(
         DragCore.panEnd(drag.end,pos.x-drag.x,geom.step,-1e9,1e9));
-      /* pan vertical: arrastar para cima sobe o centro (preço acompanha o dedo) */
-      const dir=state.invertScale?-1:1;
-      if(Math.abs(pos.y-drag.y)>6)
-        state.priceScale.center=drag.center+
-          dir*(pos.y-drag.y)/Math.max(drag.priceH,1)*drag.range;
-      else state.priceScale.center=drag.origCenter;
+      if(drag.zone==='sub'&&geom.subOverflow>0){
+        /* arrasto vertical sobre os indicadores rola a pilha por dentro;
+           o horizontal continua navegando no tempo */
+        state.subArea.scroll=drag.subScrollStart-(pos.y-drag.y);
+      }else{
+        /* pan vertical: arrastar para cima sobe o centro (preço acompanha o dedo) */
+        const dir=state.invertScale?-1:1;
+        if(Math.abs(pos.y-drag.y)>6)
+          state.priceScale.center=drag.center+
+            dir*(pos.y-drag.y)/Math.max(drag.priceH,1)*drag.range;
+        else state.priceScale.center=drag.origCenter;
+      }
     }else if(drag.mode==='priceAxis'){
       const r=DragCore.priceZoom(drag.zoom,drag.center,drag.anchor,
         Math.exp((pos.y-drag.y)/150));
@@ -501,6 +509,12 @@ cv.addEventListener('pointerleave',e=>{
 cv.addEventListener('wheel',e=>{
   e.preventDefault();hideVolumeTooltip();if(!geom||!state.bars.length)return;
   const pos=evPos(e),zone=zoneAt(pos);
+  if(zone==='sub'&&geom.subOverflow>0&&!e.ctrlKey&&!e.metaKey){
+    /* roda sobre os indicadores rola a pilha; sobre o gráfico, zoom */
+    const dy=e.deltaMode===1?e.deltaY*32:e.deltaY;
+    state.subArea.scroll=(state.subArea.scroll||0)+dy;
+    draw();return;
+  }
   if(zone==='priceAxis'){
     const center=state.priceScale.center!=null?state.priceScale.center:(geom.lo+geom.hi)/2;
     const r=DragCore.priceZoom(state.priceScale.zoom,center,
@@ -525,6 +539,11 @@ cv.addEventListener('dblclick',e=>{
     finishPendingDrawing();return;}
   const pos=evPos(e),zone=zoneAt(pos);
   if(zone==='priceAxis'){state.priceScale={zoom:1,center:null};draw();return;}
+  if(zone==='sub'&&geom.subPanes.length){
+    state.subArea.expanded=!state.subArea.expanded;
+    if(!state.subArea.expanded)state.subArea.maxUid=null;
+    saveSubArea();draw();return;
+  }
   resetChartView();
 });
 function nearestDrawing(pos,tol){const hit=hitDrawing(pos,tol||22);return hit?hit.index:-1;}
