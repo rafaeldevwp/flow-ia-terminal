@@ -1122,3 +1122,6 @@ canvas:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 }
 
 @media(max-width:900px){#results{max-height:min(46dvh,400px)}}
+
+#appToast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:200;max-width:min(92vw,560px);padding:11px 16px;border-radius:10px;background:#3A2A08F2;border:1px solid #F59E0B;color:#FDE68A;font:600 13px Inter,sans-serif;text-align:center;box-shadow:0 10px 30px #000A;cursor:pointer}
+.strat-badge.armed{background:#FF7A00;color:#1A0E00}

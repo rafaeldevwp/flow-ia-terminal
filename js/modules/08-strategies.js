@@ -87,17 +87,18 @@ function makeStrat(stratId){
 }
 function loadStratInstances(){
   try{const raw=JSON.parse(localStorage.getItem('grafico-pro:estrategias')||'null');
-    if(Array.isArray(raw))state.stratInstances=raw.filter(x=>stratDef(x.stratId)).map(x=>{
+    if(Array.isArray(raw))state.stratInstances=raw.filter(x=>x&&stratDef(x.stratId)).map(x=>{
       const def=stratDef(x.stratId);
       return{...makeStrat(x.stratId),...x,params:{...defaultStratParams(def),...(x.params||{})}};});
     state.stratInstances.forEach(x=>{const n=parseInt(String(x.uid).slice(1));if(n>=stratUid)stratUid=n+1;});
   }catch(e){state.stratInstances=[];}
-  try{state.stratLog=JSON.parse(localStorage.getItem('grafico-pro:estrategias-log')||'[]');}catch(e){state.stratLog=[];}
-  try{state.stratSeen=JSON.parse(localStorage.getItem('grafico-pro:estrategias-vistos')||'{}');}catch(e){state.stratSeen={};}
+  try{const l=JSON.parse(localStorage.getItem('grafico-pro:estrategias-log')||'[]');state.stratLog=Array.isArray(l)?l.filter(x=>x&&x.ticker).slice(0,100):[];}catch(e){state.stratLog=[];}
+  try{const s=JSON.parse(localStorage.getItem('grafico-pro:estrategias-vistos')||'{}');state.stratSeen=s&&typeof s==='object'?s:{};}catch(e){state.stratSeen={};}
 }
-function saveStratInstances(){try{localStorage.setItem('grafico-pro:estrategias',JSON.stringify(state.stratInstances));}catch(e){}}
-function saveStratLog(){try{localStorage.setItem('grafico-pro:estrategias-log',JSON.stringify(state.stratLog.slice(0,100)));
-  localStorage.setItem('grafico-pro:estrategias-vistos',JSON.stringify(state.stratSeen));}catch(e){}}
+function saveStratInstances(){safeSet('grafico-pro:estrategias',state.stratInstances,'as estratégias');}
+function saveStratLog(){const seen=Object.fromEntries(Object.entries(state.stratSeen).slice(-300));
+  safeSet('grafico-pro:estrategias-log',state.stratLog.slice(0,100),'o log paper');
+  safeSet('grafico-pro:estrategias-vistos',seen,'os sinais vistos');}
 const activeStratCount=()=>state.stratInstances.filter(x=>x.visible).length;
 function tfLabelOf(tf){return (TFS.find(x=>x[0]===tf)||[tf,tf])[1];}
 function stratTfOk(def){return !def.timeframes||def.timeframes.includes(state.tf);}
@@ -456,8 +457,9 @@ function syncHead(){
     sb.classList.toggle('armed',armed);
     sb.setAttribute('aria-expanded',String(state.panel==='strat'||state.panel==='stratcfg'));
     sb.title=armed?'Estratégias — execução paper ARMADA (sem ordem real)':'Estratégias — coloração ou execução paper armada';
-    const badge=$('stratBadge'),n=activeStratCount();
-    if(badge){badge.hidden=!n;badge.textContent=n;}
+    const badge=$('stratBadge'),n=state.stratInstances.filter(x=>x.armed&&x.mode==='exec').length;
+    if(badge){badge.hidden=!n;badge.textContent=n;badge.classList.toggle('armed',!!n);
+      badge.title=n?n+' estratégia(s) com execução paper ARMADA (sem ordem real)':'';}
     let dot=sb.querySelector('.armed-dot');
     if(armed&&!dot){dot=document.createElement('span');dot.className='armed-dot';sb.prepend(dot);}
     if(!armed&&dot)dot.remove();}

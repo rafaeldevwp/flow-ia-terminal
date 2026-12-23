@@ -59,11 +59,24 @@ function renderIndCfgPanel(panel){
     '<div class="panel-actions"><button class="pbtn" id="cfgCancel">Cancelar</button>'+
     '<button class="pbtn" id="cfgReset">Padrão</button>'+
     '<button class="pbtn confirm" id="cfgApply" style="background:var(--acc);border-color:var(--acc);color:#03263D">Aplicar</button></div>'+
+    '<div id="cfgWarn" class="warn-box" hidden></div>'+
     '<div class="panel-actions"><button class="pbtn danger" id="cfgRemove">Remover indicador</button></div>';
   const readDraft=()=>{
+    const warns=[];
     panel.querySelectorAll('[data-p]').forEach(el=>{
       const pr=t.params.find(x=>x.k===el.dataset.p);
-      draft.params[el.dataset.p]=pr.opts?el.value:(parseFloat(el.value)||pr.def);});
+      if(pr.opts){draft.params[el.dataset.p]=el.value;return;}
+      let v=parseFloat(el.value);
+      if(!isFinite(v)){v=pr.def;warns.push(pr.label+': valor inválido, usei o padrão '+pr.def+'.');}
+      const lo=pr.min!=null?pr.min:1,hi=pr.max!=null?pr.max:500;
+      if(v<lo){warns.push(pr.label+': mínimo '+lo+', ajustei de '+v+' para '+lo+'.');v=lo;}
+      if(v>hi){warns.push(pr.label+': máximo '+hi+', ajustei de '+v+' para '+hi+'.');v=hi;}
+      if(/period|período/i.test(pr.k+' '+pr.label)&&state.bars.length&&v>=state.bars.length)
+        warns.push(pr.label+' '+v+' ≥ '+state.bars.length+' candles: indicador fica sem warmup neste TF.');
+      el.value=v;draft.params[el.dataset.p]=v;});
+    const w=$('cfgWarn');
+    if(w){w.hidden=!warns.length;w.textContent=warns.join(' ');}
+    if(warns.length)showToast(warns[0]);
     draft.color=$('cfgColor').value;
     draft.width=Math.max(0.6,Math.min(4,parseFloat($('cfgWidth').value)||1.4));
     draft.visible=$('cfgVisible').checked;};
@@ -350,6 +363,9 @@ function renderPanel(){
         '<button class="mini" data-layout="'+escHtml(n)+'" title="Abrir layout" aria-label="Abrir layout '+escHtml(n)+'">▶</button>'+
         '<button class="mini" data-dellayout="'+escHtml(n)+'" title="Apagar layout" aria-label="Apagar layout">✕</button></div>').join('')+
       '<div class="warn-box">Indisponível neste protótipo (sem dado, sem simulação): fundamentos/valuation, dividendos/resultados de empresas, alertas de preço, vários gráficos sincronizados. (Warren IA é local sobre os candles; o calendário econômico fica no módulo 📰 Radar de Notícias.) Exigiriam fonte ao vivo/fundamentalista que o snapshot não tem.</div>'+
+      '<div class="group">Backup local (desenhos, layouts, indicadores, posições)</div>'+
+      '<div class="panel-actions"><button class="pbtn" id="backupExport">Exportar backup (.json)</button>'+
+      '<label class="pbtn" style="display:inline-flex;align-items:center;cursor:pointer">Importar backup<input type="file" id="backupImport" accept="application/json" hidden></label></div>'+
       '<div class="panel-actions"><button class="pbtn" id="resetView">Resetar escala / voltar ao fim</button></div>';
     panel.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{
       const k=b.dataset.set;
@@ -375,6 +391,27 @@ function renderPanel(){
     panel.querySelectorAll('[data-dellayout]').forEach(b=>b.onclick=()=>{
       const all=loadLayouts();delete all[b.dataset.dellayout];saveLayouts(all);buildControls();});
     $('resetView').onclick=()=>resetChartView();
+    const be=$('backupExport');if(be)be.onclick=()=>{
+      const out={app:'flow-ia-terminal',version:2,exportedAt:new Date().toISOString(),data:{}};
+      Object.keys(localStorage).forEach(k=>{
+        if((k.startsWith('grafico-pro:')||k.startsWith('flowia:'))&&
+           !k.startsWith('flowia:import:'))out.data[k]=localStorage.getItem(k);});
+      const a=document.createElement('a');
+      a.download='flow-ia-backup-'+new Date().toISOString().slice(0,10)+'.json';
+      a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],
+        {type:'application/json'}));a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+      showToast('Backup exportado (sem cache de importação). Guarde o arquivo.');};
+    const bi=$('backupImport');if(bi)bi.onchange=async()=>{
+      try{const o=JSON.parse(await bi.files[0].text());
+        if(!o||o.app!=='flow-ia-terminal'||!o.data)throw new Error('arquivo inválido');
+        let n=0;Object.entries(o.data).forEach(([k,v])=>{
+          if((k.startsWith('grafico-pro:')||k.startsWith('flowia:'))&&
+             !k.startsWith('flowia:import:')&&typeof v==='string'&&
+             safeSet(k,v,'o backup'))n++;});
+        showToast('Backup importado: '+n+' itens. Recarregando…');
+        setTimeout(()=>location.reload(),900);
+      }catch(e){showToast('Não consegui importar: '+(e.message||e));}};
   }else if(state.panel==='warren'){renderWarrenPanel(panel);
   }else if(state.panel==='strat'){renderStratPanel(panel);
   }else if(state.panel==='stratcfg'){renderStratCfgPanel(panel);

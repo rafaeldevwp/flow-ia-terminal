@@ -134,6 +134,6 @@ test('Warren UI: botão, módulo, aba mobile, chat e ações', () => {
                    '.warren-q{min-height:44px}','86dvh'])
     assert.ok(css.includes(m), 'css faltando: ' + m);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v15/);
+  assert.match(sw, /flow-ia-terminal-v16/);
   assert.ok(sw.includes('js/modules/13-warren.js'), 'sw shell warren');
 });

@@ -281,8 +281,14 @@ function indLabel(inst){const t=IND_TYPES[inst.type],p=inst.params;
   return t.name.split(' — ')[0];}
 function loadIndInstances(){
   try{const raw=JSON.parse(localStorage.getItem('grafico-pro:indicadores')||'null');
-    if(Array.isArray(raw)&&raw.length){state.indInstances=raw.filter(x=>IND_TYPES[x.type]);
-      state.indInstances.forEach(x=>{x.params={...defaultIndParams(x.type),...x.params};
+    if(Array.isArray(raw)){state.indInstances=raw.filter(x=>x&&IND_TYPES[x.type]); /* [] salvo = nenhum indicador, respeita */
+      state.indInstances.forEach(x=>{x.params={...defaultIndParams(x.type),...(x.params||{})};
+        (IND_TYPES[x.type].params||[]).forEach(pr=>{if(pr.opts)return;
+          let v=parseFloat(x.params[pr.k]);if(!isFinite(v))v=pr.def;
+          if(pr.min!=null)v=Math.max(pr.min,v);if(pr.max!=null)v=Math.min(pr.max,v);
+          x.params[pr.k]=v;});
+        x.width=Math.max(0.6,Math.min(4,parseFloat(x.width)||1.4));
+        x.visible=x.visible!==false;
         /* altura salva antiga/comprimida não pode travar o painel ilegível:
            abaixo do mínimo legível volta ao padrão; acima do teto, corta */
         if(x.paneHeight!=null&&(!isFinite(x.paneHeight)||
@@ -297,7 +303,7 @@ function loadIndInstances(){
     makeInd('ema',{period:80,src:'close'}),
     makeInd('vol',{ma:20}),makeInd('rsi',{period:14,src:'close'}));
 }
-function saveIndInstances(){try{localStorage.setItem('grafico-pro:indicadores',JSON.stringify(state.indInstances));}catch(e){}}
+function saveIndInstances(){safeSet('grafico-pro:indicadores',state.indInstances,'os indicadores');}
 let IND_CALC={};
 function computeIndicators(){IND_CALC={};
   state.indInstances.forEach(inst=>{try{IND_CALC[inst.uid]=IND_TYPES[inst.type].calc(state.bars,inst.params,state.tf);}

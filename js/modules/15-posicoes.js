@@ -522,11 +522,8 @@ async function posFetchQuote(ticker){
   ticker=PositionsCore.normalizeTicker(ticker);
   const old=positionsState.quotes[ticker]||null;
   let intra=null,daily=null,proxy='',errors=[];
+  /* 1 TF só (diário): preço do dia + fechamento anterior, sem martelar */
   const jobs=[
-    fetchYahooViaProxies(ticker,'15m',null,{wide:false,background:true})
-      .then(r=>{intra=r.parsed.bars;proxy=r.proxy;
-        acceptLiveBars(ticker,'15m',r.parsed,r.proxy,r.sourceSymbol,'');})
-      .catch(e=>errors.push('15m: '+(e&&e.message||e))),
     fetchYahooViaProxies(ticker,'1d',null,{wide:false,background:true})
       .then(r=>{daily=r.parsed.bars;if(!proxy)proxy=r.proxy;
         acceptLiveBars(ticker,'1d',r.parsed,r.proxy,r.sourceSymbol,'');})
@@ -555,7 +552,7 @@ async function posFetchQuote(ticker){
   }
   if(q){
     positionsState.quotes[ticker]={...q,
-      error:errors.length&&!intra?errors.join(' · '):''};
+      error:errors.length&&!daily?errors.join(' · '):''};
   }else if(old){
     positionsState.quotes[ticker]={...old,
       error:errors.join(' · ')||'falha ao atualizar'};
@@ -573,7 +570,7 @@ async function refreshPositionQuotes(force){
   if(!tickers.length){renderPositionsModule();return;}
   if(positionsState.refreshing)return;
   if(!force&&positionsState.lastRefreshAt&&
-      Date.now()-positionsState.lastRefreshAt<45000)return;
+      Date.now()-positionsState.lastRefreshAt<240000)return; /* auto ≥4min */
   positionsState.refreshing=true;renderPositionsModule();
   posSeedQuoteFromChart();
   let idx=0;
@@ -751,7 +748,7 @@ function bindPositionsModule(){
   if(positionsState.timer)clearInterval(positionsState.timer);
   positionsState.timer=setInterval(()=>{
     if(!document.hidden&&positionsOpen().length)refreshPositionQuotes(false);
-  },60000);
+  },300000); /* 5 min: delay da fonte é ~15 min */
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden&&positionsOpen().length)refreshPositionQuotes(false);
   });

@@ -139,6 +139,36 @@ const state={ticker:'PETR4',tf:'60m',index:null,data:null,bars:[],view:{end:0,co
 const $=id=>document.getElementById(id);
 const cv=$('chart'),ctx=cv.getContext('2d');
 let W=0,H=0,geom=null;
+/* ---------- persistência segura + toast (lote 2) ---------- */
+let toastTimer=null;const saveWarnAt={};
+function showToast(msg,ms){
+  let t=document.getElementById('appToast');
+  if(!t){t=document.createElement('div');t.id='appToast';t.setAttribute('role','status');
+    document.body.appendChild(t);}
+  t.textContent=msg;t.hidden=false;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true;},ms||6000);
+  t.onclick=()=>{t.hidden=true;};
+}
+function safeSet(key,value,label){
+  try{localStorage.setItem(key,typeof value==='string'?value:JSON.stringify(value));return true;}
+  catch(e){
+    const now=Date.now();
+    if(!saveWarnAt[key]||now-saveWarnAt[key]>15000){saveWarnAt[key]=now;
+      showToast('Não consegui salvar '+(label||'os dados')+' neste aparelho (armazenamento cheio ou bloqueado). Exporte um backup em Ajustes.');}
+    return false;}
+}
+function plausibleTicker(t){
+  t=String(t||'').toUpperCase();
+  return /^[A-Z0-9]{4}\d{1,2}F?$/.test(t)&&(t.match(/[A-Z]/g)||[]).length>=2;
+}
+function sanitizeDrawings(arr){
+  if(!Array.isArray(arr))return[];
+  return arr.filter(d=>d&&TOOL_DEFS[d.type]&&Array.isArray(d.pts)&&d.pts.length&&
+    d.pts.every(q=>q&&isFinite(q.t)&&isFinite(q.p)&&q.p>0)).slice(0,300)
+    .map(d=>{const o={...d,pts:d.pts.slice(0,400).map(q=>({t:+q.t,p:+q.p,
+      ...(isFinite(q.i)?{i:+q.i}:{})}))};
+      if(typeof o.text==='string')o.text=o.text.slice(0,200);return o;});
+}
 /*CANDLE-CLOCK-START*/
 /* Contador do relógio do candle (núcleo puro, testável sem DOM).
    Pregão B3 simplificado e declarado: seg–sex, 10h–17h no horário de

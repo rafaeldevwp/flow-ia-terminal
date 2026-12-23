@@ -1,8 +1,8 @@
 /* ---------- desenhos ---------- */
 const dkey=()=>'grafico-pro:'+state.ticker+':'+state.tf;
-function loadDrawings(){try{state.drawings=JSON.parse(localStorage.getItem(dkey())||'[]');}catch(e){state.drawings=[];}
+function loadDrawings(){try{state.drawings=sanitizeDrawings(JSON.parse(localStorage.getItem(dkey())||'[]'));}catch(e){state.drawings=[];}
   state.selDraw=-1;if(state.selEl&&state.selEl.kind==='drawing')state.selEl=null;state.undoStack=[];state.confirmClear=false;syncSelTrash();}
-function saveDrawings(){try{localStorage.setItem(dkey(),JSON.stringify(state.drawings));}catch(e){}}
+function saveDrawings(){safeSet(dkey(),sanitizeDrawings(state.drawings),'os desenhos');}
 /*SEL-DELETE-START*/
 /* Seleção única de elemento da tela: desenho, indicador, estratégia,
    padrão identificado ou comparação. Delete/lixeira apaga o selecionado,
@@ -135,7 +135,7 @@ function resetChartView(){
 function visible(){
   const cap=state.replay.on?Math.max(1,state.replay.idx+1):state.bars.length;
   const count=DragCore.clamp(state.view.count||120,8,Math.max(20,state.bars.length*1.2));
-  const endF=DragCore.clamp(state.view.end,Math.min(count,cap),cap+40);
+  const endF=DragCore.clamp(state.view.end,Math.min(count,cap),cap+15);
   const startF=endF-count;
   return{start:Math.max(0,Math.floor(startF)),end:Math.min(cap,Math.ceil(endF)),
     startF,endF,count,cap};
@@ -218,7 +218,7 @@ function draw(){
       layoutTop:subLayout[i].top,min:subLayout[i].min,
       maximized:subLayout[i].maximized,lo:null,hi:null})),
     priceAt:y=>inv(flo+(state.invertScale?y/priceH:1-y/priceH)*(fhi-flo)),
-    idxAt:x=>Math.max(0,Math.min(bars.length-1,Math.floor(vis.startF+x/step))),
+    idxAt:x=>Math.max(0,Math.min(vis.cap-1,Math.floor(vis.startF+x/step))),
     idxFloatAt:x=>vis.startF+x/step};
   /* grade + eixo preço */
   ctx.font='11px JetBrains Mono,monospace';ctx.textAlign='left';
@@ -446,7 +446,8 @@ function drawSubpanels(plotW,top,start,end,X){
     if(!isFinite(lo)){pane.lo=pane.hi=null;
       ctx.fillStyle='#5B6B84';ctx.fillText('sem dados (warmup)',10,plotTop+16);return;}
     if(hi===lo){hi+=1;lo-=1;}
-    const pad=(hi-lo)*0.06;lo-=pad;hi+=pad;
+    if(type.range){lo=type.range[0];hi=type.range[1];} /* RSI/oscilador: eixo fixo 0–100 */
+    else{const pad=(hi-lo)*0.06;lo-=pad;hi+=pad;}
     const zoom=inst.paneZoom||1;
     if(zoom!==1){const c=(lo+hi)/2,r=(hi-lo)/zoom;lo=c-r/2;hi=c+r/2;}
     pane.lo=lo;pane.hi=hi;pane.plotTop=plotTop;pane.plotBot=plotBot;

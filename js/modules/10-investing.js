@@ -59,8 +59,8 @@ function applyRange(v){
 function toggleReplay(){
   const rp=state.replay;
   if(rp.on){stopReplay();}
-  else{rp.on=true;rp.idx=Math.max(0,visible().start);
-    state.view.end=state.bars.length;}
+  else{rp.on=true;const v=visible();rp.idx=Math.max(0,v.start);
+    state.view.end=rp.idx+1; /* começa na janela visível, sem espremer */}
   renderRangeBar();draw();
 }
 function stopReplay(){const rp=state.replay;rp.on=false;rp.playing=false;
@@ -68,6 +68,7 @@ function stopReplay(){const rp=state.replay;rp.on=false;rp.playing=false;
 function replayStep(){
   const rp=state.replay;
   if(rp.idx<state.bars.length-1)rp.idx++;
+  if(state.view.end<=rp.idx)state.view.end=rp.idx+1;
   if(rp.idx>=state.bars.length-1){rp.playing=false;
     if(rp.timer){clearInterval(rp.timer);rp.timer=null;}}
   renderRangeBar();draw();
@@ -75,7 +76,7 @@ function replayStep(){
 function toggleReplayPlay(){
   const rp=state.replay;
   if(rp.playing){rp.playing=false;clearInterval(rp.timer);rp.timer=null;}
-  else{if(rp.idx>=state.bars.length-1)rp.idx=Math.max(0,visible().start);
+  else{if(rp.idx>=state.bars.length-1){rp.idx=Math.max(0,visible().start);state.view.end=rp.idx+1;}
     rp.playing=true;rp.timer=setInterval(replayStep,450);}
   renderRangeBar();
 }
@@ -179,8 +180,9 @@ function applyLayout(l){
   state.logScale=!!l.logScale;state.invertScale=!!l.invertScale;
   state.showGrid=l.showGrid!==false;state.showWatermark=l.showWatermark!==false;
   state.showCrosshair=l.showCrosshair!==false;state.showLastPrice=l.showLastPrice!==false;
-  saveIndInstances();computeIndicators();buildControls();draw();
+  saveIndInstances();computeIndicators();buildControls();
+  if(l.tf&&TFS.some(x=>x[0]===l.tf)&&l.tf!==state.tf)applyTf(l.tf);else draw();
 }
-function loadLayouts(){try{return JSON.parse(localStorage.getItem('grafico-pro:layouts')||'{}');}catch(e){return{};}}
-function saveLayouts(o){try{localStorage.setItem('grafico-pro:layouts',JSON.stringify(o));}catch(e){}}
+function loadLayouts(){try{const o=JSON.parse(localStorage.getItem('grafico-pro:layouts')||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{};}catch(e){return{};}}
+function saveLayouts(o){safeSet('grafico-pro:layouts',o,'os layouts');}
 

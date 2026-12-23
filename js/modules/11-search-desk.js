@@ -6,16 +6,27 @@ function search(q){
   q=q.trim().toUpperCase();const box=$('results');
   if(!state.index){box.hidden=true;return;}
   const all=state.index.tickers.map(t=>{const c=state.index.coverage[t];
-    return{t,sec:c.sector,name:c.name||'',fin:c.finVol20||0,
+    const alias=typeof RENAMED_ALIASES!=='undefined'?RENAMED_ALIASES[t]:'';
+    return{t,sec:c.sector+(alias?' · renomeado → '+alias:''),name:c.name||'',fin:c.finVol20||0,
+    alias:alias||'',
     ok:Object.values(c.tfs).some(n=>n>0)};});
+  /* índice do Radar (1.665 com métricas) entra na busca por ticker/nome */
+  if(state.radar&&state.radar.data&&Array.isArray(state.radar.data.rows)){
+    const seen=new Set(all.map(x=>x.t));
+    state.radar.data.rows.forEach(r=>{if(r&&r.ticker&&!seen.has(r.ticker))
+      all.push({t:r.ticker,sec:(r.sector||'Radar')+' · importar sob demanda',
+        name:r.name||'',fin:0,alias:'',ok:true,radar:true});});
+  } else if(typeof ensureRadarData==='function'&&q.length>=2){
+    ensureRadarData().then(()=>{if(document.activeElement===$('search'))search($('search').value);});
+  }
   /* ticker exato do catálogo SEMPRE primeiro (antes de importar e
      antes de qualquer outro que só começa com o texto digitado) */
   const rank=x=>x.t===q?0:x.t.startsWith(q)?1:2;
-  curResults=all.filter(x=>!q||x.t.includes(q)||x.name.toUpperCase().includes(q))
+  curResults=all.filter(x=>!q||x.t.includes(q)||x.name.toUpperCase().includes(q)||(x.alias&&x.alias.includes(q)))
     .sort((a,b)=>(rank(a)-rank(b))||(b.fin-a.fin)||a.t.localeCompare(b.t)).slice(0,14);
   /* qualquer papel do universo/Radar: ticker digitado fora do
      catálogo vira opção de importação sob demanda */
-  if(/^[A-Z0-9]{4,7}$/.test(q)&&!all.some(x=>x.t===q))
+  if(plausibleTicker(q)&&!all.some(x=>x.t===q)&&!all.some(x=>x.alias===q))
     curResults=[{t:q,sec:'importar sob demanda (Yahoo, delay ~15 min)',name:'',fin:0,ok:true},...curResults].slice(0,14);
   selIdx=0;
   box.innerHTML=curResults.length?curResults.map((x,i)=>'<button data-t="'+x.t+'" role="option" aria-selected="'+(i===selIdx)+'" class="'+(i===selIdx?'sel':'')+'"><span><b>'+x.t+'</b> <span class="sec">'+x.sec+(x.fin?' · R$ '+fmt(x.fin/1e6)+' mi/dia':'')+'</span></span>'+(x.ok?'':'<span class="nodata">sem dados</span>')+'</button>').join('')
@@ -27,13 +38,18 @@ function search(q){
   box.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>selectTicker(b.dataset.t));
 }
 $('search').addEventListener('input',e=>search(e.target.value));
-$('search').addEventListener('focus',e=>search(e.target.value));
+$('search').addEventListener('focus',e=>{search(e.target.value);e.target.select();});
 $('search').addEventListener('keydown',e=>{
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();
     selIdx=Math.max(0,Math.min(curResults.length-1,selIdx+(e.key==='ArrowDown'?1:-1)));
     [...$('results').children].forEach((el,i)=>{el.classList.toggle('sel',i===selIdx);
       el.setAttribute('aria-selected',String(i===selIdx));});}
-  else if(e.key==='Enter'&&curResults[selIdx])selectTicker(curResults[selIdx].t);
+  else if(e.key==='Enter'){const q=e.target.value.trim().toUpperCase();
+    const exact=curResults.find(x=>x.t===q)||curResults.find(x=>x.alias===q);
+    const pick=exact||curResults[selIdx];
+    if(pick)selectTicker(pick.t);
+    else if(plausibleTicker(q))selectTicker(q);
+    else showToast('Ticker não reconhecido: use um código da B3, ex.: PETR4, ABCP11, M1TA34.');}
   else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hideResults();}});
 $('clearSearch').onclick=()=>{$('search').value='';$('search').focus();search('');};
 document.addEventListener('click',e=>{if(!e.target.closest('.search'))hideResults();
@@ -42,12 +58,18 @@ document.addEventListener('click',e=>{if(!e.target.closest('.search'))hideResult
   if(!e.target.closest('#helpBtn')&&!e.target.closest('#helpPop')){$('helpPop').hidden=true;$('helpBtn').setAttribute('aria-expanded','false');}
   if(!e.target.closest('#addBtn')&&!e.target.closest('#addMenu'))closeAddMenu();});
 new ResizeObserver(resize).observe($('wrap'));
-if('serviceWorker' in navigator){
+if('serviceWorker' in navigator&&!window.__flowSwRegistered){
+  window.__flowSwRegistered=true;
   let swReloaded=false;
+  const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
-    if(swReloaded)return;swReloaded=true;location.reload();});
+    if(!hadController||swReloaded)return; /* 1ª visita: sem reload */
+    swReloaded=true;location.reload();});
   navigator.serviceWorker.register('sw.js').then(reg=>{
     reg.update().catch(()=>{});
+    setInterval(()=>{if(!document.hidden)reg.update().catch(()=>{});},30*60*1000);
+    document.addEventListener('visibilitychange',()=>{
+      if(!document.hidden)reg.update().catch(()=>{});});
     reg.addEventListener('updatefound',()=>{
       const nw=reg.installing;if(!nw)return;
       nw.addEventListener('statechange',()=>{
@@ -67,9 +89,10 @@ if('serviceWorker' in navigator){
   const show=()=>{btn.hidden=false;};
   addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;show();});
   addEventListener('appinstalled',()=>{deferred=null;btn.hidden=true;if(pop)pop.hidden=true;});
-  /* sem prompt do navegador (iOS ou critério ainda não disparado):
-     botão aparece mesmo assim e abre as instruções manuais */
-  setTimeout(show,2500);
+  /* só mostra quando instalável de verdade: prompt do navegador ou
+     iOS Safari (instrução manual). Nada de botão morto no desktop. */
+  const isIos=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  if(isIos)setTimeout(show,2500);
   btn.onclick=async()=>{
     if(deferred){const d=deferred;deferred=null;d.prompt();
       try{const r=await d.userChoice;if(r&&r.outcome==='accepted')btn.hidden=true;}catch(e){}
@@ -96,10 +119,10 @@ function hasData(t){const c=state.index&&state.index.coverage[t];return!!c&&Obje
 function quoteOf(t){
   const d=state.cache[t];
   if(!d){const c=state.index&&state.index.coverage[t];
-    return c&&c.price!=null?{price:c.price,chg:c.changePct}:null;}
+    return c&&c.price!=null?{price:c.price,chg:c.changePct,asOf:state.index.generatedAt||null,snapshot:true}:null;}
   const rows=d.series['1d']||[];if(!rows.length)return null;
   const last=rows[rows.length-1],prev=rows[rows.length-2];
-  return{price:last[4],chg:prev&&prev[4]?(last[4]/prev[4]-1)*100:null};
+  return{price:last[4],chg:prev&&prev[4]?(last[4]/prev[4]-1)*100:null,asOf:last[0]*1000,snapshot:true};
 }
 let quoteRenderTimer=null;
 function ensureQuotes(tickers){
@@ -148,7 +171,7 @@ function renderTabs(){
   const box=$('assetTabs');if(!box)return;
   box.innerHTML=state.recents.map(t=>{
     const q=quoteOf(t);
-    return'<button class="atab'+(t===state.ticker?' on':'')+'" data-tab="'+t+'" aria-pressed="'+(t===state.ticker)+'" title="'+t+(q?' · variação do dia (snapshot)':'')+'">'+t+(q?chgHtml(q.chg):'')+'</button>';
+    return'<button class="atab'+(t===state.ticker?' on':'')+'" data-tab="'+t+'" aria-pressed="'+(t===state.ticker)+'" title="'+t+(q&&q.asOf?' · variação do snapshot de '+new Date(q.asOf).toLocaleDateString('pt-BR')+' (delay ~15 min)':'')+'">'+t+(q?chgHtml(q.chg):'')+'</button>';
   }).join('');
   box.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>selectTicker(b.dataset.tab));
   ensureQuotes(state.recents);

@@ -23,6 +23,8 @@ function inSnapshot(ticker){
    vivo atualiza por cima. Teto de barras p/ não estourar a cota. */
 const IMPORT_CACHE_PREFIX='flowia:import:';
 const IMPORT_CACHE_MAX_BARS=900;
+const IMPORT_CACHE_TTL_MS=7*24*3600*1000; /* idade máxima do cache */
+const IMPORT_CACHE_MAX_ENTRIES=24; /* LRU */
 function importCacheKey(ticker,tf){return IMPORT_CACHE_PREFIX+ticker+':'+tf;}
 function loadImportedCache(ticker,tf){
   try{
@@ -30,12 +32,18 @@ function loadImportedCache(ticker,tf){
     if(!raw)return null;
     const o=JSON.parse(raw);
     if(!o||!Array.isArray(o.bars)||!o.bars.length)return null;
+    if(!o.at||Date.now()-o.at>IMPORT_CACHE_TTL_MS){
+      try{localStorage.removeItem(importCacheKey(ticker,tf));}catch(e){}
+      return null;}
+    o.bars=o.bars.filter(b=>b&&isFinite(b.t)&&b.o>0&&b.h>0&&b.l>0&&b.c>0);
+    if(!o.bars.length)return null;
+    try{o.usedAt=Date.now();localStorage.setItem(importCacheKey(ticker,tf),JSON.stringify(o));}catch(e){}
     return o;
   }catch(e){return null;}
 }
 function saveImportedCache(ticker,tf,bars,meta){
   try{
-    const payload=JSON.stringify({at:Date.now(),
+    const payload=JSON.stringify({at:Date.now(),usedAt:Date.now(),
       sourceSymbol:(meta&&meta.sourceSymbol)||ticker,
       fallback:(meta&&meta.fallback)||'',
       bars:(bars||[]).slice(-IMPORT_CACHE_MAX_BARS)});
@@ -46,7 +54,14 @@ function saveImportedCache(ticker,tf,bars,meta){
         .forEach(k=>localStorage.removeItem(k));
       localStorage.setItem(importCacheKey(ticker,tf),payload);
     }
-  }catch(e){}
+  }catch(e){safeSet(importCacheKey(ticker,tf),payload,'o cache de importação');}
+  /* LRU: mantém só as entradas usadas mais recentemente */
+  try{const keys=Object.keys(localStorage).filter(k=>k.startsWith(IMPORT_CACHE_PREFIX));
+    if(keys.length>IMPORT_CACHE_MAX_ENTRIES){
+      const aged=keys.map(k=>{let u=0;try{const o=JSON.parse(localStorage.getItem(k)||'{}');u=o.usedAt||o.at||0;}catch(e){}
+        return{k,u};}).sort((a,b)=>a.u-b.u);
+      aged.slice(0,keys.length-IMPORT_CACHE_MAX_ENTRIES)
+        .forEach(x=>localStorage.removeItem(x.k));}}catch(e){}
 }
 function showImportLoading(ticker,tf){
   showMsg('<div>Importando candles reais de <b>'+escHtml(ticker)+'</b> ('+
@@ -54,19 +69,25 @@ function showImportLoading(ticker,tf){
     ', Yahoo, delay ~15 min)…<br><span style="font-size:12px">Papel fora do snapshot: busca sob demanda em todos os tempos gráficos.</span></div>');
 }
 function showImportError(ticker,tf,error){
+  const prev=state.prevTicker&&state.prevTicker!==ticker?state.prevTicker:'';
   showMsg('<div><b style="color:var(--amber);font-size:17px">'+escHtml(ticker)+
-    ' — não foi possível importar os candles</b><br><br>'+
-    'A busca ao vivo (Yahoo, delay ~15 min) falhou neste tempo gráfico.'+
+    ' — sem candles encontrados</b><br><br>'+
+    'Não achei dados reais deste papel neste tempo gráfico (ticker pode não existir, estar renomeado ou a fonte falhou). Nenhum preço foi inventado.'+
     (error?'<br><span style="font-size:12px">'+escHtml(String(error).slice(0,220))+'</span>':'')+
-    '<br><br><button class="pbtn" id="importRetryBtn" style="min-height:44px;padding:10px 18px">Tentar novamente</button></div>');
+    '<br><br><button class="pbtn" id="importRetryBtn" style="min-height:44px;padding:10px 18px">Tentar novamente</button>'+
+    (prev?' <button class="pbtn" id="importBackBtn" style="min-height:44px;padding:10px 18px">Voltar para '+escHtml(prev)+'</button>':'')+
+    '</div>');
   const b=$('importRetryBtn');
   if(b)b.onclick=()=>{state.live.error='';showImportLoading(ticker,tf);refreshLive('retry');};
+  const bk=$('importBackBtn');
+  if(bk)bk.onclick=()=>selectTicker(prev);
 }
 let selectGen=0;
 async function selectTicker(ticker,keepTf){
   ticker=String(ticker||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(!ticker)return;
   const gen=++selectGen;
+  if(state.ticker&&state.ticker!==ticker&&state.bars.length)state.prevTicker=state.ticker;
   state.ticker=ticker;$('search').value=ticker;hideResults();
   state.recents=[ticker,...state.recents.filter(t=>t!==ticker)].slice(0,6);
   document.body.dataset.mobile='grafico';syncMobileTabs();
@@ -111,6 +132,8 @@ function applyTf(tf){
   if(state.bars.length)hideMsg();
   else if(!inSnapshot(state.ticker))showImportLoading(state.ticker,tf);
   else showMsg('<div>Sem candles reais de '+escHtml(state.ticker)+' neste tempo gráfico.</div>');
+  state.live.notice=(state.bars.length&&state.bars.length<30&&tf!=='1d'&&tf!=='1wk')
+    ?'Poucos candles intradiários ('+state.bars.length+') neste TF — indicadores podem ficar sem warmup. O 1D tem o histórico completo.':'';
   updateStatus();renderRangeBar();draw();updateCountdown();refreshLive('tf');
   if(!inSnapshot(state.ticker))importAllTfs(state.ticker);
 }
@@ -191,7 +214,7 @@ function parseBrapi(json){
   if(!r||!Array.isArray(r.historicalDataPrice))return null;
   const bars=[],seen=new Set();
   r.historicalDataPrice.forEach(x=>{
-    if(!x||![x.date,x.open,x.high,x.low,x.close].every(v=>v!=null&&isFinite(v)))return;
+    if(!x||![x.date,x.open,x.high,x.low,x.close].every(v=>v!=null&&isFinite(v))||x.date<=0||x.open<=0||x.high<=0||x.low<=0||x.close<=0)return;
     if(seen.has(x.date))return;seen.add(x.date);
     const r4=v=>Math.round(v*10000)/10000;
     const bar={t:x.date,o:r4(x.open),h:r4(Math.max(x.high,x.open,x.close)),
@@ -220,7 +243,7 @@ function parseYahooChart(json){
   res.timestamp.forEach((t,i)=>{
     const o=q.open&&q.open[i],h=q.high&&q.high[i],l=q.low&&q.low[i],
       c=q.close&&q.close[i],v=(q.volume&&q.volume[i])||0;
-    if(![t,o,h,l,c].every(x=>x!=null&&isFinite(x)))return;
+    if(![t,o,h,l,c].every(x=>x!=null&&isFinite(x))||t<=0||o<=0||h<=0||l<=0||c<=0)return;
     if(h<l||seen.has(t))return;
     seen.add(t);
     const r4=x=>Math.round(x*10000)/10000;
@@ -239,6 +262,24 @@ function parseYahooChart(json){
 function mergeBars(oldBars,newBars,viewEnd){
   const map=new Map();
   (oldBars||[]).forEach(b=>map.set(b.t,b));
+  /* split/ajuste: se a janela nova reescreve o passado com fator
+     consistente, corrige também os candles antigos fora da janela */
+  let corrected=0;
+  if(oldBars&&oldBars.length&&newBars&&newBars.length){
+    const ratios=[];
+    newBars.forEach(b=>{const p=map.get(b.t);
+      if(p&&p.c>0&&b.c>0&&Math.abs(p.c/b.c-1)>0.001)ratios.push(p.c/b.c);});
+    if(ratios.length>=3){
+      ratios.sort((a,b)=>a-b);
+      const med=ratios[Math.floor(ratios.length/2)];
+      if(med>0&&ratios.every(r=>Math.abs(r/med-1)<0.02)){
+        const minNew=Math.min(...newBars.map(b=>b.t));
+        oldBars.forEach(b=>{if(b.t<minNew){const r4=v=>Math.round(v*10000)/10000;
+          map.set(b.t,{...b,o:r4(b.o/med),h:r4(b.h/med),l:r4(b.l/med),
+            c:r4(b.c/med),v:Math.round((b.v||0)*med)});corrected++;}});
+      }
+    }
+  }
   let added=0,updated=0,insertedBeforeView=0;
   const oldLen=(oldBars||[]).length;
   const atEnd=viewEnd==null||viewEnd>=oldLen-0.5;
@@ -256,7 +297,7 @@ function mergeBars(oldBars,newBars,viewEnd){
   const bars=[...map.values()].sort((a,b)=>a.t-b.t);
   let end=viewEnd==null?bars.length:viewEnd+insertedBeforeView;
   if(atEnd)end=bars.length;
-  return{bars,added,updated,viewEnd:Math.max(0,Math.min(bars.length,end))};
+  return{bars,added,updated,corrected,viewEnd:Math.max(0,Math.min(bars.length,end))};
 }
 /*LIVE-CORE-END*/
 
@@ -316,10 +357,16 @@ async function fetchYahooViaProxies(ticker,tf,gen,opts){
     routes.sort((a,b)=>(b.name===last)-(a.name===last));
     async function raceOnce(){
       const ctrls=routes.map(()=>new AbortController());
-      if(!opts.background)liveAbort={abort:()=>ctrls.forEach(c=>c.abort())};
+      const timers=[];
+      if(!opts.background)liveAbort={abort:()=>{timers.forEach(clearTimeout);
+        ctrls.forEach(c=>c.abort());}};
       const errs=[];
       const attempts=routes.map((route,i)=>new Promise((resolve,reject)=>{
-        const killer=setTimeout(()=>ctrls[i].abort(),20000);
+        /* escalonado: 1ª rota já, demais só se ela demorar (não martela) */
+        const delay=[0,1500,4000,8000][i]||8000;
+        const start=()=>{if(ctrls[i].signal.aborted){reject(new Error('cancelado'));return;}
+        if(opts.onProgress)opts.onProgress(route.name);
+        const killer=setTimeout(()=>ctrls[i].abort(),20000);timers.push(killer);
         fetch(route.url,{signal:ctrls[i].signal,cache:'no-store'})
           .then(async r=>{
             if(!r.ok)throw new Error('HTTP '+r.status);
@@ -332,24 +379,33 @@ async function fetchYahooViaProxies(ticker,tf,gen,opts){
           })
           .catch(e=>{
             const msg=e&&e.name==='AbortError'?'timeout 20s':String(e&&e.message||e);
-            errs.push(route.name+': '+msg);reject(e);
+            const retryable=e&&e.name==='AbortError'||/HTTP 5\d\d|Failed to fetch|NetworkError|Load failed/i.test(msg);
+            errs.push({txt:route.name+': '+msg,retryable});reject(e);
           })
-          .finally(()=>clearTimeout(killer));
+          .finally(()=>clearTimeout(killer));};
+        if(delay)timers.push(setTimeout(start,delay));else start();
       }));
       try{
-        const winner=await Promise.any(attempts);
-        ctrls.forEach(c=>c.abort());
+        const winner=await Promise.race([Promise.any(attempts),
+          new Promise((_,rej)=>timers.push(setTimeout(()=>{
+            ctrls.forEach(c=>c.abort());
+            const er=new Error('tempo total esgotado (30s)');er.retryable=true;rej(er);},30000)))]);
+        timers.forEach(clearTimeout);ctrls.forEach(c=>c.abort());
         return winner;
       }catch(e){
+        timers.forEach(clearTimeout);
         if(gen!=null&&gen!==liveGen)throw new Error('cancelado');
-        throw new Error(errs.join(' · ')||'sem rota');
+        const er=new Error(errs.map(x=>x.txt).join(' · ')||(e&&e.message)||'sem rota');
+        er.retryable=!!(e&&e.retryable)||errs.some(x=>x.retryable);
+        throw er;
       }
     }
     try{return await raceOnce();}
     catch(e){
       if(gen!=null&&gen!==liveGen)throw e;
       errors.push(symbol+': '+(e&&e.message||e));
-      /* retry paciente uma vez por candidato antes de desistir dele */
+      if(!e.retryable)continue; /* 404/sem candles: retry não ajuda */
+      /* retry paciente uma vez por candidato, só falha de rede/5xx */
       await new Promise(r=>setTimeout(r,2000));
       if(gen!=null&&gen!==liveGen)throw new Error('cancelado');
       try{return await raceOnce();}
@@ -369,6 +425,7 @@ function syncDataNotice(){
     parts.push(state.ticker+' → dados de '+L.sourceSymbol+' (ticker renomeado/convertido)');
   if(L.fallback==='1d'&&state.tf!=='1d'&&state.tf!=='1wk')
     parts.push('Sem histórico intradiário na fonte: mostrando candles diários (1D) neste TF');
+  if(L.notice)parts.push(L.notice);
   if(parts.length){el.textContent=parts.join(' · ');el.hidden=false;}
   else{el.textContent='';el.hidden=true;}
 }
@@ -421,7 +478,7 @@ async function refreshLive(reason){
   try{
     let result;
     try{
-      result=await fetchYahooViaProxies(ticker,tf,gen,{wide});
+      result=await fetchYahooViaProxies(ticker,tf,gen,{wide,onProgress:r=>{const st=$('liveStatus');if(st&&state.live.inFlight)st.textContent='atualizando via '+r+'…';}});
       result.fallback='';
     }catch(e){
       if(gen!==liveGen)throw e;
@@ -478,7 +535,11 @@ function bindLiveUi(){
   try{const v=parseInt(localStorage.getItem('grafico-pro:live-interval'),10);
     if([0,30,60,300].includes(v))state.live.intervalSec=v;}catch(e){}
   const btn=$('liveRefreshBtn'),sel=$('liveInterval');
-  if(btn)btn.onclick=()=>{if(state.live.inFlight)return;state.live.error='';const st=$('liveStatus');if(st)st.textContent='atualizando…';refreshLive('manual');};
+  if(btn)btn.onclick=()=>{if(state.live.inFlight){ /* botão nunca morto: cancela */
+      liveGen++;if(liveAbort)liveAbort.abort();state.live.inFlight=false;
+      state.live.error='atualização cancelada';scheduleLive();syncLiveUi();updateStatus();return;}
+    state.live.error='';const st=$('liveStatus');if(st)st.textContent='atualizando…';refreshLive('manual');};
+  if(btn)btn.title='Atualizar agora (delay ~15 min). Durante a busca, clique para cancelar.';
   if(sel){sel.value=String(state.live.intervalSec);
     sel.onchange=()=>{state.live.intervalSec=+sel.value;
       try{localStorage.setItem('grafico-pro:live-interval',String(sel.value));}catch(e){}

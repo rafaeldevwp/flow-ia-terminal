@@ -716,13 +716,23 @@ const warrenState={msgs:{},key:'',analysis:null,draft:'',busy:false,loaded:false
 function warrenLoadMsgs(){
   if(warrenState.loaded)return;warrenState.loaded=true;
   try{const o=JSON.parse(localStorage.getItem('flowia:warren:msgs')||'{}');
-    if(o&&typeof o==='object')warrenState.msgs=o;}catch(e){}
+    if(o&&typeof o==='object'&&!Array.isArray(o)){
+      Object.keys(o).forEach(k=>{if(!Array.isArray(o[k]))delete o[k];
+        else o[k]=o[k].filter(m=>m&&typeof m==='object'&&
+          (Array.isArray(m.lines)||typeof m.text==='string')).slice(-40);});
+      warrenState.msgs=o;}}catch(e){}
 }
 function warrenSaveMsgs(){
-  try{const out={};
-    Object.keys(warrenState.msgs).slice(-12).forEach(k=>{
-      out[k]=(warrenState.msgs[k]||[]).slice(-30);});
-    localStorage.setItem('flowia:warren:msgs',JSON.stringify(out));}catch(e){}
+  /* LRU: conversa atual vai para o fim; mantém 12 papéis × 40 msgs */
+  const cur=state.ticker;
+  if(warrenState.msgs[cur]){const v=warrenState.msgs[cur];
+    delete warrenState.msgs[cur];warrenState.msgs[cur]=v;}
+  const out={};
+  Object.keys(warrenState.msgs).slice(-12).forEach(k=>{
+    out[k]=(Array.isArray(warrenState.msgs[k])?warrenState.msgs[k]:[])
+      .filter(m=>m&&typeof m==='object').slice(-40);});
+  warrenState.msgs=out;
+  safeSet('flowia:warren:msgs',out,'a conversa do Warren');
 }
 function warrenCtxKey(){return state.ticker+'|'+state.tf+'|'+
   (state.bars.length?state.bars[state.bars.length-1].t:0)+'|'+state.bars.length;}
@@ -772,8 +782,8 @@ function warrenLoadDrawPrefs(){
     if(o.clearedKey)warrenState.clearedKey=o.clearedKey;}catch(e){}
 }
 function warrenSaveDrawPrefs(){
-  try{localStorage.setItem('flowia:warren:drawprefs',JSON.stringify({
-    density:warrenState.density,clearedKey:warrenState.clearedKey}));}catch(e){}
+  safeSet('flowia:warren:drawprefs',{density:warrenState.density,
+    clearedKey:warrenState.clearedKey},'as preferências do Warren');
 }
 function warrenGroupDrawings(){
   return state.drawings.filter(d=>WarrenCore.isWarrenDrawing(d));
@@ -903,7 +913,7 @@ function warrenEnsureAnalysis(force){
   if(force||warrenState.key!==key||!warrenState.analysis){
     const a=warrenAnalyze();
     const drawn=warrenApplyDrawings(a,{force:!!force});
-    warrenPush('assistant','Análise atualizada',
+    warrenPush('assistant','🆕 Nova análise ('+new Date().toLocaleTimeString('pt-BR')+')',
       [...warrenAnalysisLines(a),drawn?drawn.summary:''].filter(Boolean));
     return a;
   }

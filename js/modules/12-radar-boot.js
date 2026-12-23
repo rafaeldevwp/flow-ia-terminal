@@ -114,7 +114,7 @@ function renderRadarModule(){
   document.querySelectorAll('[data-radar-tab]').forEach(b=>
     b.classList.toggle('on',b.dataset.radarTab===R.tab));
   $('radarPriceBox').hidden=R.tab!=='sub';
-  if(R.loading&&!R.data){list.innerHTML='<div class="radar-empty">Carregando universo da B3…</div>';return;}
+  if(R.loading&&!R.data){list.innerHTML='<div class="radar-empty">Carregando snapshot do Radar…</div>';return;}
   if(!R.data){
     meta.textContent='Radar indisponível agora.';
     list.innerHTML='<div class="radar-empty">Não foi possível carregar data-radar/radar.json ('+
@@ -123,7 +123,8 @@ function renderRadarModule(){
     return;
   }
   const gen=new Date(R.data.generatedAt);
-  meta.textContent=R.data.total+' papéis · '+R.data.withData+' com dados · snapshot '+
+  meta.textContent='Universo catalogado: '+R.data.total+' papéis · snapshot enxuto traz '+R.data.rows.length+
+    ' com métricas ('+(R.data.total-R.data.rows.length)+' sem dados não vêm neste arquivo; digite o ticker na busca para importar sob demanda) · snapshot '+
     gen.toLocaleString('pt-BR')+' · delay ~15 min';
   const rows=RadarCore.filterRows(R.data,{tab:R.tab,q:R.q,liq:R.tab==='all'?0:R.liq,
     maxPrice:R.maxPrice,weights:RadarCore.defaultWeights()});
@@ -226,6 +227,32 @@ function bindMesa(){
   ['btnCM','btnVM','btnZerar','btnCancelar'].forEach(id=>{$(id).onclick=()=>{$('orderWarn').hidden=false;};});
 }
 
+/* ---------- preferências persistidas (ticker/TF/recentes/lista/qtd) ---------- */
+function savePrefs(){safeSet('flowia:prefs',{ticker:state.ticker,tf:state.tf,
+  recents:state.recents.slice(0,6),listName:state.listName,qty:state.qty,
+  chartType:state.chartType,showGrid:state.showGrid,showWatermark:state.showWatermark,
+  showCrosshair:state.showCrosshair,showLastPrice:state.showLastPrice,
+  logScale:state.logScale,invertScale:state.invertScale,
+  radarTab:state.radar.tab,radarLiq:state.radar.liq,radarMaxPrice:state.radar.maxPrice},
+  'as preferências');}
+function restorePrefs(){
+  try{const p=JSON.parse(localStorage.getItem('flowia:prefs')||'null');
+    if(!p||typeof p!=='object')return;
+    if(plausibleTicker(p.ticker))state.ticker=p.ticker;
+    if(TFS.some(x=>x[0]===p.tf))state.tf=p.tf;
+    if(Array.isArray(p.recents))state.recents=p.recents.filter(plausibleTicker).slice(0,6);
+    if(typeof p.listName==='string'&&p.listName)state.listName=p.listName;
+    if(isFinite(p.qty))state.qty=Math.max(1,Math.min(1000000,Math.round(p.qty)));
+    if(typeof p.chartType==='string')state.chartType=p.chartType;
+    ['showGrid','showWatermark','showCrosshair','showLastPrice','logScale','invertScale']
+      .forEach(k=>{if(typeof p[k]==='boolean')state[k]=p[k];});
+    if(['radar','sub','all'].includes(p.radarTab))state.radar.tab=p.radarTab;
+    if(isFinite(p.radarLiq))state.radar.liq=p.radarLiq;
+    if(isFinite(p.radarMaxPrice))state.radar.maxPrice=p.radarMaxPrice;
+  }catch(e){}
+}
+setInterval(()=>{if(typeof savePrefs==='function')savePrefs();},15000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)savePrefs();});
 (async()=>{
   loadIndInstances();loadStratInstances();
   try{state.panelPos=JSON.parse(localStorage.getItem('grafico-pro:painel')||'null');}catch(e){}
@@ -251,11 +278,25 @@ function bindMesa(){
     const pos={x:e.clientX-r.left,y:e.clientY-r.top};
     state.cross=geom.idxAt(pos.x);state.crossY=pos.y;draw();
   });
-  try{const r=await fetch('data-pro/index.json');state.index=await r.json();}catch(e){}
+  restorePrefs();
+  for(let attempt=0;attempt<3&&!state.index;attempt++){
+    try{const ctl=new AbortController();
+      const killer=setTimeout(()=>ctl.abort(),12000);
+      const r=await fetch('data-pro/index.json',{signal:ctl.signal});
+      clearTimeout(killer);
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      state.index=await r.json();
+    }catch(e){state.indexError=String(e&&e.message||e);
+      if(attempt<2)await new Promise(r=>setTimeout(r,1200*(attempt+1)));}
+  }
+  if(!state.index)showMsg('<div><b style="color:var(--amber)">Não consegui carregar o índice de papéis</b><br>'+
+    escHtml(state.indexError||'sem rede')+'<br>O gráfico tenta importar o papel direto da fonte.<br><br>'+
+    '<button class="pbtn" id="indexRetryBtn" style="min-height:44px;padding:10px 18px">Tentar novamente</button></div>');
+  const _irb=$('indexRetryBtn');if(_irb)_irb.onclick=()=>location.reload();
   const _qm=new URLSearchParams(location.search).get('module');
   if(_qm==='noticias'||_qm==='radar'||_qm==='posicoes')setRightModule(_qm);
   const _qt=new URLSearchParams(location.search).get('ticker');
-  await selectTicker(_qt?_qt.toUpperCase().replace(/[^A-Z0-9]/g,''):'PETR4');
+  await selectTicker(_qt?_qt.toUpperCase().replace(/[^A-Z0-9]/g,''):(state.ticker||'PETR4'));
   renderWatchlist();renderTabs();renderRightPanel();renderPositionsModule();
   if(_qm==='noticias'||_qm==='radar'||_qm==='posicoes')setRightModule(_qm);
   resize();

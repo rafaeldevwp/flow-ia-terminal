@@ -204,7 +204,7 @@ function hitElement(pos,tol){
 function zoneAt(pos){
   if(!geom||!pos)return'plot';
   if(pos.x>geom.plotW&&pos.y<geom.priceH)return'priceAxis';
-  if(pos.x<=geom.plotW&&pos.y>=geom.mainH&&pos.y<geom.mainH+geom.dateH)return'timeAxis';
+  if(pos.x<=geom.plotW&&pos.y>=geom.mainH-2&&pos.y<geom.mainH+geom.dateH)return'timeAxis'; /* faixa de datas arrastável mesmo com subpainel */
   if(pos.y>=geom.subTop)return'sub';
   return'plot';
 }
@@ -251,7 +251,7 @@ function finishPendingDrawing(){
 function cancelPending(){state.pending=null;state.freehand=null;updateToolHint();draw();}
 function clampViewEnd(end){
   const cap=state.replay.on?Math.max(1,state.replay.idx+1):state.bars.length;
-  return DragCore.clamp(end,Math.min(state.view.count,cap),cap+40);
+  return DragCore.clamp(end,Math.min(state.view.count,cap),cap+15);
 }
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('pointerdown',e=>{
@@ -441,10 +441,11 @@ cv.addEventListener('pointermove',e=>{
     }else{
       const dIdx=(pos.x-dragDraw.startX)/geom.step;
       const dPrice=geom.priceAt(pos.y)-dragDraw.startPrice;
-      d.pts=dragDraw.orig.map((p,i)=>
-        d.type==='hline'?{t:p.t,p:p.p+dPrice}
-        :d.type==='vline'?{t:timeAtIdxFloat(dragDraw.origIdx[i]+dIdx),p:p.p}
-        :{t:timeAtIdxFloat(dragDraw.origIdx[i]+dIdx),p:p.p+dPrice});
+      d.pts=dragDraw.orig.map((p,i)=>{
+        const ni=dragDraw.origIdx[i]+dIdx;
+        return d.type==='hline'?{t:p.t,p:p.p+dPrice,i:p.i}
+        :d.type==='vline'?{t:timeAtIdxFloat(ni),p:p.p,i:Math.round(ni)}
+        :{t:timeAtIdxFloat(ni),p:p.p+dPrice,i:Math.round(ni)};});
     }
     setCursor(pos);draw();return;
   }

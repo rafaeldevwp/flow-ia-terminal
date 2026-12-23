@@ -120,9 +120,8 @@ test('Posições UI: módulo, mobile, formulário, gráfico e cache v14', () => 
     "savedMod==='posicoes'", "_qm==='posicoes'"])
     assert.ok(boot.includes(m), 'boot faltando: ' + m);
   for (const m of ['flowia:posicoes:v1', 'localStorage',
-    'fetchYahooViaProxies(ticker,\'15m\'',
     'fetchYahooViaProxies(ticker,\'1d\'', 'refreshPositionQuotes',
-    'setInterval', '60000', 'drawPositionLines',
+    'setInterval', '300000', 'drawPositionLines',
     'Comprado ', 'Vendido ', 'Stop R$ ', 'Alvo R$ ',
     'data-pos-close-form', 'data-pos-reopen', 'data-pos-delete-confirm',
     'renderPositionBoletaSummary'])
@@ -138,6 +137,6 @@ test('Posições UI: módulo, mobile, formulário, gráfico e cache v14', () => 
     '.pos-field input,.pos-close-form input{height:52px;font-size:16px}'])
     assert.ok(css.includes(m), 'css faltando: ' + m);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v15/);
+  assert.match(sw, /flow-ia-terminal-v16/);
   assert.ok(sw.includes('js/modules/15-posicoes.js'), 'sw shell módulo');
 });

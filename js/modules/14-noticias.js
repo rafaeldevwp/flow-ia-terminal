@@ -618,7 +618,7 @@ async function refreshNoticias(force){
   })().catch(e=>errors.push('mercado: '+(e.message||e))));
   await Promise.all(jobs);
   N.loading=false;N.lastAt=Date.now();
-  N.error=errors.join(' · ');
+  N.error=errors.join(' · ').replace(/Failed to fetch/g,'sem rede').replace(/HTTP (\d+)/g,'erro HTTP $1 da fonte').replace(/timeout/g,'tempo esgotado');
   newsSaveCache();renderNoticias();newsCheckAlerts();
 }
 async function ensureNoticiasData(){
@@ -636,7 +636,7 @@ async function ensureNoticiasData(){
     N.coverage=snap.coverage;N.sources=snap.sources||[];
     N.generatedAt=snap.generatedAt;N.lastAt=Date.now();
     newsSaveCache();
-  }catch(e){N.error='snapshot: '+(e.message||e);}
+  }catch(e){N.error='snapshot local indisponível: '+String(e.message||e).replace(/Failed to fetch/g,'sem rede');}
   N.loading=false;renderNoticias();
   refreshNoticias(false);
 }
