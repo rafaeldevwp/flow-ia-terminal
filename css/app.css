@@ -711,8 +711,16 @@ body.news-full #rightPanel{flex:1 1 auto}
 .news-sum-card b{display:block;font-size:12.5px;line-height:1.45;margin-top:2px;overflow-wrap:anywhere}
 .news-sum-card .up{color:#16C784}.news-sum-card .down{color:#FF3B5C}
 .news-filters{display:flex;gap:4px;margin-bottom:6px}
-.news-filters button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--mut);font:700 11.5px Inter,sans-serif;cursor:pointer;padding:0 2px}
+.news-filters button{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;min-height:40px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--mut);font:700 11.5px Inter,sans-serif;cursor:pointer;padding:0 2px}
 .news-filters button.on{color:#04121F;background:var(--acc);border-color:var(--acc)}
+.flag-icon{width:20px;height:14px;flex:0 0 auto;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.22)}
+.globe-icon{width:17px;height:17px;flex:0 0 auto}
+.news-filters .flag-icon{width:21px;height:14px}
+.news-scope-icons{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto}
+.news-cc .flag-icon{width:18px;height:12px}
+.news-cc .globe-icon{width:14px;height:14px}
+.news-detail-country{display:flex;align-items:center;gap:7px}
+.news-detail-country span{color:var(--mut);font-weight:700}
 #newsSearch{width:100%;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);padding:0 10px;font-size:14px;font-family:inherit;margin-bottom:6px}
 .news-alerts{display:flex;gap:6px;margin-bottom:8px}
 .news-alerts button{flex:1;min-height:40px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--mut);font:700 12px Inter,sans-serif;cursor:pointer}
@@ -723,9 +731,9 @@ body.news-full #rightPanel{flex:1 1 auto}
 .news-row{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;cursor:pointer;color:var(--txt);min-height:56px}
 .news-row:hover{border-color:#2C4470}
 .news-item.open .news-row{border-color:var(--acc);background:#10263F;border-radius:10px 10px 0 0}
-.news-r1{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
+.news-r1{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .news-time{font:800 13px 'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;flex:0 0 auto}
-.news-cc{font:800 10px Inter,sans-serif;letter-spacing:.05em;border:1px solid var(--line);border-radius:6px;padding:2px 5px;color:var(--mut);flex:0 0 auto}
+.news-cc{display:inline-flex;align-items:center;gap:5px;font:800 10px Inter,sans-serif;letter-spacing:.05em;border:1px solid var(--line);border-radius:6px;padding:2px 5px;color:var(--mut);flex:0 0 auto}
 .news-dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto;align-self:center}
 .news-dot.alto{background:#FF3B5C}.news-dot.medio{background:#F59E0B}
 .news-dot.baixo{background:#EAB308}.news-dot.feriado{background:#64748B}
@@ -755,7 +763,11 @@ body.news-full #rightPanel{flex:1 1 auto}
   #mobileTabs button{font-size:12px;padding:0 1px}
   #newsTopBtn{order:6;flex:1 1 22%;min-height:48px;font-size:14px}
   #radarTopBtn{order:6}
-  .news-filters button{min-height:48px;font-size:13px}
+  .news-filters button{min-height:48px;font-size:13px;gap:5px;padding:0 4px}
+  .news-filters .flag-icon{width:19px;height:13px}
+  .news-filters .globe-icon{width:16px;height:16px}
+  .news-scope-filters button{flex-direction:column;gap:3px;min-height:58px;font-size:12px;padding:5px 2px}
+  .news-scope-icons{gap:4px}
   #newsSearch{height:50px;font-size:16px}
   .news-alerts button{min-height:48px;font-size:13px}
   #newsRefresh,#newsFull{min-height:44px}

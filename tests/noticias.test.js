@@ -148,7 +148,7 @@ test('Notícias: surpresa vs consenso e explicação genérica', () => {
   assert.equal(C.countdown(sp(2026, 12, 23, 10, 30), sp(2026, 12, 23, 9, 0)), 'em 1h 30min');
 });
 
-test('Notícias UI: módulo, aba mobile, filtros, snapshot e cache v9', () => {
+test('Notícias UI: módulo, aba mobile, filtros, snapshot e cache v10', () => {
   const index = read('index.html');
   const css = read('css/app.css');
   const boot = read('js/modules/12-radar-boot.js');
@@ -180,8 +180,20 @@ test('Notícias UI: módulo, aba mobile, filtros, snapshot e cache v9', () => {
   assert.ok(snap.events.some(e => e.scope === 'mundo'), 'mundo no snapshot');
   assert.ok(snap.market.ibov.bars15m.length > 100, 'candles Ibovespa');
   assert.ok(snap.sources.join(' ').includes('IBGE'), 'fontes declaradas');
+  /* bandeiras SVG nos filtros e nos eventos, sem emoji */
+  assert.ok(index.includes('data-news-scope="todos" class="on"><span class="news-scope-icons"><svg class="flag-icon"'), 'filtro Brasil+Mundo com bandeira');
+  assert.ok(index.includes('data-news-scope="brasil"><span class="news-scope-icons"><svg class="flag-icon"'), 'filtro Brasil com bandeira');
+  assert.ok(index.includes('data-news-scope="mundo"><span class="news-scope-icons"><svg class="globe-icon"'), 'filtro Mundo com globo');
+  assert.ok(index.includes('id="flagClip"'), 'clip das bandeiras');
+  for (const m of ['newsFlagSvg','newsFlagFor','NEWS_FLAG_BY_CURRENCY',
+                   "BRL:'BR'","USD:'US'","EUR:'EU'","GBP:'GB'","JPY:'JP'",
+                   "CNY:'CN'","CAD:'CA'","AUD:'AU'","NZD:'NZ'","CHF:'CH'",
+                   'news-detail-country'])
+    assert.ok(src.includes(m), 'bandeira faltando: ' + m);
+  for (const m of ['.flag-icon{','.globe-icon{','.news-cc{display:inline-flex'])
+    assert.ok(css.includes(m), 'css bandeira faltando: ' + m);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v9/);
+  assert.match(sw, /flow-ia-terminal-v10/);
   assert.ok(sw.includes('js/modules/14-noticias.js'), 'sw shell módulo');
   assert.ok(sw.includes('data-noticias/noticias.json'), 'sw shell snapshot');
 });

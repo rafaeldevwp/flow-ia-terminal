@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body data-mobile="grafico">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="flagClip"><rect width="24" height="16" rx="2"/></clipPath></defs></svg>
 <header id="topbar">
   <a class="back" href="./" title="Flow.IA Terminal" aria-label="Flow.IA Terminal">←</a>
   <button class="pill" id="workspaceBtn" aria-haspopup="true" aria-expanded="false" title="Trocar a lista de papéis"><span id="workspaceLabel">Mercado</span> ▾</button>
@@ -154,10 +155,10 @@
         <button data-news-period="semana">Semana</button>
         <button data-news-period="todos">Todos</button>
       </div>
-      <div class="news-filters" role="tablist" aria-label="Escopo">
-        <button data-news-scope="todos" class="on">Brasil + Mundo</button>
-        <button data-news-scope="brasil">Brasil</button>
-        <button data-news-scope="mundo">Mundo</button>
+      <div class="news-filters news-scope-filters" role="tablist" aria-label="Escopo">
+        <button data-news-scope="todos" class="on"><span class="news-scope-icons"><svg class="flag-icon" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><g clip-path="url(#flagClip)"><rect width="24" height="16" fill="#009739"/><polygon points="12,1.6 22.2,8 12,14.4 1.8,8" fill="#FEDD00"/><circle cx="12" cy="8" r="3.4" fill="#012169"/><path d="M8.9 6.7 Q12.4 9.6 15.3 8.9" stroke="#fff" stroke-width="0.85" fill="none"/></g></svg><svg class="globe-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2" fill="#0B4F8A"/><g fill="none" stroke="#BFE3FF" stroke-width="1.25"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4.4" ry="9.2"/><path d="M2.8 12h18.4M4.6 6.2h14.8M4.6 17.8h14.8"/></g></svg></span><span>Brasil + Mundo</span></button>
+        <button data-news-scope="brasil"><span class="news-scope-icons"><svg class="flag-icon" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><g clip-path="url(#flagClip)"><rect width="24" height="16" fill="#009739"/><polygon points="12,1.6 22.2,8 12,14.4 1.8,8" fill="#FEDD00"/><circle cx="12" cy="8" r="3.4" fill="#012169"/><path d="M8.9 6.7 Q12.4 9.6 15.3 8.9" stroke="#fff" stroke-width="0.85" fill="none"/></g></svg></span><span>Brasil</span></button>
+        <button data-news-scope="mundo"><span class="news-scope-icons"><svg class="globe-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2" fill="#0B4F8A"/><g fill="none" stroke="#BFE3FF" stroke-width="1.25"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4.4" ry="9.2"/><path d="M2.8 12h18.4M4.6 6.2h14.8M4.6 17.8h14.8"/></g></svg></span><span>Mundo</span></button>
       </div>
       <div class="radar-ctl">
         <label>Impacto esperado<select id="newsImpact" aria-label="Impacto esperado">

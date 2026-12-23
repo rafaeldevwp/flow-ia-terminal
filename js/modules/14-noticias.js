@@ -347,6 +347,41 @@ function newsState(){
 const newsFmtPct=v=>v==null||!isFinite(v)?'—'
   :(v>0?'+':'')+v.toFixed(2).replace('.',',')+'%';
 const newsPctCls=v=>v==null?'':v>0.005?'up':v<-0.005?'down':'flat';
+
+/* Bandeiras SVG próprias (iguais em Windows/Android/iOS, sem emoji) */
+function newsStar(cx,cy,r,fill){
+  let pts='';
+  for(let i=0;i<10;i++){
+    const ang=-Math.PI/2+i*Math.PI/5, rad=i%2?r*0.45:r;
+    pts+=(cx+rad*Math.cos(ang)).toFixed(2)+','+(cy+rad*Math.sin(ang)).toFixed(2)+' ';
+  }
+  return '<polygon points="'+pts.trim()+'" fill="'+fill+'"/>';
+}
+function newsFlagSvg(code){
+  const F={
+    BR:'<rect width="24" height="16" fill="#009739"/><polygon points="12,1.6 22.2,8 12,14.4 1.8,8" fill="#FEDD00"/><circle cx="12" cy="8" r="3.4" fill="#012169"/><path d="M8.9 6.7 Q12.4 9.6 15.3 8.9" stroke="#fff" stroke-width="0.85" fill="none"/>',
+    US:'<rect width="24" height="16" fill="#fff"/>'+[0,2,4,6,8,10,12].map(i=>'<rect y="'+(i*16/13).toFixed(2)+'" width="24" height="'+(16/13).toFixed(2)+'" fill="#B22234"/>').join('')+'<rect width="10.5" height="8.6" fill="#3C3B6E"/>'+[1.8,4.2,6.6,9].map(x=>[1.7,4.1,6.5].map(y=>'<circle cx="'+x+'" cy="'+y+'" r="0.62" fill="#fff"/>').join('')).join(''),
+    EU:'<rect width="24" height="16" fill="#003399"/>'+Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return newsStar(12+4.6*Math.cos(a),8+4.6*Math.sin(a),1.05,'#FFCC00');}).join(''),
+    GB:'<rect width="24" height="16" fill="#012169"/><path d="M0 0L24 16M24 0L0 16" stroke="#fff" stroke-width="3.2"/><path d="M0 0L24 16M24 0L0 16" stroke="#C8102E" stroke-width="1.25"/><path d="M12 0V16M0 8H24" stroke="#fff" stroke-width="5.2"/><path d="M12 0V16M0 8H24" stroke="#C8102E" stroke-width="3"/>',
+    JP:'<rect width="24" height="16" fill="#fff"/><circle cx="12" cy="8" r="4" fill="#BC002D"/>',
+    CN:'<rect width="24" height="16" fill="#DE2910"/>'+newsStar(5,4.6,2.5,'#FFDE00')+newsStar(9.6,2.1,0.85,'#FFDE00')+newsStar(11,4.1,0.85,'#FFDE00')+newsStar(11,6.6,0.85,'#FFDE00')+newsStar(9.6,8.6,0.85,'#FFDE00'),
+    CA:'<rect width="24" height="16" fill="#fff"/><rect width="5.5" height="16" fill="#FF0000"/><rect x="18.5" width="5.5" height="16" fill="#FF0000"/><path d="M12 2.4l1.1 2.3 1.9-1-.6 2.2 2-.4-1.5 1.9 1.7.8-2.3.7.5 2-1.8-1.1v2.8h-2V9.8L9.2 10.9l.5-2-2.3-.7 1.7-.8L7.6 5.5l2 .4L9 3.7l1.9 1z" fill="#FF0000"/>',
+    AU:'<rect width="24" height="16" fill="#00247D"/><g><rect width="11" height="8" fill="#012169"/><path d="M0 0L11 8M11 0L0 8" stroke="#fff" stroke-width="1.6"/><path d="M5.5 0V8M0 4H11" stroke="#fff" stroke-width="2.5"/><path d="M5.5 0V8M0 4H11" stroke="#C8102E" stroke-width="1.4"/></g>'+newsStar(5.5,12,1.8,'#fff')+newsStar(17.5,3.2,1,'#fff')+newsStar(19.8,6.4,0.9,'#fff')+newsStar(16.8,9.4,0.9,'#fff')+newsStar(19.4,12.6,1,'#fff')+newsStar(15.6,6.6,0.65,'#fff'),
+    NZ:'<rect width="24" height="16" fill="#00247D"/><g><rect width="11" height="8" fill="#012169"/><path d="M0 0L11 8M11 0L0 8" stroke="#fff" stroke-width="1.6"/><path d="M5.5 0V8M0 4H11" stroke="#fff" stroke-width="2.5"/><path d="M5.5 0V8M0 4H11" stroke="#C8102E" stroke-width="1.4"/></g>'+newsStar(17.6,3.4,1.05,'#CC142B')+newsStar(19.6,6.6,0.95,'#CC142B')+newsStar(16.9,9.6,0.95,'#CC142B')+newsStar(18.8,12.8,1.05,'#CC142B'),
+    CH:'<rect width="24" height="16" fill="#FF0000"/><path d="M10.2 3.4h3.6v3.2h3.4v3h-3.4v3.2h-3.6V9.6H6.8v-3h3.4z" fill="#fff"/>'
+  };
+  const inner=F[code];
+  if(!inner)return '<svg class="globe-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2" fill="#0B4F8A"/><g fill="none" stroke="#BFE3FF" stroke-width="1.25"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4.4" ry="9.2"/><path d="M2.8 12h18.4M4.6 6.2h14.8M4.6 17.8h14.8"/></g></svg>';
+  return '<svg class="flag-icon" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><g clip-path="url(#flagClip)">'+inner+'</g></svg>';
+}
+const NEWS_FLAG_BY_CURRENCY={BRL:'BR',USD:'US',EUR:'EU',GBP:'GB',JPY:'JP',
+  CNY:'CN',CAD:'CA',AUD:'AU',NZD:'NZ',CHF:'CH',
+  BR:'BR',US:'US',EU:'EU',GB:'GB',JP:'JP',CN:'CN',CA:'CA',AU:'AU',NZ:'NZ',CH:'CH'};
+function newsFlagFor(ev){
+  const code=NEWS_FLAG_BY_CURRENCY[String((ev&&(ev.currency||ev.country))||'').toUpperCase()];
+  return newsFlagSvg(code||'');
+}
+
 function newsTime(ts){
   return new Date(ts*1000).toLocaleTimeString('pt-BR',
     {timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'});
@@ -389,6 +424,8 @@ function newsDetailHtml(ev){
       :'<span class="news-chip wait">Dólar '+escHtml(w.label)+': em andamento</span>').join('')
     :'';
   return '<div class="news-detail">'+
+    '<p class="news-detail-country">'+newsFlagFor(ev)+'<b>'+escHtml(ev.countryLabel)+
+    '</b> <span>'+escHtml(ev.currency||ev.country)+'</span></p>'+
     '<p><b>O que é / por que importa</b> <span class="news-gen">(explicação genérica do indicador)</span><br>'+
     escHtml(NoticiasCore.explain(ev))+'</p>'+
     '<div class="news-vals">'+vals+'</div>'+
@@ -478,7 +515,7 @@ function renderNoticias(){
       '<button class="news-row" data-news-id="'+escHtml(ev.id)+'" aria-expanded="'+
       String(N.selected===ev.id)+'">'+
       '<span class="news-r1"><span class="news-time">'+(ev.allDay?'dia':newsTime(ev.ts))+
-      '</span><span class="news-cc">'+escHtml(ev.country)+'</span>'+
+      '</span><span class="news-cc">'+newsFlagFor(ev)+escHtml(ev.country)+'</span>'+
       '<span class="news-dot '+ev.impact+'" title="Impacto esperado: '+ev.impact+'"></span>'+
       '<span class="news-title">'+escHtml(ev.title)+'</span>'+status+'</span>'+
       '<span class="news-r2">'+escHtml(ev.countryLabel)+' · impacto '+ev.impact+
