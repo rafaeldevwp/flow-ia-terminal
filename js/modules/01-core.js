@@ -134,7 +134,7 @@ const state={ticker:'PETR4',tf:'60m',index:null,data:null,bars:[],view:{end:0,co
   hideDrawings:false,showGrid:true,showWatermark:true,candleStyle:'solid',quoteLoading:{},
   chartType:'candles',logScale:false,invertScale:false,showCrosshair:true,showLastPrice:true,
   magnet:false,lockDrawings:false,compare:null,toolLast:{},freehand:null,replay:{on:false,idx:0,playing:false,timer:null},
-  priceScale:{zoom:1,center:null},crossY:-1,liveCache:{},live:{mode:'snapshot',source:'snapshot',updatedAt:null,nextAt:null,intervalSec:60,inFlight:false,key:'',proxy:'',error:''},legendPos:null,panelSize:null,patternLabelOffset:{x:0,y:0},patternLabelOffsets:{},volumeHover:null};
+  priceScale:{zoom:1,center:null},crossY:-1,liveCache:{},live:{mode:'snapshot',source:'snapshot',updatedAt:null,nextAt:null,intervalSec:60,inFlight:false,key:'',proxy:'',error:'',fallback:'',sourceSymbol:'',notice:''},legendPos:null,panelSize:null,patternLabelOffset:{x:0,y:0},patternLabelOffsets:{},volumeHover:null};
 const $=id=>document.getElementById(id);
 const cv=$('chart'),ctx=cv.getContext('2d');
 let W=0,H=0,geom=null;

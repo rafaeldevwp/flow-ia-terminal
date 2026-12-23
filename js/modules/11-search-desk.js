@@ -9,6 +9,10 @@ function search(q){
     ok:Object.values(c.tfs).some(n=>n>0)};});
   curResults=all.filter(x=>!q||x.t.includes(q)||x.name.toUpperCase().includes(q))
     .sort((a,b)=>(b.t.startsWith(q)-a.t.startsWith(q))||(b.fin-a.fin)||a.t.localeCompare(b.t)).slice(0,14);
+  /* qualquer papel do universo/Radar: ticker digitado fora do
+     catálogo vira opção de importação sob demanda */
+  if(/^[A-Z0-9]{4,7}$/.test(q)&&!curResults.some(x=>x.t===q))
+    curResults=[{t:q,sec:'importar sob demanda (Yahoo, delay ~15 min)',name:'',fin:0,ok:true},...curResults].slice(0,14);
   selIdx=0;
   box.innerHTML=curResults.length?curResults.map((x,i)=>'<button data-t="'+x.t+'" class="'+(i===selIdx?'sel':'')+'"><span><b>'+x.t+'</b> <span class="sec">'+x.sec+(x.fin?' · R$ '+fmt(x.fin/1e6)+' mi/dia':'')+'</span></span>'+(x.ok?'':'<span class="nodata">sem dados</span>')+'</button>').join('')
     :'<button disabled>Nenhum papel encontrado no catálogo</button>';

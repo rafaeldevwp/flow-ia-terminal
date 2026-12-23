@@ -3,7 +3,7 @@
    Shell/módulos: cache primeiro, atualizando em segundo plano.
    Dados (snapshot/Radar): stale-while-revalidate — abre instantâneo e
    offline com o último dado; a tela declara snapshot/delay/erro. */
-var CACHE = 'flow-ia-terminal-v6';
+var CACHE = 'flow-ia-terminal-v7';
 var SHELL = [".", "index.html", "radar.html", "css/app.css", "manifest.json", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "js/vendor/indicators.js", "js/vendor/strategies.js", "js/vendor/engine.js", "js/vendor/radar-core.js", "js/modules/01-core.js", "js/modules/02-indicators.js", "js/modules/03-data-live.js", "js/modules/04-drawings-render.js", "js/modules/05-interaction.js", "js/modules/06-controls-patterns.js", "js/modules/07-patterns-panel.js", "js/modules/08-strategies.js", "js/modules/09-panels.js", "js/modules/10-investing.js", "js/modules/11-search-desk.js", "js/modules/12-radar-boot.js", "data-pro/index.json", "data-radar/radar.json"];
 
 self.addEventListener('install', function (e) {

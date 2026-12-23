@@ -133,3 +133,13 @@ com delay, estável. Publicação no GitHub é passo separado, fora desta entreg
 
 O código do protótipo `prototipo-grafico-pro.html` foi portado sem reescrita de comportamento para módulos em `js/modules/` (12 arquivos por seção) + `js/vendor/` (indicadores, estratégias, motor e núcleo do Radar), CSS em `css/app.css` e Radar em tela cheia em `radar.html`. Funcionalidades: busca/lista de líquidos por setor, TFs 15m/30m/60m/1D/1S, tipos de gráfico, atualização automática com delay ~15min, contador do candle, barra esquerda agrupada, mãozinha/drag-and-drop, delete de qualquer elemento, indicadores configuráveis com cores, painéis inferiores redimensionáveis/reordenáveis, desenhos completos, Fibonacci (todas as variantes), padrões identificados com projeção, estratégias com coloração/execução paper (incl. Flow.IA), Radar no bloco direito via +Adicionar, boleta paper, layouts, comparação, replay, snapshot PNG e escala log/invertida.
 - Tooltip nas barras de volume (mouse/toque): quantidade negociada, volume financeiro **estimado** (quantidade × preço típico do candle) e quantidade de negócios — a fonte Yahoo não traz nº de negócios, então a tela mostra “indisponível na fonte” em vez de inventar.
+
+## Importação sob demanda (Radar/universo)
+
+Clicar num papel do Radar fora do snapshot (ou digitar o ticker na busca)
+importa candles reais do Yahoo (delay ~15 min) em todos os tempos
+gráficos, com cache local no aparelho. Fracionário usa série própria no
+intradiário e o papel-base no diário; renomeados resolvem para o código
+novo com aviso na tela (ex.: ELET3 → AXIA3). Papel sem histórico
+intradiário abre com fallback diário declarado. Falha de rede mostra o
+erro e botão **Tentar novamente** — nenhum dado é inventado.

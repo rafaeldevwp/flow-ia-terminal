@@ -14,31 +14,92 @@ async function loadTicker(ticker){
   }
   return state.cache[ticker];
 }
+function inSnapshot(ticker){
+  const cov=state.index&&state.index.coverage[ticker];
+  return !!(cov&&Object.values(cov.tfs||{}).some(n=>n>0));
+}
+/* cache local do papel importado sob demanda (Radar/universo fora do
+   snapshot): reabrir o papel mostra os candles na hora e a busca ao
+   vivo atualiza por cima. Teto de barras p/ não estourar a cota. */
+const IMPORT_CACHE_PREFIX='flowia:import:';
+const IMPORT_CACHE_MAX_BARS=900;
+function importCacheKey(ticker,tf){return IMPORT_CACHE_PREFIX+ticker+':'+tf;}
+function loadImportedCache(ticker,tf){
+  try{
+    const raw=localStorage.getItem(importCacheKey(ticker,tf));
+    if(!raw)return null;
+    const o=JSON.parse(raw);
+    if(!o||!Array.isArray(o.bars)||!o.bars.length)return null;
+    return o;
+  }catch(e){return null;}
+}
+function saveImportedCache(ticker,tf,bars,meta){
+  try{
+    const payload=JSON.stringify({at:Date.now(),
+      sourceSymbol:(meta&&meta.sourceSymbol)||ticker,
+      fallback:(meta&&meta.fallback)||'',
+      bars:(bars||[]).slice(-IMPORT_CACHE_MAX_BARS)});
+    try{localStorage.setItem(importCacheKey(ticker,tf),payload);}
+    catch(e){ /* cota cheia: limpa importações antigas e tenta de novo */
+      Object.keys(localStorage)
+        .filter(k=>k.startsWith(IMPORT_CACHE_PREFIX)&&k!==importCacheKey(ticker,tf))
+        .forEach(k=>localStorage.removeItem(k));
+      localStorage.setItem(importCacheKey(ticker,tf),payload);
+    }
+  }catch(e){}
+}
+function showImportLoading(ticker,tf){
+  showMsg('<div>Importando candles reais de <b>'+escHtml(ticker)+'</b> ('+
+    escHtml((TFS.find(x=>x[0]===tf)||[])[1]||tf)+
+    ', Yahoo, delay ~15 min)…<br><span style="font-size:12px">Papel fora do snapshot: busca sob demanda em todos os tempos gráficos.</span></div>');
+}
+function showImportError(ticker,tf,error){
+  showMsg('<div><b style="color:var(--amber);font-size:17px">'+escHtml(ticker)+
+    ' — não foi possível importar os candles</b><br><br>'+
+    'A busca ao vivo (Yahoo, delay ~15 min) falhou neste tempo gráfico.'+
+    (error?'<br><span style="font-size:12px">'+escHtml(String(error).slice(0,220))+'</span>':'')+
+    '<br><br><button class="pbtn" id="importRetryBtn" style="min-height:44px;padding:10px 18px">Tentar novamente</button></div>');
+  const b=$('importRetryBtn');
+  if(b)b.onclick=()=>{state.live.error='';showImportLoading(ticker,tf);refreshLive('retry');};
+}
+let selectGen=0;
 async function selectTicker(ticker,keepTf){
+  ticker=String(ticker||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!ticker)return;
+  const gen=++selectGen;
   state.ticker=ticker;$('search').value=ticker;hideResults();
   state.recents=[ticker,...state.recents.filter(t=>t!==ticker)].slice(0,6);
   document.body.dataset.mobile='grafico';syncMobileTabs();
-  const cov=state.index&&state.index.coverage[ticker];
-  if(cov&&!Object.values(cov.tfs).some(n=>n>0)){
-    state.bars=[];state.patternScan=null;showMsg('<div><b style="color:var(--amber);font-size:18px">'+ticker+' — sem dados neste protótipo</b><br><br>A fonte (Yahoo Finance) não retornou candles para este ticker, provavelmente renomeado na B3.<br>Nenhum dado foi inventado. Busque outro papel.</div>');
-    state.live.mode='snapshot';state.live.error='';scheduleLive();updateStatus();buildControls();draw();return;
-  }
+  state.live.fallback='';state.live.sourceSymbol='';state.live.notice='';state.live.error='';
+  /* Sem o bloqueio antigo: papel do índice sem snapshot (renomeado) e
+     papel do Radar fora do snapshot seguem o mesmo caminho de
+     importação sob demanda — alias de renomeado é resolvido na busca. */
   try{
     state.data=await loadTicker(ticker);state.generatedAt=state.data.generatedAt;
-    applyTf(keepTf?state.tf:state.tf);
+    if(gen!==selectGen)return;
+    applyTf(state.tf);
   }catch(e){
-    /* papel fora do snapshot de 64 (ex.: vindo do Radar B3): abre vazio
-       e a atualizacao ao vivo (Yahoo delay) preenche os candles reais */
+    if(gen!==selectGen)return;
     state.data={ticker,series:{'15m':[],'30m':[],'60m':[],'1d':[]},generatedAt:null};
-    state.generatedAt=null;applyTf(state.tf);
-    showMsg('<div>Buscando candles reais de '+ticker+' (Yahoo, delay ~15 min)…</div>');
+    state.generatedAt=null;
+    /* cache local da importação anterior entra antes da rede */
+    const cached=loadImportedCache(ticker,state.tf);
+    if(cached)state.liveCache[ticker+'|'+state.tf]=cached.bars;
+    applyTf(state.tf);
+    if(!state.bars.length)showImportLoading(ticker,state.tf);
+    importAllTfs(ticker);
   }
 }
 function applyTf(tf){
   state.tf=tf;document.querySelectorAll('#tfs button').forEach(b=>b.classList.toggle('on',b.dataset.tf===tf));
   if(!state.data)return;
   const rows=state.data.series[tf==='1wk'?'1d':tf]||[];
-  const liveCached=state.liveCache[state.ticker+'|'+tf];
+  let liveCached=state.liveCache[state.ticker+'|'+tf];
+  if(!liveCached&&!rows.length){
+    const cached=loadImportedCache(state.ticker,tf);
+    if(cached){liveCached=cached.bars;state.liveCache[state.ticker+'|'+tf]=cached.bars;
+      state.live.sourceSymbol=cached.sourceSymbol||'';state.live.fallback=cached.fallback||'';}
+  }
   state.bars=liveCached?liveCached.slice():(tf==='1wk'?toWeekly(rows):rows.map(r=>{
     const b={t:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5]||0};
     if(isFinite(r[6]))b.n=r[6];return b;}));
@@ -47,8 +108,11 @@ function applyTf(tf){
   state.priceScale={zoom:1,center:null};
   state.cross=-1;state.pending=null;state.freehand=null;stopReplay();loadDrawings();computeIndicators();computeStrategies();refreshPatternScan();buildControls();
   if(state.compare)setCompare(state.compare.ticker,state.compare.mode);
-  if(!state.bars.length)showMsg('<div>Sem candles reais de '+state.ticker+' neste tempo gráfico.</div>');else hideMsg();
+  if(state.bars.length)hideMsg();
+  else if(!inSnapshot(state.ticker))showImportLoading(state.ticker,tf);
+  else showMsg('<div>Sem candles reais de '+escHtml(state.ticker)+' neste tempo gráfico.</div>');
   updateStatus();renderRangeBar();draw();updateCountdown();refreshLive('tf');
+  if(!inSnapshot(state.ticker))importAllTfs(state.ticker);
 }
 /*LIVE-CORE-START*/
 /* Atualização automática (delay ~15 min): núcleo puro e testável.
@@ -57,37 +121,71 @@ function applyTf(tf){
    ?url=<url do Yahoo codificada> e devolve o JSON com CORS liberado;
    ele passa a ser a primeira (e preferida) rota da cascata. */
 const LIVE_WORKER_URL='';
-const LIVE_TF_PARAMS={'15m':{interval:'15m',range:'5d'},
+/*IMPORT-CORE-START*/
+/* Mapeamento B3 -> Yahoo (núcleo puro, testável):
+   - ação/unit/BDR/FII/ETF: ticker + ".SA" (ex.: CYRE3.SA, M2ST34.SA,
+     ABCP11.SA, FNAM11.SA) — confirmado com fetch real em 23/12/2026;
+   - fracionário (PETR4F): intradiário tem série própria no Yahoo,
+     mas o diário só traz 1 candle — no diário/semanal o papel-base
+     (PETR4) vem primeiro;
+   - renomeados: o código novo vem primeiro e a tela declara a troca
+     (ELET3->AXIA3, ELET6 convertido em AXIA3, EMBR3->EMBJ3,
+     CCRO3->MOTV3). AURO3 não tem sucessor confirmado: tenta o
+     próprio código e, se falhar, mostra erro com tentar novamente. */
+const RENAMED_ALIASES={ELET3:'AXIA3',ELET6:'AXIA3',EMBR3:'EMBJ3',CCRO3:'MOTV3'};
+function normalizeTicker(ticker){
+  return String(ticker||'').toUpperCase().replace(/\.SA$/,'').replace(/[^A-Z0-9]/g,'');
+}
+function yahooCandidates(ticker,tf){
+  const t=normalizeTicker(ticker),out=[];
+  const push=x=>{if(x&&!out.includes(x))out.push(x);};
+  if(RENAMED_ALIASES[t])push(RENAMED_ALIASES[t]);
+  const frac=t.match(/^([A-Z0-9]{4}\d{1,2})F$/);
+  if(frac&&(tf==='1d'||tf==='1wk')){push(frac[1]);push(t);}
+  else{push(t);if(frac)push(frac[1]);}
+  return out;
+}
+/* importação (papel sem barras) usa janela larga p/ papel ilíquido
+   ainda trazer histórico; polling de atualização usa janela curta.
+   Limites do Yahoo testados: 15m/30m até 1mo (3mo dá HTTP 422). */
+const LIVE_TF_PARAMS={'15m':{interval:'15m',range:'1mo'},
+  '30m':{interval:'30m',range:'1mo'},'60m':{interval:'60m',range:'1y'},
+  '1d':{interval:'1d',range:'5y'},'1wk':{interval:'1d',range:'5y'}};
+const LIVE_TF_PARAMS_SHORT={'15m':{interval:'15m',range:'5d'},
   '30m':{interval:'30m',range:'1mo'},'60m':{interval:'60m',range:'3mo'},
   '1d':{interval:'1d',range:'2y'},'1wk':{interval:'1d',range:'2y'}};
-function yahooChartUrl(ticker,tf){
-  const p=LIVE_TF_PARAMS[tf]||LIVE_TF_PARAMS['60m'];
+function yahooChartUrl(symbol,tf,wide){
+  const table=wide?LIVE_TF_PARAMS:LIVE_TF_PARAMS_SHORT;
+  const p=table[tf]||table['60m'];
   return 'https://query1.finance.yahoo.com/v8/finance/chart/'+
-    encodeURIComponent(ticker+'.SA')+'?interval='+p.interval+'&range='+p.range+
+    encodeURIComponent(normalizeTicker(symbol)+'.SA')+'?interval='+p.interval+'&range='+p.range+
     '&includePrePost=false';
 }
 function liveProxyUrls(inner,workerUrl){
   const enc=encodeURIComponent(inner),out=[];
   if(workerUrl)out.push({name:'worker',kind:'yahoo',url:workerUrl+(workerUrl.includes('?')?'&':'?')+'url='+enc});
-  /* testado em 22/12/2026 com Origin do Pages: corsproxy.link responde
-     200 com ACAO:* em ~1s; allorigins estava em timeout/522, codetabs
-     521 e corsproxy.io 401 (exige chave) — rotas mortas removidas. */
+  /* testado em 22-23/12/2026 com Origin do Pages: corsproxy.link
+     responde 200 com ACAO:* em ~1s; allorigins responde devagar
+     (raw ~16s, get ~4s); codetabs 521 e corsproxy.io 401 — fora. */
   out.push({name:'corsproxy.link',kind:'yahoo',url:'https://corsproxy.link/?'+enc});
-  out.push({name:'allorigins',kind:'yahoo',url:'https://api.allorigins.win/raw?url='+enc});
   out.push({name:'allorigins-get',kind:'yahoo',url:'https://api.allorigins.win/get?url='+enc});
+  out.push({name:'allorigins',kind:'yahoo',url:'https://api.allorigins.win/raw?url='+enc});
   return out;
 }
 /* brapi: CORS aberto, mas sem token só libera estes papéis */
 const BRAPI_FREE=['PETR4','VALE3','ITUB4','MGLU3'];
-function liveRoutes(ticker,tf,workerUrl){
-  const routes=liveProxyUrls(yahooChartUrl(ticker,tf),workerUrl);
-  if(BRAPI_FREE.includes(ticker)){
-    const p=LIVE_TF_PARAMS[tf]||LIVE_TF_PARAMS['60m'];
+function liveRoutes(ticker,tf,workerUrl,symbol,wide){
+  const sym=normalizeTicker(symbol||ticker);
+  const routes=liveProxyUrls(yahooChartUrl(sym,tf,wide),workerUrl);
+  if(BRAPI_FREE.includes(sym)){
+    const table=wide?LIVE_TF_PARAMS:LIVE_TF_PARAMS_SHORT;
+    const p=table[tf]||table['60m'];
     routes.push({name:'brapi',kind:'brapi',
-      url:'https://brapi.dev/api/quote/'+ticker+'?range='+p.range+'&interval='+p.interval});
+      url:'https://brapi.dev/api/quote/'+sym+'?range='+p.range+'&interval='+p.interval});
   }
   return routes;
 }
+/*IMPORT-CORE-END*/
 function parseBrapi(json){
   const r=json&&json.results&&json.results[0];
   if(!r||!Array.isArray(r.historicalDataPrice))return null;
@@ -202,51 +300,110 @@ function scheduleLive(){
   },L.intervalSec*1000);
   syncLiveUi();
 }
-async function fetchYahooViaProxies(ticker,tf,gen){
-  const routes=liveRoutes(ticker,tf,LIVE_WORKER_URL);
-  const last=state.live.proxy;
-  routes.sort((a,b)=>(b.name===last)-(a.name===last));
-  /* corrida paralela: a primeira rota válida vence e cancela as outras.
-     A cascata sequencial antiga travava ~40s quando um proxy pendurava
-     (allorigins em timeout) e o usuário nunca via atualização. */
-  async function raceOnce(){
-    const ctrls=routes.map(()=>new AbortController());
-    liveAbort={abort:()=>ctrls.forEach(c=>c.abort())};
-    const errors=[];
-    const attempts=routes.map((route,i)=>new Promise((resolve,reject)=>{
-      const killer=setTimeout(()=>ctrls[i].abort(),15000);
-      fetch(route.url,{signal:ctrls[i].signal,cache:'no-store'})
-        .then(async r=>{
-          if(!r.ok)throw new Error('HTTP '+r.status);
-          const json=await r.json();
-          const parsed=route.kind==='brapi'?parseBrapi(json):parseYahooChart(json);
-          if(!parsed)throw new Error('sem candles');
-          if(parsed.symbol&&!parsed.symbol.startsWith(ticker))
-            throw new Error('símbolo divergente '+parsed.symbol);
-          resolve({parsed,proxy:route.name});
-        })
-        .catch(e=>{
-          const msg=e&&e.name==='AbortError'?'timeout 15s':String(e&&e.message||e);
-          errors.push(route.name+': '+msg);reject(e);
-        })
-        .finally(()=>clearTimeout(killer));
-    }));
-    try{
-      const winner=await Promise.any(attempts);
-      ctrls.forEach(c=>c.abort());
-      return winner;
-    }catch(e){
-      if(gen!==liveGen)throw new Error('cancelado');
-      throw new Error(errors.join(' · ')||'sem rota');
+async function fetchYahooViaProxies(ticker,tf,gen,opts){
+  opts=opts||{};
+  const wide=!!opts.wide;
+  const candidates=yahooCandidates(ticker,tf);
+  const errors=[];
+  /* candidatos em sequência (renomeado/fracionário), proxies em
+     corrida paralela dentro de cada candidato: a primeira rota
+     válida vence e cancela as outras. */
+  for(const symbol of candidates){
+    const routes=liveRoutes(ticker,tf,LIVE_WORKER_URL,symbol,wide);
+    const last=state.live.proxy;
+    routes.sort((a,b)=>(b.name===last)-(a.name===last));
+    async function raceOnce(){
+      const ctrls=routes.map(()=>new AbortController());
+      if(!opts.background)liveAbort={abort:()=>ctrls.forEach(c=>c.abort())};
+      const errs=[];
+      const attempts=routes.map((route,i)=>new Promise((resolve,reject)=>{
+        const killer=setTimeout(()=>ctrls[i].abort(),20000);
+        fetch(route.url,{signal:ctrls[i].signal,cache:'no-store'})
+          .then(async r=>{
+            if(!r.ok)throw new Error('HTTP '+r.status);
+            const json=await r.json();
+            const parsed=route.kind==='brapi'?parseBrapi(json):parseYahooChart(json);
+            if(!parsed||!parsed.bars.length)throw new Error('sem candles');
+            const got=normalizeTicker(parsed.symbol||symbol);
+            if(got!==symbol)throw new Error('símbolo divergente '+parsed.symbol);
+            resolve({parsed,proxy:route.name,sourceSymbol:symbol});
+          })
+          .catch(e=>{
+            const msg=e&&e.name==='AbortError'?'timeout 20s':String(e&&e.message||e);
+            errs.push(route.name+': '+msg);reject(e);
+          })
+          .finally(()=>clearTimeout(killer));
+      }));
+      try{
+        const winner=await Promise.any(attempts);
+        ctrls.forEach(c=>c.abort());
+        return winner;
+      }catch(e){
+        if(gen!=null&&gen!==liveGen)throw new Error('cancelado');
+        throw new Error(errs.join(' · ')||'sem rota');
+      }
+    }
+    try{return await raceOnce();}
+    catch(e){
+      if(gen!=null&&gen!==liveGen)throw e;
+      errors.push(symbol+': '+(e&&e.message||e));
+      /* retry paciente uma vez por candidato antes de desistir dele */
+      await new Promise(r=>setTimeout(r,2000));
+      if(gen!=null&&gen!==liveGen)throw new Error('cancelado');
+      try{return await raceOnce();}
+      catch(e2){
+        if(gen!=null&&gen!==liveGen)throw e2;
+        errors.push(symbol+' (retry): '+(e2&&e2.message||e2));
+      }
     }
   }
-  try{return await raceOnce();}
-  catch(e){
-    if(gen!==liveGen)throw e;
-    await new Promise(r=>setTimeout(r,2500)); /* retry paciente */
-    if(gen!==liveGen)throw new Error('cancelado');
-    return raceOnce();
+  throw new Error(errors.join(' · ')||'sem rota');
+}
+/* aviso não-bloqueante sobre o gráfico (fallback diário, alias) */
+function syncDataNotice(){
+  const el=$('dataNotice');if(!el)return;
+  const L=state.live,parts=[];
+  if(L.sourceSymbol&&L.sourceSymbol!==state.ticker)
+    parts.push(state.ticker+' → dados de '+L.sourceSymbol+' (ticker renomeado/convertido)');
+  if(L.fallback==='1d'&&state.tf!=='1d'&&state.tf!=='1wk')
+    parts.push('Sem histórico intradiário na fonte: mostrando candles diários (1D) neste TF');
+  if(parts.length){el.textContent=parts.join(' · ');el.hidden=false;}
+  else{el.textContent='';el.hidden=true;}
+}
+function acceptLiveBars(ticker,tf,parsed,proxy,sourceSymbol,fallback){
+  const key=ticker+'|'+tf;
+  const fresh=tf==='1wk'?toWeekly(parsed.bars.map(b=>[b.t,b.o,b.h,b.l,b.c,b.v])):parsed.bars;
+  const isCurrent=state.ticker===ticker&&state.tf===tf;
+  const base=isCurrent?state.bars:(state.liveCache[key]||[]);
+  const merged=mergeBars(base,fresh,isCurrent?state.view.end:null);
+  state.liveCache[key]=merged.bars;
+  saveImportedCache(ticker,tf,merged.bars,{sourceSymbol,fallback:fallback||''});
+  if(state.data&&state.ticker===ticker&&state.data.series&&tf!=='1wk')
+    state.data.series[tf]=merged.bars.map(b=>[b.t,b.o,b.h,b.l,b.c,b.v]);
+  if(isCurrent){
+    state.bars=merged.bars;state.view.end=merged.viewEnd;
+    if(!state.view.count||state.view.count>merged.bars.length)
+      state.view.count=Math.min(120,merged.bars.length);
+    if(state.cross>=state.bars.length)state.cross=state.bars.length-1;
+    state.live.mode='live';state.live.source='yahoo';state.live.proxy=proxy;
+    state.live.error='';state.live.updatedAt=Date.now();
+    state.live.sourceSymbol=sourceSymbol||ticker;
+    state.live.fallback=fallback||'';
+    /* CAUSA do bug do Radar: a tela "Buscando candles…" nunca era
+       escondida quando a importação terminava. Agora some aqui. */
+    if(state.bars.length)hideMsg();
+    computeIndicators();computeStrategies();
+    if(state.panel==='patterns'){
+      const prev=selectedPattern(),prevKey=prev?patternKey(prev):null;
+      computePatternScan();
+      if(prevKey){
+        const idx=state.patternScan.patterns.findIndex(p=>patternKey(p)===prevKey);
+        if(idx>=0)state.patternSel=idx;
+      }
+    }
+    syncDataNotice();updateStatus();buildControls();draw();
   }
+  return merged.bars;
 }
 async function refreshLive(reason){
   const L=state.live;
@@ -257,38 +414,62 @@ async function refreshLive(reason){
   if(L.inFlight&&liveAbort)liveAbort.abort(); /* trocou papel/TF: cancela a anterior */
   L.inFlight=true;L.key=key;syncLiveUi();
   const ticker=state.ticker,tf=state.tf;
+  const wide=!state.bars.length||!inSnapshot(ticker);
   try{
-    const{parsed,proxy}=await fetchYahooViaProxies(ticker,tf,gen);
-    if(gen!==liveGen||liveKey()!==key)return;
-    const fresh=tf==='1wk'?toWeekly(parsed.bars.map(b=>[b.t,b.o,b.h,b.l,b.c,b.v])):parsed.bars;
-    const merged=mergeBars(state.bars,fresh,state.view.end);
-    state.bars=merged.bars;
-    state.view.end=merged.viewEnd;
-    if(state.cross>=state.bars.length)state.cross=state.bars.length-1;
-    state.liveCache[key]=state.bars;
-    if(tf!=='1wk'&&state.data&&state.data.series)
-      state.data.series[tf]=state.bars.map(b=>[b.t,b.o,b.h,b.l,b.c,b.v]);
-    L.mode='live';L.source='yahoo';L.proxy=proxy;L.error='';
-    L.updatedAt=Date.now();
-    /* recalcula sem resetar zoom/desenhos/painéis; estratégias armadas
-       registram evento uma única vez por sinal (stratSeen persistido) */
-    computeIndicators();computeStrategies();
-    if(state.panel==='patterns'){
-      const prev=selectedPattern(),prevKey=prev?patternKey(prev):null;
-      computePatternScan();
-      if(prevKey){
-        const idx=state.patternScan.patterns.findIndex(p=>patternKey(p)===prevKey);
-        if(idx>=0)state.patternSel=idx;
-      }
+    let result;
+    try{
+      result=await fetchYahooViaProxies(ticker,tf,gen,{wide});
+      result.fallback='';
+    }catch(e){
+      if(gen!==liveGen)throw e;
+      /* fallback diário declarado: papel ilíquido sem intradiário
+         ainda abre com candles 1D reais em vez de tela vazia */
+      if(tf==='1d'||tf==='1wk')throw e;
+      result=await fetchYahooViaProxies(ticker,'1d',gen,{wide:true});
+      result.fallback='1d';
     }
-    updateStatus();buildControls();draw();
+    if(gen!==liveGen||liveKey()!==key)return;
+    acceptLiveBars(ticker,tf,result.parsed,result.proxy,result.sourceSymbol,result.fallback);
+    if(!inSnapshot(ticker))importAllTfs(ticker);
   }catch(e){
     if(gen!==liveGen)return;
-    L.mode='snapshot';L.error=String(e&&e.message||e);
-    updateStatus();
+    L.mode=state.bars.length?'snapshot':'snapshot';L.error=String(e&&e.message||e);
+    if(!state.bars.length)showImportError(ticker,tf,L.error);
+    syncDataNotice();updateStatus();
   }finally{
     if(gen===liveGen){L.inFlight=false;scheduleLive();}
   }
+}
+/* importa os demais TFs em segundo plano (sequencial, sem travar a
+   tela) para trocar de TF sem esperar nova busca. */
+const importInFlight=new Set();
+async function importAllTfs(ticker){
+  ticker=normalizeTicker(ticker);
+  if(!ticker||inSnapshot(ticker)||importInFlight.has(ticker))return;
+  importInFlight.add(ticker);
+  try{
+    for(const tf of['15m','30m','60m','1d']){
+      if(ticker===state.ticker&&tf===state.tf&&state.live.inFlight)continue;
+      if(state.liveCache[ticker+'|'+tf]&&state.liveCache[ticker+'|'+tf].length)continue;
+      const cached=loadImportedCache(ticker,tf);
+      if(cached){state.liveCache[ticker+'|'+tf]=cached.bars;continue;}
+      try{
+        const r=await fetchYahooViaProxies(ticker,tf,null,{wide:true,background:true});
+        acceptLiveBars(ticker,tf,r.parsed,r.proxy,r.sourceSymbol,'');
+      }catch(e){
+        if(tf!=='1d'){
+          try{
+            const r=await fetchYahooViaProxies(ticker,'1d',null,{wide:true,background:true});
+            acceptLiveBars(ticker,tf,r.parsed,r.proxy,r.sourceSymbol,'1d');
+          }catch(e2){}
+        }
+      }
+    }
+    /* semanal deriva do diário importado */
+    const daily=state.liveCache[ticker+'|1d'];
+    if(daily&&daily.length&&!state.liveCache[ticker+'|1wk'])
+      state.liveCache[ticker+'|1wk']=toWeekly(daily.map(b=>[b.t,b.o,b.h,b.l,b.c,b.v]));
+  }finally{importInFlight.delete(ticker);}
 }
 function bindLiveUi(){
   try{const v=parseInt(localStorage.getItem('grafico-pro:live-interval'),10);
@@ -325,10 +506,13 @@ function updateStatus(){
       (L.intervalSec>0?' · auto a cada '+(L.intervalSec>=60?(L.intervalSec/60)+'min':L.intervalSec+'s'):' · auto desligado')+' · '
       :'snapshot gravado'+(L.error?' (busca ao vivo falhou: '+escHtml(L.error)+')':'')+' · ')+
     (last?'último candle: <b>'+fmtFull(last.t)+'</b> · '+b.length+' candles · ':'sem candles · ')+
+    (L.sourceSymbol&&L.sourceSymbol!==state.ticker?'dados importados de <b>'+escHtml(L.sourceSymbol)+'</b> (ticker renomeado/convertido) · ':'')+
+    (L.fallback==='1d'&&state.tf!=='1d'&&state.tf!=='1wk'?'<b>fallback diário</b>: sem intradiário na fonte, candles 1D neste TF · ':'')+
+    (!inSnapshot(state.ticker)?'papel importado sob demanda (fora do snapshot) · ':'')+
     'snapshot gerado em '+(state.generatedAt?fmtFull(Date.parse(state.generatedAt)/1000):'—')+
     ' · cobertura do protótipo: '+ok+'/'+total+' papéis com dados reais'+
     (state.tf==='1wk'?' · semanal derivado do diário':'')+' · desenhos salvos neste aparelho';
-  renderTabs();renderWatchlist();renderRightPanel();
+  syncDataNotice();renderTabs();renderWatchlist();renderRightPanel();
 }
 function showMsg(html){const m=$('msg');m.innerHTML=html;m.style.display='flex';}
 function hideMsg(){$('msg').style.display='none';}
