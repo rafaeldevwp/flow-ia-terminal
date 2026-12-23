@@ -121,3 +121,113 @@ test('Ponte Profit: protótipo consome localhost e rotula real vs inferência', 
   assert.match(coletor, /127\.0\.0\.1/);
   assert.doesNotMatch(coletor, /0\.0\.0\.0/);
 });
+
+/* Fixture SINTÉTICA no layout oficial NEGOCIOSAVISTA — dados
+   inventados só para teste, nunca dados reais da B3. */
+const B3_HEADER = 'DataReferencia;CodigoInstrumento;AcaoAtualizacao;' +
+  'PrecoNegocio;QuantidadeNegociada;HoraFechamento;' +
+  'CodigoIdentificadorNegocio;TipoSessaoPregao;DataNegocio;' +
+  'CodigoParticipanteComprador;CodigoParticipanteVendedor';
+const b3Line = (tick, price, qty, time, buyer, seller, action = 0) =>
+  ['2026-12-22', tick, action, String(price).replace('.', ','),
+    qty, time, '1', '1', '2026-12-22', buyer, seller].join(';');
+function loadB3() {
+  const ctx = { console, TextDecoder, Blob, Response,
+    DecompressionStream };
+  vm.createContext(ctx);
+  vm.runInContext(js, ctx);
+  return ctx.B3Core;
+}
+
+test('B3: parser, tick rule, filtro por papel e saldo por corretora', () => {
+  const core = loadB3();
+  const text = [B3_HEADER,
+    b3Line('PETR4', 40.00, 1000, '100000000', '10', '20'),
+    b3Line('PETR4', 40.10, 2000, '100100000', '10', '20'),
+    b3Line('PETR4', 40.10, 500, '100200000', '30', '20'),
+    b3Line('PETR4', 40.00, 3000, '100300000', '10', '40'),
+    b3Line('VALE3', 55.00, 9999, '100400000', '10', '20'),
+    b3Line('PETR4', 41.00, 777, '100500000', '10', '20', 2)
+  ].join('\n');
+  const r = core.parseText(text, 'PETR4');
+  assert.equal(r.trades, 4, 'só PETR4, sem o excluído');
+  assert.equal(r.skipped, 1);
+  assert.equal(r.buyQty, 2500, 'subiu + manteve = compra');
+  assert.equal(r.sellQty, 3000, 'caiu = venda');
+  assert.equal(r.unknownQty, 1000, 'primeiro negócio sem lado');
+  assert.ok(r.saldoFin < 0);
+  assert.equal(r.date.br, '22/12');
+  assert.equal(r.topBuyer.code, '10');
+  assert.ok(r.topSeller.saldo < 0);
+  assert.ok(r.zones.length >= 1);
+  assert.ok(r.peak && r.peak.startMin === 600);
+});
+
+test('B3: zonas por saldo financeiro x persistência e absorção', () => {
+  const core = loadB3();
+  const lines = [B3_HEADER];
+  /* zona compradora persistente em 40,1x ao longo do pregão */
+  let id = 0;
+  for (let h = 10; h < 17; h++) {
+    lines.push(b3Line('PETR4', 40.00, 100,
+      String(h).padStart(2, '0') + '0000000', '10', '20'));
+    lines.push(b3Line('PETR4', 40.10, 5000,
+      String(h).padStart(2, '0') + '0500000', '10', '20'));
+    lines.push(b3Line('PETR4', 40.00, 100,
+      String(h).padStart(2, '0') + '1000000', '10', '20'));
+    id++;
+  }
+  /* absorção: venda forte às 15h, preço não anda */
+  for (let i = 0; i < 20; i++) {
+    const sellTick = i % 2 === 0;
+    lines.push(b3Line('PETR4', sellTick ? 40.00 : 40.01,
+      sellTick ? 6000 : 200,
+      '15' + String(20 + i).padStart(2, '0') + '00000', '30', '40'));
+  }
+  const r = core.parseText(lines.join('\n'), 'PETR4');
+  const buy = r.zones.find(z => z.side === 'compra');
+  assert.ok(buy && buy.persistence > 0.5,
+    'zona persistente reconhecida');
+  assert.ok(r.absorption.length >= 1, 'absorção detectada');
+  assert.ok(['compra', 'venda'].includes(r.absorption[0].side));
+});
+
+test('B3: arquivo inválido e zip sintético', async () => {
+  const core = loadB3();
+  assert.throws(() => core.parseText('foo;bar\n1;2', 'PETR4'),
+    /layout/, 'layout inválido rejeitado');
+  const { deflateRawSync } = await import('node:zlib');
+  const name = Buffer.from('22-12-2026_NEGOCIOSAVISTA.txt');
+  const data = Buffer.from([B3_HEADER,
+    b3Line('PETR4', 40.00, 100, '100000000', '10', '20'),
+    b3Line('PETR4', 40.10, 200, '100100000', '10', '20')
+  ].join('\n'), 'latin1');
+  const comp = deflateRawSync(data);
+  const head = Buffer.alloc(30);
+  head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(8, 8);
+  head.writeUInt32LE(comp.length, 18);
+  head.writeUInt32LE(data.length, 22);
+  head.writeUInt16LE(name.length, 26);
+  const zip = Buffer.concat([head, name, comp]);
+  const out = await core.unzipFirstText(
+    zip.buffer.slice(zip.byteOffset, zip.byteOffset + zip.length));
+  const r = core.parseText(new TextDecoder('iso-8859-1').decode(out),
+    'PETR4');
+  assert.equal(r.trades, 2, 'zip lido sem biblioteca');
+  assert.equal(r.buyQty, 200);
+});
+
+test('B3: importação local, rotina e selos no protótipo', () => {
+  assert.match(js, /Importar arquivo da B3/);
+  assert.match(js, /Abrir portal da B3/);
+  assert.match(js, /download é ' \+\s*\n?\s*'manual por regra da B3|manual por regra da B3/);
+  assert.match(js, /arraste o \.zip/);
+  assert.match(js, /proto-agressao-b3/, 'memória da última importação');
+  assert.match(js, /arquivo desatualizado/);
+  assert.match(js, /baixar → importar → conferir zonas/);
+  assert.match(js, /Negócios reais B3/);
+  assert.match(js, /tick rule/, 'lado estimado declarado');
+  assert.match(js, /confluent|confluência|◆/, 'confluência visual');
+  assert.doesNotMatch(js, /arquivos\.b3\.com\.br\/api|rapinegocios/,
+    'sem download automatizado da B3');
+});

@@ -148,6 +148,364 @@ const AggressionCore = (() => {
 if (typeof globalThis !== 'undefined')
   globalThis.AggressionCore = AggressionCore;
 
+/* ---------- arquivo B3 NEGOCIOSAVISTA (importação local) ----------
+   Layout oficial (Glossário Dados Públicos B3, 15/05/2023):
+   DataReferencia;CodigoInstrumento;AcaoAtualizacao;PrecoNegocio;
+   QuantidadeNegociada;HoraFechamento;CodigoIdentificadorNegocio;
+   TipoSessaoPregao;DataNegocio;CodigoParticipanteComprador;
+   CodigoParticipanteVendedor — negócio a negócio do pregão
+   anterior, zip com .txt separado por ';'.
+   O arquivo NÃO traz o lado do agressor. O lado é ESTIMADO pela
+   tick rule (preço subiu vs negócio anterior = agressão de compra;
+   caiu = venda; igual mantém o último lado). Negócios, preços,
+   quantidades e saldo por corretora são reais do arquivo.
+   Tudo é processado localmente: nada é enviado nem publicado. */
+const B3Core = (() => {
+  const ALIASES = {
+    date: ['datareferencia', 'reportdate', 'rptdt', 'datanegocio',
+      'tradedate'],
+    ticker: ['codigoinstrumento', 'tickersymbol', 'tckrsymb',
+      'papel', 'ativo'],
+    action: ['acaoatualizacao', 'updateaction'],
+    price: ['preconegocio', 'grosstradeamount', 'preco', 'price'],
+    qty: ['quantidadenegociada', 'tradequantity', 'quantidade',
+      'qty'],
+    time: ['horafechamento', 'entrytime', 'hora', 'horario'],
+    session: ['tiposessaopregao', 'tradingsessionidentification'],
+    buyer: ['codigoparticipantecomprador', 'buyerparticipantcode'],
+    seller: ['codigoparticipantevendedor', 'sellerparticipantcode']
+  };
+  const norm = s => String(s || '').trim().toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]/g, '');
+  function parseNumber(s) {
+    if (s == null) return NaN;
+    let t = String(s).trim().replace(/\s/g, '');
+    if (!t) return NaN;
+    if (t.includes(',') && t.includes('.'))
+      t = t.replace(/\./g, '').replace(',', '.');
+    else if (t.includes(',')) t = t.replace(',', '.');
+    return Number(t);
+  }
+  function detectSep(headerLine) {
+    const counts = [';', '\t', '|', ','].map(sep =>
+      [sep, headerLine.split(sep).length - 1]);
+    counts.sort((a, b) => b[1] - a[1]);
+    return counts[0][1] > 0 ? counts[0][0] : ';';
+  }
+  function headerMap(headerLine, sep) {
+    const cols = headerLine.split(sep).map(norm);
+    const map = {};
+    for (const [field, names] of Object.entries(ALIASES)) {
+      const i = cols.findIndex(c => names.includes(c));
+      if (i >= 0) map[field] = i;
+    }
+    return map;
+  }
+  function parseTime(s) {
+    const t = String(s || '').trim();
+    let m = t.match(/^(\d{2}):(\d{2})(?::(\d{2}))?/);
+    if (m) return (+m[1]) * 3600 + (+m[2]) * 60 + (+(m[3] || 0));
+    const d = t.replace(/\D/g, '');
+    if (d.length >= 6)
+      return (+d.slice(0, 2)) * 3600 + (+d.slice(2, 4)) * 60 +
+        (+d.slice(4, 6));
+    if (d.length === 4) return (+d.slice(0, 2)) * 3600 +
+      (+d.slice(2, 4)) * 60;
+    return null;
+  }
+  const fmtDate = s => {
+    const m = String(s || '').match(/(\d{4})-(\d{2})-(\d{2})/) ||
+      String(s || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    if (!m) return null;
+    return m[1].length === 4
+      ? { iso: m[0], br: m[3] + '/' + m[2] }
+      : { iso: m[3] + '-' + m[2] + '-' + m[1],
+          br: m[1] + '/' + m[2] };
+  };
+
+  function createAggregator(ticker) {
+    const want = String(ticker || '').toUpperCase();
+    const agg = {
+      ticker: want, date: null, trades: 0, skipped: 0,
+      buyQty: 0, sellQty: 0, unknownQty: 0, finVol: 0,
+      saldoFin: 0, firstPrice: null, lastPrice: null,
+      high: null, low: null,
+      levels: new Map(), buckets: new Map(), brokers: new Map(),
+      _prevPrice: null, _lastSide: null, _map: null, _sep: ';',
+      _headerSeen: false
+    };
+    agg.feedLine = line => {
+      if (!line || !line.trim()) return;
+      if (!agg._headerSeen) {
+        agg._sep = detectSep(line);
+        agg._map = headerMap(line, agg._sep);
+        agg._headerSeen = true;
+        if (agg._map.ticker == null || agg._map.price == null ||
+            agg._map.qty == null)
+          throw new Error('layout');
+        return;
+      }
+      const f = line.split(agg._sep);
+      const m = agg._map;
+      const tick = String(f[m.ticker] || '').trim().toUpperCase();
+      if (tick !== want) { agg.skipped++; return; }
+      if (m.action != null && String(f[m.action]).trim() === '2')
+        return; /* negócio excluído */
+      const price = parseNumber(f[m.price]);
+      const qty = parseNumber(f[m.qty]);
+      if (!(price > 0) || !(qty > 0)) return;
+      if (!agg.date && m.date != null) agg.date = fmtDate(f[m.date]);
+      const secs = m.time != null ? parseTime(f[m.time]) : null;
+      /* tick rule: lado estimado do agressor */
+      let side = null;
+      if (agg._prevPrice != null) {
+        if (price > agg._prevPrice) side = 'compra';
+        else if (price < agg._prevPrice) side = 'venda';
+        else side = agg._lastSide;
+      }
+      if (side) agg._lastSide = side;
+      agg._prevPrice = price;
+      const fin = price * qty;
+      agg.trades++; agg.finVol += fin;
+      if (agg.firstPrice == null) agg.firstPrice = price;
+      agg.lastPrice = price;
+      agg.high = agg.high == null ? price : Math.max(agg.high, price);
+      agg.low = agg.low == null ? price : Math.min(agg.low, price);
+      if (side === 'compra') { agg.buyQty += qty; agg.saldoFin += fin; }
+      else if (side === 'venda') {
+        agg.sellQty += qty; agg.saldoFin -= fin;
+      } else agg.unknownQty += qty;
+      const signed = side === 'compra' ? fin :
+        side === 'venda' ? -fin : 0;
+      const lvlKey = Math.round(price * 100);
+      let lv = agg.levels.get(lvlKey);
+      if (!lv) {
+        lv = { price, buyFin: 0, sellFin: 0, saldoFin: 0, finVol: 0,
+          qty: 0, trades: 0, buckets: new Set(), buyBuckets: new Set(),
+          sellBuckets: new Set() };
+        agg.levels.set(lvlKey, lv);
+      }
+      lv.finVol += fin; lv.qty += qty; lv.trades++;
+      lv.saldoFin += signed;
+      if (side === 'compra') lv.buyFin += fin;
+      if (side === 'venda') lv.sellFin += fin;
+      const bucketMin = secs == null ? -1 : Math.floor(secs / 900);
+      if (bucketMin >= 0) {
+        lv.buckets.add(bucketMin);
+        if (side === 'compra') lv.buyBuckets.add(bucketMin);
+        if (side === 'venda') lv.sellBuckets.add(bucketMin);
+        let bk = agg.buckets.get(bucketMin);
+        if (!bk) {
+          bk = { startMin: bucketMin * 15, buyFin: 0, sellFin: 0,
+            saldoFin: 0, finVol: 0, trades: 0, first: price,
+            last: price, high: price, low: price, vwapFin: 0,
+            qty: 0 };
+          agg.buckets.set(bucketMin, bk);
+        }
+        bk.finVol += fin; bk.trades++; bk.saldoFin += signed;
+        bk.last = price; bk.qty += qty; bk.vwapFin += fin;
+        bk.high = Math.max(bk.high, price);
+        bk.low = Math.min(bk.low, price);
+        if (side === 'compra') bk.buyFin += fin;
+        if (side === 'venda') bk.sellFin += fin;
+      }
+      /* saldo real por corretora (participante) */
+      const buyer = m.buyer != null ? String(f[m.buyer] || '').trim() : '';
+      const seller = m.seller != null ?
+        String(f[m.seller] || '').trim() : '';
+      if (buyer) agg.brokers.set(buyer,
+        (agg.brokers.get(buyer) || 0) + qty);
+      if (seller) agg.brokers.set(seller,
+        (agg.brokers.get(seller) || 0) - qty);
+    };
+    agg.finish = () => finishAggregator(agg);
+    return agg;
+  }
+
+  function finishAggregator(agg) {
+    const totalBuckets = Math.max(1, agg.buckets.size);
+    /* zonas: agrupa níveis vizinhos (faixa de ~0,12% do preço) e
+       ranqueia por |saldo financeiro| x persistência no pregão */
+    const levels = [...agg.levels.values()]
+      .sort((a, b) => a.price - b.price);
+    const zones = [];
+    for (const lv of levels) {
+      const band = Math.max(0.02, lv.price * 0.0012);
+      const z = zones[zones.length - 1];
+      if (z && lv.price - z.hi <= band) {
+        z.hi = lv.price; z.buyFin += lv.buyFin;
+        z.sellFin += lv.sellFin; z.saldoFin += lv.saldoFin;
+        z.finVol += lv.finVol; z.qty += lv.qty; z.trades += lv.trades;
+        lv.buckets.forEach(b => z.buckets.add(b));
+        lv.buyBuckets.forEach(b => z.buyBuckets.add(b));
+        lv.sellBuckets.forEach(b => z.sellBuckets.add(b));
+        z.wPrice += lv.price * lv.finVol;
+      } else {
+        zones.push({ lo: lv.price, hi: lv.price, buyFin: lv.buyFin,
+          sellFin: lv.sellFin, saldoFin: lv.saldoFin,
+          finVol: lv.finVol, qty: lv.qty, trades: lv.trades,
+          buckets: new Set(lv.buckets),
+          buyBuckets: new Set(lv.buyBuckets),
+          sellBuckets: new Set(lv.sellBuckets),
+          wPrice: lv.price * lv.finVol });
+      }
+    }
+    zones.forEach(z => {
+      z.price = z.finVol ? z.wPrice / z.finVol : (z.lo + z.hi) / 2;
+      z.side = z.saldoFin >= 0 ? 'compra' : 'venda';
+      const same = z.side === 'compra' ? z.buyBuckets : z.sellBuckets;
+      z.persistence = same.size / totalBuckets;
+      z.score = Math.abs(z.saldoFin) * (0.45 + z.persistence);
+      z.pctFin = agg.finVol ? Math.abs(z.saldoFin) / agg.finVol * 100 : 0;
+      delete z.buckets; delete z.buyBuckets; delete z.sellBuckets;
+      delete z.wPrice;
+    });
+    zones.sort((a, b) => b.score - a.score);
+    /* absorção: agressão forte de um lado, preço quase não anda */
+    const buckets = [...agg.buckets.values()]
+      .sort((a, b) => a.startMin - b.startMin);
+    const medFin = buckets.length
+      ? [...buckets].sort((a, b) => a.finVol - b.finVol)
+          [Math.floor(buckets.length / 2)].finVol : 0;
+    const absorption = [];
+    for (const bk of buckets) {
+      if (!bk.finVol || bk.finVol < medFin * 1.3) continue;
+      const imbalance = Math.abs(bk.saldoFin) / bk.finVol;
+      const range = bk.high - bk.low;
+      const move = Math.abs(bk.last - bk.first);
+      if (imbalance >= 0.35 && range > 0 &&
+          move <= Math.max(range * 0.3, bk.last * 0.001)) {
+        const aggressor = bk.saldoFin > 0 ? 'compra' : 'venda';
+        absorption.push({
+          side: aggressor === 'compra' ? 'venda' : 'compra',
+          aggressor, startMin: bk.startMin,
+          price: bk.qty ? bk.vwapFin / bk.qty : bk.last,
+          saldoFin: bk.saldoFin, finVol: bk.finVol,
+          imbalance });
+      }
+    }
+    absorption.sort((a, b) => Math.abs(b.saldoFin) -
+      Math.abs(a.saldoFin));
+    const peak = buckets.reduce((best, bk) =>
+      !best || Math.abs(bk.saldoFin) > Math.abs(best.saldoFin)
+        ? bk : best, null);
+    const brokers = [...agg.brokers.entries()]
+      .map(([code, saldo]) => ({ code, saldo }))
+      .sort((a, b) => b.saldo - a.saldo);
+    return {
+      ticker: agg.ticker, date: agg.date, trades: agg.trades,
+      skipped: agg.skipped, buyQty: agg.buyQty, sellQty: agg.sellQty,
+      unknownQty: agg.unknownQty,
+      saldoQty: agg.buyQty - agg.sellQty, saldoFin: agg.saldoFin,
+      finVol: agg.finVol, firstPrice: agg.firstPrice,
+      lastPrice: agg.lastPrice, high: agg.high, low: agg.low,
+      zones, absorption: absorption.slice(0, 3),
+      peak: peak ? { startMin: peak.startMin,
+        saldoFin: peak.saldoFin, finVol: peak.finVol } : null,
+      topBuyer: brokers[0] || null,
+      topSeller: brokers.length ? brokers[brokers.length - 1] : null,
+      buckets: buckets.map(bk => ({ startMin: bk.startMin,
+        saldoFin: bk.saldoFin, finVol: bk.finVol,
+        trades: bk.trades }))
+    };
+  }
+
+  function parseText(text, ticker) {
+    const agg = createAggregator(ticker);
+    for (const line of String(text).split(/\r?\n/)) agg.feedLine(line);
+    return agg.finish();
+  }
+
+  /* zip mínimo: primeira entrada .txt/.csv (stored ou deflate) */
+  async function unzipFirstText(buf) {
+    const view = new DataView(buf);
+    const bytes = new Uint8Array(buf);
+    let off = 0, found = null;
+    while (off + 30 <= bytes.length &&
+        view.getUint32(off, true) === 0x04034b50) {
+      const method = view.getUint16(off + 8, true);
+      const compSize = view.getUint32(off + 18, true);
+      const nameLen = view.getUint16(off + 26, true);
+      const extraLen = view.getUint16(off + 28, true);
+      const name = new TextDecoder().decode(
+        bytes.subarray(off + 30, off + 30 + nameLen));
+      const dataStart = off + 30 + nameLen + extraLen;
+      if (/\.(txt|csv)$/i.test(name) && compSize > 0) {
+        found = { method, start: dataStart, size: compSize, name };
+        break;
+      }
+      if (!compSize) break;
+      off = dataStart + compSize;
+    }
+    if (!found) throw new Error('zip-sem-txt');
+    const comp = bytes.subarray(found.start, found.start + found.size);
+    if (found.method === 0) return comp;
+    if (found.method === 8 &&
+        typeof DecompressionStream !== 'undefined') {
+      const stream = new Blob([comp]).stream()
+        .pipeThrough(new DecompressionStream('deflate-raw'));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    throw new Error('zip-metodo');
+  }
+
+  /* leitura em fluxo, sem travar: processa em blocos e cede a tela */
+  async function parseFile(file, ticker, onProgress) {
+    let bytes = null;
+    if (/\.zip$/i.test(file.name)) {
+      if (onProgress) onProgress(0.02, 'Abrindo o zip…');
+      bytes = await unzipFirstText(await file.arrayBuffer());
+    }
+    const agg = createAggregator(ticker);
+    const total = bytes ? bytes.length : file.size;
+    let done = 0, buffer = '', lines = 0;
+    const decoder = new TextDecoder('iso-8859-1');
+    const feed = async text => {
+      buffer += text;
+      let idx;
+      while ((idx = buffer.indexOf('\n')) >= 0) {
+        agg.feedLine(buffer.slice(0, idx).replace(/\r$/, ''));
+        buffer = buffer.slice(idx + 1);
+        if (++lines % 30000 === 0) {
+          if (onProgress)
+            onProgress(Math.min(0.99, done / Math.max(1, total)),
+              'Lendo negócios… ' + agg.trades.toLocaleString('pt-BR') +
+              ' do ' + ticker);
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
+    };
+    if (bytes) {
+      const CH = 1 << 20;
+      for (let i = 0; i < bytes.length; i += CH) {
+        done = Math.min(bytes.length, i + CH);
+        await feed(decoder.decode(bytes.subarray(i, done),
+          { stream: true }));
+      }
+    } else if (file.stream) {
+      const reader = file.stream().getReader();
+      for (;;) {
+        const { done: eof, value } = await reader.read();
+        if (eof) break;
+        done += value.length;
+        await feed(decoder.decode(value, { stream: true }));
+      }
+    } else {
+      await feed(decoder.decode(
+        new Uint8Array(await file.arrayBuffer())));
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) agg.feedLine(buffer);
+    if (onProgress) onProgress(1, 'Pronto');
+    return agg.finish();
+  }
+
+  return { createAggregator, parseText, parseFile, unzipFirstText,
+    parseNumber, parseTime, headerMap, detectSep };
+})();
+if (typeof globalThis !== 'undefined') globalThis.B3Core = B3Core;
+
 /* ---------- ferramenta no menu lateral + desenho (protótipo) --- */
 /* cores DIFERENTES da liquidez (verde/rosa) e da estrutura
    (verde/rosa/âmbar): compra ciano elétrico, venda laranja */
@@ -206,6 +564,201 @@ function loadAggressionPrefs() {
     }
   } catch (e) {}
 }
+
+/* ---------- importação B3: estado, rotina e desenho ---------- */
+let aggB3 = null, aggB3Busy = false;
+const B3_PORTAL = 'https://www.b3.com.br/pt_br/market-data-e-indices/' +
+  'servicos-de-dados/market-data/consultas/boletim-diario/' +
+  'boletim-diario-do-mercado/';
+function b3LastImport() {
+  try {
+    return JSON.parse(localStorage.getItem(
+      'grafico-pro:proto-agressao-b3') || 'null');
+  } catch (e) { return null; }
+}
+function b3ExpectedSession() {
+  /* arquivo do pregão anterior sai na manhã seguinte: o mais
+     recente esperado é o último dia útil antes de hoje
+     (feriados não são conhecidos aqui — selo é só um aviso) */
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  do { d.setDate(d.getDate() - 1); }
+  while (d.getDay() === 0 || d.getDay() === 6);
+  return d.toISOString().slice(0, 10);
+}
+function b3IsStale(iso) {
+  return !!iso && iso < b3ExpectedSession();
+}
+const fmtBRL = v => {
+  const a = Math.abs(v);
+  const s = a >= 1e6 ? (a / 1e6).toFixed(1).replace('.', ',') + ' mi'
+    : a >= 1e3 ? (a / 1e3).toFixed(0) + ' mil'
+    : a.toFixed(0);
+  return (v < 0 ? '−R$ ' : 'R$ ') + s;
+};
+const fmtHourMin = startMin =>
+  String(Math.floor(startMin / 60)).padStart(2, '0') + 'h' +
+  String(startMin % 60).padStart(2, '0');
+function b3SummaryHtml(r) {
+  const buy = r.zones.find(z => z.side === 'compra');
+  const sell = r.zones.find(z => z.side === 'venda');
+  const zoneTxt = z => z
+    ? fmt(z.price) + ' · saldo ' + fmtBRL(z.saldoFin) + ' (' +
+      fmt(z.pctFin, 1).replace('.', ',') + '% do financeiro)'
+    : '—';
+  return '<b>' + r.ticker + ' · pregão ' +
+    (r.date ? r.date.br : '?') + '</b> · ' +
+    r.trades.toLocaleString('pt-BR') + ' negócios reais<br>' +
+    'Saldo estimado: <b>' + fmtBRL(r.saldoFin) + '</b> · ' +
+    'financeiro ' + fmtBRL(r.finVol) + '<br>' +
+    '<span class="agg-buy">Maior zona compradora:</span> ' +
+    zoneTxt(buy) + '<br>' +
+    '<span class="agg-sell">Maior zona vendedora:</span> ' +
+    zoneTxt(sell) + '<br>' +
+    (r.peak ? 'Maior agressão: ' + fmtHourMin(r.peak.startMin) +
+      '–' + fmtHourMin(r.peak.startMin + 15) + ' · saldo ' +
+      fmtBRL(r.peak.saldoFin) + '<br>' : '') +
+    (r.topBuyer && r.topBuyer.saldo > 0
+      ? 'Corretora mais compradora: cód. ' + r.topBuyer.code +
+        ' (+' + fmt(r.topBuyer.saldo, 0) + ' ações) · ' +
+        'mais vendedora: cód. ' + r.topSeller.code + ' (' +
+        fmt(r.topSeller.saldo, 0) + ')<br>' : '') +
+    '<span style="color:var(--mut)">Lado do agressor estimado ' +
+    'pela tick rule — o arquivo da B3 não traz esse campo. ' +
+    'Zonas ranqueadas por saldo financeiro × persistência.</span>';
+}
+async function importB3File(file) {
+  const status = document.getElementById('aggB3Status');
+  const bar = document.getElementById('aggB3Bar');
+  const ticker = String(state.ticker || '').toUpperCase();
+  aggB3Busy = true;
+  if (bar) { bar.hidden = false; bar.value = 0; }
+  try {
+    const r = await B3Core.parseFile(file, ticker, (p, msg) => {
+      if (bar) bar.value = Math.round(p * 100);
+      if (status) status.textContent = msg;
+    });
+    if (!r.trades) {
+      if (status) status.textContent = 'Não achei negócios de ' +
+        ticker + ' nesse arquivo. Confira se baixou o arquivo ' +
+        'NEGOCIOSAVISTA do pregão certo e se o papel aberto é o ' +
+        'que você quer analisar.';
+      return;
+    }
+    aggB3 = r;
+    try {
+      localStorage.setItem('grafico-pro:proto-agressao-b3',
+        JSON.stringify({ ticker: r.ticker,
+          date: r.date ? r.date.iso : null,
+          importedAt: new Date().toISOString() }));
+    } catch (e) {}
+    if (status) status.innerHTML = b3SummaryHtml(r);
+  } catch (e) {
+    if (status) status.textContent =
+      'Não consegui ler esse arquivo. Baixe o NEGOCIOSAVISTA ' +
+      '(.zip, .txt ou .csv) no portal da B3 e tente de novo — ' +
+      'se o zip não abrir, extraia e importe o .txt.';
+  } finally {
+    aggB3Busy = false;
+    if (bar) bar.hidden = true;
+    syncAggressionPanel(aggResult ? aggResult.events.length : null);
+    draw();
+  }
+}
+function b3RoutineHtml() {
+  const last = b3LastImport();
+  const exp = b3ExpectedSession().split('-');
+  const expectedName = exp[2] + '-' + exp[1] + '-' + exp[0];
+  const stale = last && b3IsStale(last.date);
+  return '<div class="agg-row" style="margin-top:8px">' +
+    '<a class="agg-import-btn" href="' + B3_PORTAL +
+    '" target="_blank" rel="noopener" ' +
+    'style="text-decoration:none">↗ Abrir portal da B3 (' +
+    expectedName + ')</a>' +
+    '<label class="agg-import-btn">📥 Importar arquivo da B3' +
+    '<input id="aggB3Import" type="file" ' +
+    'accept=".zip,.txt,.csv,text/plain,text/csv" hidden></label>' +
+    (aggB3 ? '<button type="button" id="aggB3Clear" ' +
+      'class="agg-clear">Limpar</button>' : '') + '</div>' +
+    '<progress id="aggB3Bar" max="100" value="0" hidden ' +
+    'style="width:100%;height:8px;margin-top:6px"></progress>' +
+    '<div id="aggB3Status" style="margin-top:6px">' +
+    (aggB3 ? b3SummaryHtml(aggB3)
+      : last ? 'Última importação: ' + last.ticker + ' · pregão ' +
+          (last.date ? last.date.split('-').reverse().join('/') : '?') +
+          (stale ? ' — <b>arquivo desatualizado</b>, já deve haver ' +
+            'pregão mais recente.' : '.')
+        : 'Nenhum arquivo importado ainda.') + '</div>' +
+    '<p style="margin:8px 0 0;color:var(--mut)">O download é ' +
+    'manual por regra da B3; o resto a aplicação faz sozinha.</p>' +
+    '<ol class="agg-steps">' +
+    '<li>Toque em <b>Abrir portal da B3</b> e baixe o arquivo ' +
+    '<b>' + expectedName + '_NEGOCIOSAVISTA</b> (Dados Públicos / ' +
+    'Boletim Diário). Ele sai na manhã do dia seguinte.</li>' +
+    '<li>Volte aqui e toque em <b>Importar arquivo da B3</b> ' +
+    '(ou arraste o .zip para este painel). Tudo é lido só ' +
+    'neste aparelho.</li>' +
+    '<li>Confira as zonas ciano/laranja e o resumo acima. ' +
+    'Rotina: baixar → importar → conferir zonas.</li></ol>';
+}
+function drawB3Zones(col, light, blockH, labels) {
+  const cap = { enxuta: 2, normal: 3, completa: 4 }
+    [state.aggression.density] || 2;
+  const kept = [];
+  ['compra', 'venda'].forEach(side => {
+    kept.push(...aggB3.zones.filter(z => z.side === side)
+      .slice(0, cap));
+  });
+  const liq = (window.__liquidityInfo || {}).levels || [];
+  const struct = (window.__structureInfo || {}).events || [];
+  const confluent = price =>
+    liq.some(l => Math.abs(l.price - price) / price < 0.003) ||
+    struct.some(e => Math.abs(e.level - price) / price < 0.003);
+  let count = 0;
+  kept.forEach(z => {
+    const y = geom.Y(z.price);
+    if (y < -40 || y > geom.priceH + 40) return;
+    count++;
+    const color = col[z.side];
+    const conf = confluent(z.price);
+    const top = z.side === 'compra' ? y - blockH : y;
+    ctx.globalAlpha = 0.10 + Math.min(0.14, z.persistence * 0.16);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(0, top, geom.plotW, blockH, 5);
+    else ctx.rect(0, top, geom.plotW, blockH);
+    ctx.fill();
+    ctx.globalAlpha = conf ? 1 : 0.8;
+    ctx.strokeStyle = color; ctx.lineWidth = conf ? 2 : 1.3;
+    ctx.beginPath(); ctx.moveTo(0, Math.round(y) + 0.5);
+    ctx.lineTo(geom.plotW, Math.round(y) + 0.5); ctx.stroke();
+    labels.push({ y, top, color,
+      text: (conf ? '◆ ' : '') + 'B3 ' + z.side + ' · ' +
+        fmt(z.price) + ' · saldo ' + fmtBRL(z.saldoFin) + ' · ' +
+        fmt(z.pctFin, 1).replace('.', ',') + '%' });
+  });
+  aggB3.absorption.slice(0, 2).forEach(ab => {
+    const y = geom.Y(ab.price);
+    if (y < -40 || y > geom.priceH + 40) return;
+    count++;
+    const color = col[ab.side];
+    const top = ab.side === 'compra' ? y - blockH : y;
+    ctx.globalAlpha = 0.07; ctx.fillStyle = color;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(0, top, geom.plotW, blockH, 5);
+    else ctx.rect(0, top, geom.plotW, blockH);
+    ctx.fill();
+    ctx.globalAlpha = 0.6; ctx.strokeStyle = color; ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(0, Math.round(y) + 0.5);
+    ctx.lineTo(geom.plotW, Math.round(y) + 0.5); ctx.stroke();
+    ctx.setLineDash([]);
+    labels.push({ y, top, color,
+      text: 'Absorção B3 ' + ab.side + ' · ' + fmt(ab.price) +
+        ' · ' + fmtHourMin(ab.startMin) });
+  });
+  return count;
+}
+
 function aggressionStyle() {
   if (document.getElementById('aggStyle')) return;
   const st = document.createElement('style');
@@ -242,6 +795,11 @@ function aggressionStyle() {
     '#aggPanel .agg-seg button{border:0;background:transparent;' +
     'color:var(--mut);font:600 11px Inter,sans-serif;padding:0 10px;' +
     'min-height:30px;cursor:pointer}' +
+    '#aggPanel .agg-import-btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid #22D3EE;border-radius:999px;color:#22D3EE;font-weight:700;cursor:pointer}' +
+    '#aggPanel .agg-clear{min-height:44px;border:0;background:none;color:var(--mut);cursor:pointer;text-decoration:underline}' +
+    '#aggPanel .agg-steps{margin:8px 0 0;padding-left:18px;color:var(--mut)}' +
+    '#aggPanel .agg-steps li{margin:3px 0}' +
+    '#aggPanel a{color:#22D3EE}' +
     '#aggPanel .agg-seg button.on{color:#22D3EE;' +
     'box-shadow:inset 0 -2px 0 #22D3EE}' +
     '@media(max-width:900px){' +
@@ -281,6 +839,7 @@ function aggressionPanel() {
       '<button type="button" data-agg-density="' + d + '">' +
       d[0].toUpperCase() + d.slice(1) + '</button>').join('') +
     '</span></div>' +
+    '<div id="aggB3Box"></div>' +
     '<div class="agg-row" style="margin-top:8px">' +
     '<span id="aggBridgeInfo">Ponte Profit: procurando em ' +
     '127.0.0.1:8766…</span>' +
@@ -289,6 +848,17 @@ function aggressionPanel() {
     'accept="application/json" hidden></label></div></div>';
   const wrap = document.getElementById('wrap');
   if (wrap) wrap.appendChild(panel);
+  panel.addEventListener('dragover', e => {
+    e.preventDefault(); panel.style.outline = '2px dashed #22D3EE';
+  });
+  panel.addEventListener('dragleave', () => {
+    panel.style.outline = '';
+  });
+  panel.addEventListener('drop', e => {
+    e.preventDefault(); panel.style.outline = '';
+    const f = e.dataTransfer && e.dataTransfer.files[0];
+    if (f) { aggPanelOpen = true; importB3File(f); }
+  });
   panel.querySelector('#aggPanelHead').onclick = () => {
     aggPanelOpen = !aggPanelOpen; syncAggressionPanel();
   };
@@ -331,8 +901,32 @@ function syncAggressionPanel(count) {
   if (c && count != null) c.textContent = '· ' + count;
   const entry = typeof state !== 'undefined' ? aggBridgeEntry() : null;
   const seal = document.getElementById('aggSeal');
-  if (seal) seal.textContent = entry
-    ? '· Agressão real · Profit' : '· inferência';
+  const b3on = aggB3 && aggB3.ticker ===
+    String(state.ticker || '').toUpperCase();
+  if (seal) seal.textContent = b3on
+    ? '· Negócios reais B3 · ' + (aggB3.date ? aggB3.date.br : '') +
+      (b3IsStale(aggB3.date && aggB3.date.iso)
+        ? ' · desatualizado' : '')
+    : entry ? '· Agressão real · Profit' : '· inferência';
+  const b3box = document.getElementById('aggB3Box');
+  if (b3box && !aggB3Busy) {
+    const key = (aggB3 ? aggB3.ticker + aggB3.trades : 'none') +
+      '|' + JSON.stringify(b3LastImport());
+    if (b3box.dataset.key !== key) {
+      b3box.dataset.key = key;
+      b3box.innerHTML = b3RoutineHtml();
+      const inp = b3box.querySelector('#aggB3Import');
+      if (inp) inp.onchange = () => {
+        if (inp.files[0]) importB3File(inp.files[0]);
+      };
+      const clr = b3box.querySelector('#aggB3Clear');
+      if (clr) clr.onclick = () => {
+        aggB3 = null; b3box.dataset.key = '';
+        syncAggressionPanel(aggResult ? aggResult.events.length : null);
+        draw();
+      };
+    }
+  }
   const info = document.getElementById('aggBridgeInfo');
   if (info) info.textContent = entry
     ? 'Ponte Profit conectada: compra ' + fmt(entry.agressao_compra, 0) +
@@ -422,7 +1016,12 @@ function drawAggression() {
     saldo: bridge.saldo, ultimo: bridge.ultimo } : null;
   const light = themeDerived().light;
   const col = light ? AGG_COLORS.light : AGG_COLORS.dark;
-  const visible = bridge ? [] : res.events.filter(ev => {
+  const b3on = aggB3 && aggB3.ticker ===
+    String(state.ticker || '').toUpperCase();
+  info.b3 = b3on ? { date: aggB3.date, trades: aggB3.trades,
+    saldoFin: aggB3.saldoFin, zones: aggB3.zones.length,
+    stale: b3IsStale(aggB3.date && aggB3.date.iso) } : null;
+  const visible = (bridge || b3on) ? [] : res.events.filter(ev => {
     const y = geom.Y(ev.price);
     return ev.idx >= geom.start - 2 && ev.idx < geom.end + 2 &&
       y > -40 && y < geom.priceH + 40;
@@ -472,6 +1071,7 @@ function drawAggression() {
         ' · ' + fmt(ev.price) + ' · vol ' +
         fmt(ev.relVol, 1).replace('.', ',') + 'x' });
   });
+  if (b3on) info.count = drawB3Zones(col, light, blockH, labels);
   ctx.font = '600 9.5px Inter,sans-serif';
   labels.sort((a, b) => a.y - b.y);
   let prevBottom = -Infinity;
