@@ -34,8 +34,6 @@ function setRightModule(mod,opts){
   if(rb){rb.classList.toggle('on',isRadar);rb.setAttribute('aria-pressed',String(isRadar));}
   const nb=$('newsTopBtn');
   if(nb){nb.classList.toggle('on',isNews);nb.setAttribute('aria-pressed',String(isNews));}
-  const pb=$('posTopBtn');
-  if(pb){pb.classList.toggle('on',isPos);pb.setAttribute('aria-pressed',String(isPos));}
   if(opts.show!==false){
     document.body.classList.remove('no-panels');
     const cb=$('componentsBtn');if(cb)cb.setAttribute('aria-pressed','true');

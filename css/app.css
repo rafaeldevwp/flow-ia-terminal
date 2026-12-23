@@ -839,7 +839,6 @@ body.news-full #rightPanel{flex:1 1 auto}
 
 /* ---------- Posições manuais ---------- */
 #rpPosicoes[hidden]{display:none}
-#posTopBtn.on{color:var(--acc);border-color:var(--acc)}
 .pos-actions{display:flex;gap:6px;margin:8px 0}
 .pos-actions button,.pos-card-actions button,.pos-open-btn{min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--txt);font:700 12px Inter,sans-serif;cursor:pointer;padding:0 12px}
 .pos-actions .pos-primary,.pos-form-actions .pos-primary,.pos-card-actions .pos-primary{background:#0B4F8A;border-color:var(--acc);color:#fff}
@@ -897,7 +896,6 @@ body.news-full #rightPanel{flex:1 1 auto}
   body[data-mobile="posicoes"] #rightPanel{display:flex}
   body[data-mobile="posicoes"] #chartcol{display:none}
   #mobileTabs button{font-size:11px;padding:0 1px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #posTopBtn{order:6;min-height:48px;padding:0 14px;font-size:14px}
   .pos-actions button,.pos-card-actions button{min-height:50px;font-size:13.5px}
   .pos-field input,.pos-close-form input{height:52px;font-size:16px}
   .pos-side button{min-height:52px;font-size:15px}

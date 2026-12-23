@@ -94,14 +94,14 @@ test('Posições: cotação de candles intradiário + fechamento anterior', () =
     'sem candle não inventa preço');
 });
 
-test('Posições UI: módulo, mobile, formulário, gráfico e cache v13', () => {
+test('Posições UI: módulo, mobile, formulário, gráfico e cache v14', () => {
   const index = read('index.html');
   const css = read('css/app.css');
   const boot = read('js/modules/12-radar-boot.js');
   const render = read('js/modules/04-drawings-render.js');
   const inter = read('js/modules/05-interaction.js');
   const data = read('js/modules/03-data-live.js');
-  for (const m of ['id="rpPosicoes"', 'id="posTopBtn"',
+  for (const m of ['id="rpPosicoes"', 'id="posOpenFromBoleta"',
     'data-mobile-tab="posicoes"', 'id="posForm"', 'id="posTicker"',
     'list="posTickerList"', 'data-pos-side="long"',
     'data-pos-side="short"', 'id="posQty"', 'id="posAvg"',
@@ -111,6 +111,10 @@ test('Posições UI: módulo, mobile, formulário, gráfico e cache v13', () => 
     'só neste aparelho', 'delay ~15 min',
     'js/modules/15-posicoes.js'])
     assert.ok(index.includes(m), 'index faltando: ' + m);
+  assert.ok(!index.includes('id="posTopBtn"'),
+    'sem botão Posições no cabeçalho superior');
+  assert.ok(!src.includes('posTopBtn') && !boot.includes('posTopBtn'),
+    'sem código morto do botão do cabeçalho');
   for (const m of ["id:'posicoes'", "setRightModule('posicoes')",
     "t==='posicoes'", 'bindPositionsModule()',
     "savedMod==='posicoes'", "_qm==='posicoes'"])
@@ -134,6 +138,6 @@ test('Posições UI: módulo, mobile, formulário, gráfico e cache v13', () => 
     '.pos-field input,.pos-close-form input{height:52px;font-size:16px}'])
     assert.ok(css.includes(m), 'css faltando: ' + m);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v13/);
+  assert.match(sw, /flow-ia-terminal-v14/);
   assert.ok(sw.includes('js/modules/15-posicoes.js'), 'sw shell módulo');
 });

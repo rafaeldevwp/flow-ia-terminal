@@ -499,9 +499,6 @@ function renderPositionsModule(){
     toggle.setAttribute('aria-pressed',String(positionsState.store.showLines));
     toggle.textContent=positionsState.store.showLines?'👁 Linhas':'🚫 Linhas';
   }
-  const top=$('posTopBtn');
-  if(top){const on=state.rpModule==='posicoes';
-    top.classList.toggle('on',on);top.setAttribute('aria-pressed',String(on));}
 }
 function renderPositionBoletaSummary(){
   loadPositions();
@@ -694,9 +691,6 @@ function bindPositionsModule(){
   if(toggle)toggle.onclick=()=>{
     positionsState.store.showLines=!positionsState.store.showLines;
     savePositions();renderPositionsModule();draw();};
-  const top=$('posTopBtn');
-  if(top)top.onclick=()=>setRightModule(
-    state.rpModule==='posicoes'?'ordens':'posicoes');
   const fromBoleta=$('posOpenFromBoleta');
   if(fromBoleta)fromBoleta.onclick=()=>openPositionsModule();
   const list=$('posList');

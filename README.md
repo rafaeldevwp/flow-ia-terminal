@@ -228,8 +228,8 @@ com cache local, botão atualizar e erro com tentar novamente.
 
 ## Posições manuais
 
-Módulo **💼 Posições** no bloco direito (botão no cabeçalho, menu
-**+ Adicionar**, aba **Posições** no celular e resumo na boleta):
+Módulo **💼 Posições** no bloco direito (menu **+ Adicionar**, aba
+**Posições** no celular e resumo na boleta):
 cadastro manual de uma compra/venda já feita — ativo com autocomplete,
 Comprado/Vendido, quantidade, preço médio, data/hora opcional, stop,
 alvo e custos opcionais. Lista aberta/encerrada persistente **só neste

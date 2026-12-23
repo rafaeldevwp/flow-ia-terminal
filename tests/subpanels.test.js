@@ -104,5 +104,5 @@ test('UI: divisória grande, barra da área, botões e rolagem', () => {
                    'cursor:ns-resize'])
     assert.ok(css.includes(m), 'css faltando: ' + m);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v13/);
+  assert.match(sw, /flow-ia-terminal-v14/);
 });
