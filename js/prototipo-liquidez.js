@@ -99,7 +99,7 @@ const LiquidityCore = (() => {
   function compute(bars, opts) {
     opts = opts || {};
     const tf = opts.tf || '60m';
-    const cap = { enxuta: 3, normal: 4, completa: 6 }[opts.density] || 4;
+    const cap = { enxuta: 2, normal: 3, completa: 4 }[opts.density] || 2;
     if (!bars || bars.length < 30) return { levels: [], atr: 0, tol: 0 };
     const n = bars.length;
     const window = Math.min(n, opts.window || 240);
@@ -166,9 +166,17 @@ const LiquidityCore = (() => {
         .filter(c => side === 'compra'
           ? c.price >= last - 0.25 * a : c.price <= last + 0.25 * a)
         .filter(c => c.distAtr <= 8)
-        .sort((x, y) => y.score - x.score)
-        .slice(0, cap);
-      levels.push(...kept);
+        .sort((x, y) => y.score - x.score);
+      /* sem empilhar níveis colados: separação mínima entre marcas
+         do mesmo lado, senão vira poluição visual */
+      const spaced = [];
+      for (const c of kept) {
+        if (spaced.length >= cap) break;
+        if (spaced.some(k => Math.abs(k.price - c.price) < 1.2 * a))
+          continue;
+        spaced.push(c);
+      }
+      levels.push(...spaced);
     });
     levels.sort((x, y) => y.price - x.price);
     return { levels, atr: a, tol, window, cap };
@@ -178,78 +186,77 @@ const LiquidityCore = (() => {
 })();
 if (typeof globalThis !== 'undefined') globalThis.LiquidityCore = LiquidityCore;
 
-/* ---------- protótipo no navegador ---------- */
+/* ---------- protótipo no navegador ----------
+   Ferramenta no menu lateral (trilho de ferramentas), padrão enxuto:
+   poucas marcas, bloco de liquidez alto e translúcido, etiqueta curta
+   e painel recolhido. buildControls() reconstrói o trilho a cada
+   interação, então o botão é reinserido após cada reconstrução. */
 if (typeof document !== 'undefined' && typeof state !== 'undefined') {
-  const liq = { on: true, density: 'normal', cacheKey: '', result: null,
-    panelOpen: true };
+  const liq = { on: true, density: 'enxuta', cacheKey: '', result: null,
+    panelOpen: false };
   const COLORS = {
     dark: { compra: '#22C55E', venda: '#FB7185', swept: '#94A3B8' },
     light: { compra: '#15803D', venda: '#BE123C', swept: '#64748B' } };
+  const DROP = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path d="M12 3.5c2.8 3.6 5.5 7.1 5.5 10.3a5.5 5.5 0 1 1-11 0' +
+    'C6.5 10.6 9.2 7.1 12 3.5z"/></svg>';
 
   const style = document.createElement('style');
   style.textContent = `
-    #liqBtn{flex:0 0 auto;min-height:32px;padding:0 7px;border:0;
-      background:transparent;color:var(--mut);font:600 12.5px Inter,sans-serif;
-      cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
-    #liqBtn:hover{color:var(--txt)}
-    #liqBtn.on{color:var(--acc);box-shadow:inset 0 -2px 0 var(--acc)}
-    #liqBtn .liq-dot{width:7px;height:7px;border-radius:50%;
-      background:currentColor;opacity:.35}
-    #liqBtn.on .liq-dot{opacity:1}
+    #liqRailBtn{position:relative}
+    #liqRailBtn.on{color:#38BDF8}
+    #liqRailBtn .liq-state{position:absolute;right:3px;top:3px;width:6px;
+      height:6px;border-radius:50%;background:#38BDF8;opacity:0}
+    #liqRailBtn.on .liq-state{opacity:1}
     #liqPanel{position:absolute;left:10px;bottom:10px;z-index:6;
-      max-width:min(320px,calc(100% - 20px));padding:10px 12px;
-      border-radius:14px;border:1px solid var(--line);
-      background:color-mix(in srgb,var(--panel) 88%,transparent);
+      max-width:min(300px,calc(100% - 20px));border-radius:12px;
+      border:1px solid var(--line);
+      background:color-mix(in srgb,var(--panel) 86%,transparent);
       backdrop-filter:blur(8px);color:var(--txt);
-      font:400 12px/1.5 Inter,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25)}
-    #liqPanel h3{margin:0 24px 4px 0;font-size:12.5px;font-weight:700}
-    #liqPanel p{margin:0 0 6px;color:var(--mut)}
-    #liqPanel .liq-buy{color:#22C55E;font-weight:700}
-    #liqPanel .liq-sell{color:#FB7185;font-weight:700}
+      font:400 11.5px/1.5 Inter,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+    #liqPanelHead{display:flex;align-items:center;gap:7px;width:100%;
+      border:0;background:none;color:var(--txt);cursor:pointer;
+      font:600 11.5px Inter,sans-serif;padding:0 12px;min-height:34px;
+      text-align:left}
+    #liqPanelHead .liq-chev{margin-left:auto;color:var(--mut);font-size:13px}
+    #liqPanelHead .liq-buy{color:#22C55E}
+    #liqPanelHead .liq-sell{color:#FB7185}
+    #liqPanelBody{padding:0 12px 10px}
+    #liqPanelBody p{margin:0 0 8px;color:var(--mut)}
+    #liqPanelBody .liq-buy{color:#22C55E;font-weight:700}
+    #liqPanelBody .liq-sell{color:#FB7185;font-weight:700}
     #liqPanel .liq-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
     #liqPanel .liq-seg{display:inline-flex;border:1px solid var(--line);
       border-radius:999px;overflow:hidden}
     #liqPanel .liq-seg button{border:0;background:transparent;color:var(--mut);
-      font:600 11.5px Inter,sans-serif;padding:0 10px;min-height:32px;cursor:pointer}
+      font:600 11px Inter,sans-serif;padding:0 10px;min-height:30px;cursor:pointer}
     #liqPanel .liq-seg button.on{color:var(--acc);
       box-shadow:inset 0 -2px 0 var(--acc)}
-    #liqPanelClose{position:absolute;top:4px;right:6px;border:0;background:none;
-      color:var(--mut);font-size:15px;cursor:pointer;min-width:32px;min-height:32px}
     @media(max-width:900px){
-      /* barra do topo já cheia no celular: chip flutuante no gráfico */
-      #liqBtn{position:absolute;bottom:8px;right:8px;z-index:7;
-        min-height:44px;padding:0 12px;font-size:13px;border-radius:999px;
-        border:1px solid var(--line);
-        background:color-mix(in srgb,var(--panel) 88%,transparent);
-        backdrop-filter:blur(8px)}
-      #liqBtn .liq-dot{display:none}
-      #liqPanel{left:54px;right:8px;bottom:60px;max-width:none}
+      #liqRailBtn{width:40px;height:44px;min-height:44px}
+      #liqPanel{left:62px;right:8px;bottom:8px;max-width:none}
+      #liqPanelHead{min-height:44px}
       #liqPanel .liq-seg button{min-height:40px;padding:0 12px}
     }`;
   document.head.appendChild(style);
 
-  const btn = document.createElement('button');
-  btn.id = 'liqBtn';
-  btn.type = 'button';
-  btn.innerHTML = '<span class="liq-dot" aria-hidden="true"></span>' +
-    '💧 <span class="btn-txt">Liquidez</span>';
-  btn.title = 'Pontos de liquidez de compra e venda (protótipo)';
-  btn.setAttribute('aria-label', 'Pontos de liquidez de compra e venda');
-  btn.setAttribute('aria-pressed', 'true');
-  btn.classList.add('on');
-
   const panel = document.createElement('div');
   panel.id = 'liqPanel';
   panel.innerHTML =
-    '<button id="liqPanelClose" aria-label="Fechar legenda da liquidez">✕</button>' +
-    '<h3>💧 Liquidez <span style="color:var(--mut);font-weight:600">' +
-    '(protótipo)</span></h3>' +
+    '<button id="liqPanelHead" aria-expanded="false" ' +
+    'aria-label="Legenda da liquidez">' +
+    '<span>💧 Liquidez</span>' +
+    '<span class="liq-buy">compra ↑</span>' +
+    '<span class="liq-sell">venda ↓</span>' +
+    '<span id="liqCount" style="color:var(--mut);font-weight:400"></span>' +
+    '<span class="liq-chev" aria-hidden="true">⌄</span></button>' +
+    '<div id="liqPanelBody" hidden>' +
     '<p><span class="liq-buy">Compra</span> acima dos topos: stops de ' +
     'vendidos e rompimento de comprados. ' +
     '<span class="liq-sell">Venda</span> abaixo dos fundos: stops de ' +
-    'comprados. Marca topos/fundos iguais, pivôs confirmados e ' +
-    'máx./mín. do pregão anterior. Cinza tracejado = já varrida. ' +
-    'Leitura de onde stops tendem a ficar — não é garantia.</p>' +
+    'comprados. Bloco maior = zona onde a liquidez tende a estar; ' +
+    'cinza = já varrida. Leitura de onde stops tendem a ficar — ' +
+    'não é garantia.</p>' +
     '<div class="liq-row"><span style="color:var(--mut)">Densidade</span>' +
     '<span class="liq-seg" role="group" aria-label="Densidade das marcas">' +
     ['enxuta', 'normal', 'completa'].map(d =>
@@ -257,48 +264,64 @@ if (typeof document !== 'undefined' && typeof state !== 'undefined') {
       (d === liq.density ? ' class="on" aria-pressed="true"' :
         ' aria-pressed="false"') + '>' +
       d[0].toUpperCase() + d.slice(1) + '</button>').join('') +
-    '</span><span id="liqCount" style="color:var(--mut)"></span></div>';
-
-  function mount() {
-    const row2 = document.querySelector('#chartHead .row2');
-    const ind = document.getElementById('indTopBtn');
-    const wrapEl = document.getElementById('wrap');
-    if (window.innerWidth <= 900 && wrapEl) {
-      if (btn.parentNode !== wrapEl) wrapEl.appendChild(btn);
-    } else if (row2 && btn.parentNode !== row2) {
-      row2.insertBefore(btn, ind || null);
-    }
-    const wrap = document.getElementById('wrap');
-    if (wrap && !document.getElementById('liqPanel')) wrap.appendChild(panel);
-  }
-  window.addEventListener('resize', mount);
+    '</span></div></div>';
 
   function refreshPanel(count) {
-    panel.hidden = !liq.on || !liq.panelOpen;
+    panel.hidden = !liq.on;
+    const head = panel.querySelector('#liqPanelHead');
+    head.setAttribute('aria-expanded', String(liq.panelOpen));
+    panel.querySelector('#liqPanelBody').hidden = !liq.panelOpen;
+    panel.querySelector('.liq-chev').textContent = liq.panelOpen ? '⌃' : '⌄';
     const c = document.getElementById('liqCount');
-    if (c) c.textContent = count == null ? '' : count + ' marcas';
+    if (c && count != null) c.textContent = '· ' + count;
     panel.querySelectorAll('[data-liq-density]').forEach(b => {
       const on = b.dataset.liqDensity === liq.density;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
     });
+    const btn = document.getElementById('liqRailBtn');
+    if (btn) {
+      btn.classList.toggle('on', liq.on);
+      btn.setAttribute('aria-pressed', String(liq.on));
+    }
   }
-
-  btn.onclick = () => {
-    liq.on = !liq.on;
-    btn.classList.toggle('on', liq.on);
-    btn.setAttribute('aria-pressed', String(liq.on));
-    if (liq.on) liq.panelOpen = true;
-    refreshPanel(liq.result ? liq.result.levels.length : null);
-    draw();
-  };
-  panel.querySelector('#liqPanelClose').onclick = () => {
-    liq.panelOpen = false; refreshPanel(null);
+  panel.querySelector('#liqPanelHead').onclick = () => {
+    liq.panelOpen = !liq.panelOpen; refreshPanel(null);
   };
   panel.querySelectorAll('[data-liq-density]').forEach(b => {
-    b.onclick = () => { liq.density = b.dataset.liqDensity; liq.cacheKey = '';
-      refreshPanel(null); draw(); };
+    b.onclick = () => { liq.density = b.dataset.liqDensity;
+      liq.cacheKey = ''; refreshPanel(null); draw(); };
   });
+
+  /* botão no menu lateral, junto das outras ferramentas de estudo */
+  function mountRailButton() {
+    const rail = document.getElementById('toolrail');
+    if (!rail || document.getElementById('liqRailBtn')) return;
+    const wrapBtn = document.createElement('div');
+    wrapBtn.className = 'railbtn-wrap';
+    wrapBtn.innerHTML =
+      '<button class="toolbtn' + (liq.on ? ' on' : '') + '" id="liqRailBtn" ' +
+      'title="Liquidez — pontos de compra e venda (protótipo)" ' +
+      'aria-label="Liquidez — pontos de compra e venda" ' +
+      'aria-pressed="' + liq.on + '">' + DROP +
+      '<span class="liq-state" aria-hidden="true"></span>' +
+      '<span class="tlabel">Liquidez</span></button>';
+    const ind = document.getElementById('indBtn');
+    const anchor = ind ? ind.closest('.railbtn-wrap') : null;
+    if (anchor) rail.insertBefore(wrapBtn, anchor);
+    else rail.appendChild(wrapBtn);
+    wrapBtn.querySelector('#liqRailBtn').onclick = e => {
+      e.stopPropagation();
+      liq.on = !liq.on;
+      refreshPanel(liq.result ? liq.result.levels.length : null);
+      draw();
+    };
+  }
+  function mountPanel() {
+    const wrap = document.getElementById('wrap');
+    if (wrap && !document.getElementById('liqPanel'))
+      wrap.appendChild(panel);
+  }
 
   function result() {
     const bars = state.bars;
@@ -316,7 +339,9 @@ if (typeof document !== 'undefined' && typeof state !== 'undefined') {
   }
 
   function drawLiquidity() {
-    const info = { on: liq.on, density: liq.density, count: 0, levels: [] };
+    const info = { on: liq.on, density: liq.density, count: 0,
+      levels: [], rail: !!document.getElementById('liqRailBtn'),
+      blockH: 0 };
     window.__liquidityInfo = info;
     if (!liq.on || !geom || !state.bars.length) return;
     const res = result();
@@ -324,90 +349,91 @@ if (typeof document !== 'undefined' && typeof state !== 'undefined') {
     const col = light ? COLORS.light : COLORS.dark;
     const visible = res.levels.filter(lv => {
       const y = geom.Y(lv.price);
-      return y > -24 && y < geom.priceH + 24;
+      return y > -40 && y < geom.priceH + 40;
     });
     info.count = visible.length;
     info.levels = visible.map(lv => ({ side: lv.side, price: lv.price,
       touches: lv.touches, strength: lv.strength, state: lv.state,
       distPct: +lv.distPct.toFixed(2), source: lv.source }));
 
+    /* bloco de liquidez MAIOR: faixa alta ao redor do nível
+       (~0,75 ATR, entre 26 e 42px), translúcida para não cobrir
+       os candles, curta: do toque mais recente até a borda */
+    const atrPx = Math.abs(geom.Y(res.atr) - geom.Y(0)) || 24;
+    const blockH = Math.max(26, Math.min(42, atrPx * 0.75));
+    info.blockH = Math.round(blockH);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, geom.plotW, geom.priceH); ctx.clip();
-    const zoneH = Math.max(4, Math.min(16,
-      Math.abs(geom.Y(res.atr * 0.22) - geom.Y(0)) || 6));
     const labels = [];
     visible.forEach(lv => {
       const y = geom.Y(lv.price);
       const swept = lv.state !== 'intacta';
       const color = swept ? col.swept : col[lv.side];
-      const x0 = Math.max(0, geom.X(Math.max(geom.start, lv.firstIdx)));
-      /* zona esmaecida do primeiro toque até a borda direita */
-      ctx.globalAlpha = swept ? 0.05 : 0.09 + lv.strength * 0.025;
+      const minW = Math.min(150, geom.plotW * 0.42);
+      let x0 = geom.X(Math.max(geom.start, lv.lastIdx));
+      x0 = Math.max(0, Math.min(x0, geom.plotW - minW));
+      const top = lv.side === 'compra' ? y - blockH : y;
+      /* bloco */
+      ctx.globalAlpha = swept ? 0.06 : 0.10 + lv.strength * 0.03;
       ctx.fillStyle = color;
-      const zy = lv.side === 'compra' ? y - zoneH : y;
-      ctx.fillRect(x0, zy, geom.plotW - x0, zoneH);
-      /* linha do nível */
-      ctx.globalAlpha = swept ? 0.45 : 0.55 + lv.strength * 0.14;
+      ctx.beginPath();
+      if (ctx.roundRect)
+        ctx.roundRect(x0, top, geom.plotW - x0, blockH, 5);
+      else ctx.rect(x0, top, geom.plotW - x0, blockH);
+      ctx.fill();
+      /* borda do nível, esmaecida */
+      ctx.globalAlpha = swept ? 0.4 : 0.6;
       ctx.strokeStyle = color;
-      ctx.lineWidth = lv.strength === 3 ? 1.6 : 1.1;
-      ctx.setLineDash(swept ? [3, 5] : [7, 5]);
+      ctx.lineWidth = 1;
+      ctx.setLineDash(swept ? [3, 5] : []);
       ctx.beginPath();
       ctx.moveTo(x0, Math.round(y) + 0.5);
       ctx.lineTo(geom.plotW, Math.round(y) + 0.5);
       ctx.stroke();
       ctx.setLineDash([]);
-      /* pontinhos nos toques que formaram o nível */
-      ctx.globalAlpha = swept ? 0.5 : 0.9;
-      ctx.fillStyle = color;
-      [lv.firstIdx, lv.lastIdx].forEach(i => {
-        if (i < geom.start || i >= geom.end) return;
-        ctx.beginPath();
-        ctx.arc(geom.X(i), y, 2.6, 0, Math.PI * 2); ctx.fill();
-      });
-      const dots = '●'.repeat(lv.strength) + '○'.repeat(3 - lv.strength);
       const sign = lv.distPct >= 0 ? '+' : '';
-      labels.push({ lv, y, color, swept,
-        text: 'Liq. ' + lv.side + ' ' + fmt(lv.price) + ' · ' + sign +
-          fmt(lv.distPct, 1) + '% ' + dots +
-          (swept ? ' · ' + lv.state : '') });
+      labels.push({ lv, y, top, color, swept,
+        text: (lv.side === 'compra' ? 'Compra ' : 'Venda ') +
+          fmt(lv.price) + ' · ' + sign + fmt(lv.distPct, 1) + '%' +
+          (swept ? ' · varrida' : '') });
     });
-    /* etiquetas à direita, sem sobreposição */
-    ctx.font = '600 10.5px Inter,sans-serif';
+    /* etiquetas curtas dentro do bloco, à direita, sem sobreposição */
+    ctx.font = '600 9.5px Inter,sans-serif';
     labels.sort((a, b) => a.y - b.y);
     let prevBottom = -Infinity;
     labels.forEach(lb => {
-      lb.w = ctx.measureText(lb.text).width + 14;
-      lb.h = 17;
-      lb.x = Math.max(4, geom.plotW - lb.w - 6);
-      lb.top = Math.max(2, Math.min(geom.priceH - lb.h - 2,
-        lb.y - lb.h / 2, ));
-      if (lb.top < prevBottom + 3) lb.top = prevBottom + 3;
-      if (lb.top + lb.h > geom.priceH - 2) lb.top = geom.priceH - lb.h - 2;
-      prevBottom = lb.top + lb.h;
+      lb.w = ctx.measureText(lb.text).width + 12;
+      lb.h = 15;
+      lb.x = Math.max(4, geom.plotW - lb.w - 5);
+      lb.topL = Math.max(2, Math.min(geom.priceH - lb.h - 2,
+        lb.top + (blockH - lb.h) / 2));
+      if (lb.topL < prevBottom + 3) lb.topL = prevBottom + 3;
+      if (lb.topL + lb.h > geom.priceH - 2)
+        lb.topL = geom.priceH - lb.h - 2;
+      prevBottom = lb.topL + lb.h;
     });
-    /* segunda passada de baixo para cima se estourar */
     for (let i = labels.length - 2; i >= 0; i--) {
-      const maxTop = labels[i + 1].top - labels[i].h - 3;
-      if (labels[i].top > maxTop) labels[i].top = Math.max(2, maxTop);
+      const maxTop = labels[i + 1].topL - labels[i].h - 3;
+      if (labels[i].topL > maxTop) labels[i].topL = Math.max(2, maxTop);
     }
     labels.forEach(lb => {
-      ctx.globalAlpha = lb.swept ? 0.75 : 0.94;
+      ctx.globalAlpha = lb.swept ? 0.7 : 0.9;
       ctx.fillStyle = light ? '#FFFFFF' : '#0B1220';
-      ctx.strokeStyle = lb.color; ctx.lineWidth = 1;
       ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(lb.x, lb.top, lb.w, lb.h, 8);
-      else ctx.rect(lb.x, lb.top, lb.w, lb.h);
-      ctx.fill(); ctx.globalAlpha = lb.swept ? 0.55 : 0.85; ctx.stroke();
+      if (ctx.roundRect) ctx.roundRect(lb.x, lb.topL, lb.w, lb.h, 7);
+      else ctx.rect(lb.x, lb.topL, lb.w, lb.h);
+      ctx.fill();
       ctx.globalAlpha = 1;
       ctx.fillStyle = lb.color;
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(lb.text, lb.x + 7, lb.top + lb.h / 2 + 0.5);
+      ctx.fillText(lb.text, lb.x + 6, lb.topL + lb.h / 2 + 0.5);
     });
     ctx.restore();
   }
 
   function install() {
-    mount();
+    mountPanel();
+    mountRailButton();
     if (window.__liquidityInstalled || typeof draw !== 'function') return;
     window.__liquidityInstalled = true;
     const origDraw = draw;
@@ -415,6 +441,13 @@ if (typeof document !== 'undefined' && typeof state !== 'undefined') {
       origDraw();
       try { drawLiquidity(); } catch (e) { /* nunca quebra o gráfico */ }
     };
+    if (typeof buildControls === 'function') {
+      const origBuild = buildControls;
+      buildControls = function () {
+        origBuild();
+        try { mountRailButton(); refreshPanel(null); } catch (e) {}
+      };
+    }
     refreshPanel(null);
     draw();
   }

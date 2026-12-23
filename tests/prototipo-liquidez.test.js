@@ -79,7 +79,7 @@ test('Liquidez (protótipo): sem look-ahead e teto por densidade', () => {
   const piv = core.pivots(bars, 3, 0);
   assert.ok(piv.every(p => p.idx < bars.length - 3),
     'pivô só confirmado, nunca o último candle');
-  for (const [density, cap] of [['enxuta', 3], ['normal', 4], ['completa', 6]]) {
+  for (const [density, cap] of [['enxuta', 2], ['normal', 3], ['completa', 4]]) {
     const { levels } = core.compute(bars, { tf: '60m', density });
     for (const side of ['compra', 'venda'])
       assert.ok(levels.filter(l => l.side === side).length <= cap,
@@ -97,7 +97,17 @@ test('Liquidez (protótipo): página separada, oficial v25 intocada', () => {
     assert.match(proto, new RegExp('js/modules/' + mod + '\\.js'), mod);
   assert.doesNotMatch(official, /prototipo-liquidez/,
     'oficial não carrega o protótipo');
-  assert.match(js, /Liq\. ' \+ lv\.side/, 'etiqueta Liq. compra/venda');
+  assert.match(js, /'Compra ' : 'Venda '/, 'etiqueta curta Compra/Venda');
   assert.match(js, /não é garantia/, 'legenda honesta no painel');
   assert.match(js, /aria-pressed/, 'botão liga/desliga acessível');
+  /* ferramenta no menu lateral, sem chip flutuante nem barra do topo */
+  assert.match(js, /getElementById\('toolrail'\)/, 'botão no trilho lateral');
+  assert.match(js, /liqRailBtn/, 'botão da ferramenta lateral');
+  assert.doesNotMatch(js, /chip flutuante|chartHead/, 'nada solto no topo');
+  /* padrão enxuto e painel recolhido: menos poluição */
+  assert.match(js, /density: 'enxuta'/, 'padrão enxuto');
+  assert.match(js, /panelOpen: false/, 'painel começa recolhido');
+  /* bloco de liquidez maior */
+  assert.match(js, /blockH = Math\.max\(26, Math\.min\(42/,
+    'bloco alto ao redor do nível');
 });
