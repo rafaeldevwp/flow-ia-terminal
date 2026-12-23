@@ -99,4 +99,92 @@
       obs.observe(newsSummary, { childList: true, subtree: true });
   }
   decorateNewsDays();
+
+  /* linha esmaecida de virada de dia no gráfico: desenhada no mesmo
+     canvas logo após cada redesenho oficial, então acompanha pan/zoom
+     e não captura toque/clique. Intradiário marca o pregão; diário
+     marca a semana e semanal marca o mês, ainda mais sutis. */
+  var SP_FMT = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit',
+    day: '2-digit', weekday: 'short' });
+  function spParts(t) {
+    var o = {};
+    SP_FMT.formatToParts(new Date(t * 1000)).forEach(function (p) {
+      o[p.type] = p.value; });
+    return o;
+  }
+  function boundaryKey(p, tf) {
+    if (tf === '15m' || tf === '30m' || tf === '60m')
+      return p.year + '-' + p.month + '-' + p.day;
+    if (tf === '1wk') return p.year + '-' + p.month;
+    /* diário: segunda-feira da semana */
+    var d = new Date(Date.UTC(+p.year, +p.month - 1, +p.day));
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.toISOString().slice(0, 10);
+  }
+  function drawDayLines() {
+    if (!geom || !state.bars.length) return;
+    var tf = state.tf;
+    if (['15m', '30m', '60m', '1d', '1wk'].indexOf(tf) < 0) return;
+    var intraday = tf !== '1d' && tf !== '1wk';
+    var TD = themeDerived();
+    var bounds = [];
+    var prev = geom.start > 0
+      ? boundaryKey(spParts(state.bars[geom.start - 1].t), tf) : null;
+    for (var i = geom.start; i < geom.end; i++) {
+      var p = spParts(state.bars[i].t), k = boundaryKey(p, tf);
+      if (prev !== null && k !== prev) {
+        var x = geom.X(i) - geom.step / 2;
+        if (x > 0 && x < geom.plotW) bounds.push({ x: x, p: p });
+      }
+      prev = k;
+    }
+    ctx.save();
+    ctx.strokeStyle = TD.dateText;
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = intraday ? 0.34 : 0.18;
+    ctx.beginPath();
+    bounds.forEach(function (b) {
+      var x = Math.round(b.x) + 0.5;
+      ctx.moveTo(x, 0); ctx.lineTo(x, geom.mainH);
+    });
+    ctx.stroke();
+    /* rótulo discreto do dia no topo, só quando há respiro */
+    ctx.fillStyle = TD.dateText;
+    ctx.font = '600 9.5px Inter,sans-serif';
+    ctx.textAlign = 'left';
+    var labels = 0;
+    bounds.forEach(function (b, idx) {
+      var nextX = idx + 1 < bounds.length ? bounds[idx + 1].x : geom.plotW;
+      var prevX = idx > 0 ? bounds[idx - 1].x : 0;
+      if (intraday && Math.min(nextX - b.x, b.x - prevX) < 42) return;
+      if (tf === '1d' && +b.p.day > 7) return;
+      if (tf === '1wk' && (+b.p.month - 1) % 3 !== 0) return;
+      if (b.x > geom.plotW - 34) return;
+      var mon = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul',
+        'ago', 'set', 'out', 'nov', 'dez'][+b.p.month - 1];
+      ctx.globalAlpha = intraday ? 0.62 : 0.45;
+      ctx.fillText(intraday ? (+b.p.day) + ' ' + mon : mon,
+        b.x + 4, 12);
+      labels++;
+    });
+    ctx.restore();
+    window.__protoDayLinesInfo = {
+      tf: tf, lines: bounds.length, labels: labels };
+  }
+  function installDayLines() {
+    if (window.__protoDayLines) return;
+    if (typeof draw !== 'function') return;
+    window.__protoDayLines = true;
+    var origDraw = draw;
+    draw = function () {
+      origDraw();
+      try { drawDayLines(); } catch (e) { /* nunca quebra o gráfico */ }
+    };
+    draw();
+  }
+  if (document.readyState === 'loading')
+    document.addEventListener('DOMContentLoaded', installDayLines);
+  else installDayLines();
+  window.addEventListener('load', installDayLines);
 })();

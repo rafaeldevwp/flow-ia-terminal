@@ -62,6 +62,11 @@ test('Protótipo app: linha esmaecida dividindo os dias nas Notícias', () => {
   assert.match(css, /color-mix\(in srgb,var\(--mut\) 26%,transparent\)/);
   assert.match(js, /function shortDay/);
   assert.match(js, /decorateNewsDays/);
+  /* mesma linha esmaecida na virada de dia do gráfico intradiário */
+  assert.match(js, /function drawDayLines/);
+  assert.match(js, /\['15m', '30m', '60m', '1d', '1wk'\]/);
+  assert.match(js, /globalAlpha = intraday \? 0\.34 : 0\.18/);
+  assert.match(js, /origDraw\(\);\s*\n\s*try \{ drawDayLines/);
   /* só no protótipo: a oficial não carrega a casca */
   assert.doesNotMatch(official, /prototipo-app/);
 });
