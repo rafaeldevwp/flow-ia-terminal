@@ -14,6 +14,40 @@ function pointAt(pos){
   return{t,p,i};
 }
 function idxOfTime(t){let i=state.bars.findIndex(b=>b.t>=t);return i<0?state.bars.length-1:i;}
+/* Tooltip das barras de volume: segue o candle sob mouse/toque, sem
+   capturar eventos (pointer-events:none no CSS) — crosshair e pan
+   continuam funcionando por baixo. */
+function hideVolumeTooltip(){
+  state.volumeHover=null;
+  const el=$('volumeTooltip');if(el)el.hidden=true;
+}
+function updateVolumeTooltip(pos,pointerType){
+  const el=$('volumeTooltip');if(!el)return false;
+  const idx=geom?VolumeTooltip.hit(pos,geom,state.bars,pointerType):null;
+  if(idx==null){hideVolumeTooltip();return false;}
+  const bar=state.bars[idx],inf=VolumeTooltip.info(bar);
+  state.volumeHover={idx,x:pos.x,y:pos.y,pointerType:pointerType||'mouse'};
+  el.innerHTML='<div class="vt-title">Volume · '+state.ticker+' · '+
+    fmtDate(bar.t,state.tf)+'</div>'+
+    '<div class="vt-row"><span>Quantidade negociada</span><b>'+
+      VolumeTooltip.fmtQty(inf.qty)+'</b></div>'+
+    '<div class="vt-row"><span>Volume financeiro (estimado)</span><b>'+
+      VolumeTooltip.fmtMoney(inf.financial)+'</b></div>'+
+    '<div class="vt-row"><span>Quantidade de negócios</span><b>'+
+      (inf.trades==null?'indisponível na fonte':VolumeTooltip.fmtQty(inf.trades))+
+      '</b></div>'+
+    '<div class="vt-note">Financeiro estimado: quantidade × preço típico'+
+      (inf.typical==null?'':' (R$ '+fmt(inf.typical)+')')+
+      '. A fonte (Yahoo, delay ~15 min) não traz nº de negócios.</div>';
+  el.hidden=false;
+  const w=el.offsetWidth,h=el.offsetHeight;
+  let left=pos.x+14,top=pos.y-h-14;
+  if(left+w>W-8)left=pos.x-w-14;
+  if(top<8)top=pos.y+16;
+  el.style.left=Math.max(8,Math.min(left,Math.max(8,W-w-8)))+'px';
+  el.style.top=Math.max(8,Math.min(top,Math.max(8,H-h-8)))+'px';
+  return true;
+}
 function distSeg(pos,a,b){const dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy;
   let t=L2?((pos.x-a.x)*dx+(pos.y-a.y)*dy)/L2:0;t=Math.max(0,Math.min(1,t));
   return Math.hypot(pos.x-(a.x+t*dx),pos.y-(a.y+t*dy));}
@@ -220,7 +254,9 @@ cv.addEventListener('pointerdown',e=>{
   try{cv.setPointerCapture(e.pointerId);}catch(err){}
   const pos=evPos(e);pointers.set(e.pointerId,pos);
   state.cross=geom.idxAt(pos.x);state.crossY=pos.y;
+  updateVolumeTooltip(pos,e.pointerType);
   if(pointers.size===2){
+    hideVolumeTooltip();
     clearLongPress();
     const[a,b]=[...pointers.values()];
     pinch={d:Math.hypot(a.x-b.x,a.y-b.y),count:state.view.count,
@@ -343,6 +379,8 @@ cv.addEventListener('pointermove',e=>{
   const pos=evPos(e);
   if(pointers.has(e.pointerId))pointers.set(e.pointerId,pos);
   state.cross=geom.idxAt(pos.x);state.crossY=pos.y;
+  if(pinch&&pointers.size===2)hideVolumeTooltip();
+  else updateVolumeTooltip(pos,e.pointerType);
   if(pinch&&pointers.size===2){
     const[a,b]=[...pointers.values()];
     const d=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
@@ -423,6 +461,7 @@ cv.addEventListener('pointermove',e=>{
 });
 const endPointer=e=>{
   clearLongPress();
+  if(pointers.size<=1&&geom)updateVolumeTooltip(evPos(e),e.pointerType);
   pointers.delete(e.pointerId);
   if(pointers.size<2)pinch=null;
   if(state.freehand){
@@ -455,11 +494,12 @@ const endPointer=e=>{
 cv.addEventListener('pointerup',endPointer);
 cv.addEventListener('pointercancel',endPointer);
 cv.addEventListener('pointerleave',e=>{
+  hideVolumeTooltip();
   if(!drag&&!dragDraw&&!dragLabel&&pointers.size===0){
     state.cross=-1;state.crossY=-1;draw();}
 });
 cv.addEventListener('wheel',e=>{
-  e.preventDefault();if(!geom||!state.bars.length)return;
+  e.preventDefault();hideVolumeTooltip();if(!geom||!state.bars.length)return;
   const pos=evPos(e),zone=zoneAt(pos);
   if(zone==='priceAxis'){
     const center=state.priceScale.center!=null?state.priceScale.center:(geom.lo+geom.hi)/2;

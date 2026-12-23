@@ -125,7 +125,8 @@ function clearDrawings(){if(!state.drawings.length)return;pushUndo();
 /*SEL-DELETE-END*/
 
 /* ---------- desenho do gráfico ---------- */
-function resize(){const r=$('wrap').getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
+function resize(){const vt=$('volumeTooltip');if(vt)vt.hidden=true;state.volumeHover=null;
+  const r=$('wrap').getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
   W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);draw();}
 function resetChartView(){
   state.view={end:state.bars.length,count:Math.min(120,state.bars.length)};
@@ -142,6 +143,7 @@ function visible(){
 function draw(){
   ctx.clearRect(0,0,W,H);ctx.fillStyle='#0A1628';ctx.fillRect(0,0,W,H);
   const bars=state.bars;if(!bars.length||W<50){$('legend').innerHTML='';
+    const vt=$('volumeTooltip');if(vt)vt.hidden=true;state.volumeHover=null;
     const ctag=$('candleClockTag');if(ctag)ctag.hidden=true;
     const sc=$('subControls');if(sc)sc.innerHTML='';return;}
   const vis=visible(),{start,end}=vis,n=vis.count;
@@ -177,6 +179,7 @@ function draw(){
   const subTop=mainH+dateH;
   geom={start,end,startF:vis.startF,endF:vis.endF,count:vis.count,step,plotW,axisW,dateH,
     priceH,mainH,subH,subTop,subInsts,lo,hi,autoLo,autoHi,X,Y,futureSlots,
+    volH,volMax:vmax,volBarW:bw,volumeVisible:!!volInst,
     labelHits:[],patternLabelRect:null,patternLabelRects:[],comparePts:[],compareLabelRect:null,patternHit:null,
     subPanes:subInsts.map((inst,i)=>({uid:inst.uid,inst,
       top:subTop+subLayout[i].top,h:subLayout[i].h,lo:null,hi:null})),
@@ -197,6 +200,12 @@ function draw(){
   /* volume */
   if(volInst&&vmax>0)for(let i=start;i<end;i++){const b=bars[i],h=b.v/vmax*volH;
     ctx.fillStyle=b.c>=b.o?'#7DD3FC55':'#2E7CD655';ctx.fillRect(X(i)-bw/2,mainH-h,bw,h);}
+  if(!volInst){const vt=$('volumeTooltip');if(vt&&!vt.hidden)vt.hidden=true;
+    state.volumeHover=null;}
+  else if(state.volumeHover&&state.volumeHover.idx>=start&&state.volumeHover.idx<end&&vmax>0){
+    const hi2=state.volumeHover.idx,hb=Math.max(2,bars[hi2].v/vmax*volH);
+    ctx.strokeStyle='#FF7A00';ctx.lineWidth=1.6;
+    ctx.strokeRect(X(hi2)-bw/2-1,mainH-hb-1,bw+2,hb+1);ctx.lineWidth=1;}
   /* indicadores de preço: desenhados DEPOIS dos candles, por cima,
      cada linha com caminho próprio e a cor exata da instância */
   const drawOverlayIndicators=()=>{

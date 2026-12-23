@@ -134,7 +134,7 @@ const state={ticker:'PETR4',tf:'60m',index:null,data:null,bars:[],view:{end:0,co
   hideDrawings:false,showGrid:true,showWatermark:true,candleStyle:'solid',quoteLoading:{},
   chartType:'candles',logScale:false,invertScale:false,showCrosshair:true,showLastPrice:true,
   magnet:false,lockDrawings:false,compare:null,toolLast:{},freehand:null,replay:{on:false,idx:0,playing:false,timer:null},
-  priceScale:{zoom:1,center:null},crossY:-1,liveCache:{},live:{mode:'snapshot',source:'snapshot',updatedAt:null,nextAt:null,intervalSec:60,inFlight:false,key:'',proxy:'',error:''},legendPos:null,panelSize:null,patternLabelOffset:{x:0,y:0},patternLabelOffsets:{}};
+  priceScale:{zoom:1,center:null},crossY:-1,liveCache:{},live:{mode:'snapshot',source:'snapshot',updatedAt:null,nextAt:null,intervalSec:60,inFlight:false,key:'',proxy:'',error:''},legendPos:null,panelSize:null,patternLabelOffset:{x:0,y:0},patternLabelOffsets:{},volumeHover:null};
 const $=id=>document.getElementById(id);
 const cv=$('chart'),ctx=cv.getContext('2d');
 let W=0,H=0,geom=null;
@@ -318,4 +318,61 @@ function fmtDate(t,tf){const d=new Date(t*1000),o={timeZone:'America/Sao_Paulo'}
   if(tf==='1d'||tf==='1wk')return d.toLocaleDateString('pt-BR',{...o,day:'2-digit',month:'2-digit',year:'2-digit'});
   return d.toLocaleString('pt-BR',{...o,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});}
 function fmtFull(t){return new Date(t*1000).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}
+/*VOLUME-TOOLTIP-START*/
+/* Tooltip das barras de volume (núcleo puro, testável sem DOM).
+   Honestidade de dados: Yahoo OHLCV e o snapshot trazem volume em
+   QUANTIDADE negociada, sem nº de negócios. O financeiro é ESTIMADO
+   como quantidade × preço típico do candle ((máx+mín+fech)/3) e vai
+   rotulado assim. Se algum candle trouxer campo real de negócios
+   (n/trades/negocios/tradeCount/numberOfTrades), ele é usado; sem
+   campo real, a tela mostra "indisponível na fonte" — nunca inventa. */
+const VolumeTooltip=(()=>{
+  const TRADE_FIELDS=['n','trades','negocios','tradeCount','numberOfTrades'];
+  function tradesOf(bar){
+    if(!bar)return null;
+    for(const f of TRADE_FIELDS){
+      const v=bar[f];
+      if(v!=null&&isFinite(v)&&v>=0)return +v;
+    }
+    return null;
+  }
+  function info(bar){
+    if(!bar)return null;
+    const qty=isFinite(bar.v)&&bar.v>0?+bar.v:0;
+    const typical=[bar.h,bar.l,bar.c].every(v=>v!=null&&isFinite(v))
+      ?(bar.h+bar.l+bar.c)/3:null;
+    return{qty,typical,
+      financial:typical==null?null:qty*typical,
+      financialEstimated:true,
+      trades:tradesOf(bar)};
+  }
+  const fmtQty=v=>v==null||!isFinite(v)?'—':
+    Math.round(v).toLocaleString('pt-BR');
+  function fmtMoney(v){
+    if(v==null||!isFinite(v))return'—';
+    const abs=Math.abs(v);
+    if(abs>=1e9)return'R$ '+fmt(v/1e9,2)+' bi';
+    if(abs>=1e6)return'R$ '+fmt(v/1e6,2)+' mi';
+    if(abs>=1e3)return'R$ '+fmt(v/1e3,1)+' mil';
+    return'R$ '+fmt(v,2);
+  }
+  /* ponteiro sobre a BARRA (não só a faixa): x no slot do candle e y
+     dentro da altura da barra, com tolerância de toque. geom precisa
+     de plotW/priceH/mainH/volH/volMax/volBarW/step/start/end/X/idxAt. */
+  function hit(pos,g,bars,pointerType){
+    if(!pos||!g||!bars||!bars.length||!(g.volH>0)||!(g.volMax>0))return null;
+    if(pos.x<0||pos.x>g.plotW||pos.y<g.priceH-2||pos.y>g.mainH+4)return null;
+    const idx=g.idxAt(pos.x);
+    if(idx<g.start||idx>=g.end||!bars[idx])return null;
+    const tolX=Math.max((g.volBarW||1)/2,
+      Math.min(pointerType==='touch'?14:8,(g.step||0)/2+2));
+    if(Math.abs(pos.x-g.X(idx))>tolX)return null;
+    const barH=Math.max(0,(bars[idx].v||0)/g.volMax*g.volH);
+    const tolY=pointerType==='touch'?12:6;
+    if(pos.y<g.mainH-barH-tolY)return null;
+    return idx;
+  }
+  return{info,hit,fmtQty,fmtMoney,tradesOf};
+})();
+/*VOLUME-TOOLTIP-END*/
 

@@ -1,8 +1,10 @@
 /* ---------- dados ---------- */
 function toWeekly(rows){const out=[];let cur=null,key=null;
   for(const r of rows){const k=Math.floor((r[0]+3*86400)/(7*86400));
-    if(k!==key){key=k;cur={t:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5]||0};out.push(cur);}
-    else{cur.h=Math.max(cur.h,r[2]);cur.l=Math.min(cur.l,r[3]);cur.c=r[4];cur.v+=r[5]||0;}}
+    if(k!==key){key=k;cur={t:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5]||0};
+      if(isFinite(r[6]))cur.n=r[6];out.push(cur);}
+    else{cur.h=Math.max(cur.h,r[2]);cur.l=Math.min(cur.l,r[3]);cur.c=r[4];cur.v+=r[5]||0;
+      if(isFinite(r[6]))cur.n=(cur.n||0)+r[6];}}
   return out;}
 async function loadTicker(ticker){
   if(!state.cache[ticker]){
@@ -37,7 +39,10 @@ function applyTf(tf){
   if(!state.data)return;
   const rows=state.data.series[tf==='1wk'?'1d':tf]||[];
   const liveCached=state.liveCache[state.ticker+'|'+tf];
-  state.bars=liveCached?liveCached.slice():(tf==='1wk'?toWeekly(rows):rows.map(r=>({t:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5]||0})));
+  state.bars=liveCached?liveCached.slice():(tf==='1wk'?toWeekly(rows):rows.map(r=>{
+    const b={t:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5]||0};
+    if(isFinite(r[6]))b.n=r[6];return b;}));
+  state.volumeHover=null;{const vt=$('volumeTooltip');if(vt)vt.hidden=true;}
   state.view={end:state.bars.length,count:Math.min(120,state.bars.length)};
   state.priceScale={zoom:1,center:null};
   state.cross=-1;state.pending=null;state.freehand=null;stopReplay();loadDrawings();computeIndicators();computeStrategies();refreshPatternScan();buildControls();
@@ -91,8 +96,10 @@ function parseBrapi(json){
     if(!x||![x.date,x.open,x.high,x.low,x.close].every(v=>v!=null&&isFinite(v)))return;
     if(seen.has(x.date))return;seen.add(x.date);
     const r4=v=>Math.round(v*10000)/10000;
-    bars.push({t:x.date,o:r4(x.open),h:r4(Math.max(x.high,x.open,x.close)),
-      l:r4(Math.min(x.low,x.open,x.close)),c:r4(x.close),v:isFinite(x.volume)?x.volume:0});
+    const bar={t:x.date,o:r4(x.open),h:r4(Math.max(x.high,x.open,x.close)),
+      l:r4(Math.min(x.low,x.open,x.close)),c:r4(x.close),v:isFinite(x.volume)?x.volume:0};
+    const nTrades=VolumeTooltip.tradesOf(x);if(nTrades!=null)bar.n=nTrades;
+    bars.push(bar);
   });
   bars.sort((a,b)=>a.t-b.t);
   if(!bars.length)return null;
@@ -140,7 +147,7 @@ function mergeBars(oldBars,newBars,viewEnd){
   (newBars||[]).forEach(b=>{
     const prev=map.get(b.t);
     if(prev){
-      if(prev.o!==b.o||prev.h!==b.h||prev.l!==b.l||prev.c!==b.c||prev.v!==b.v)updated++;
+      if(prev.o!==b.o||prev.h!==b.h||prev.l!==b.l||prev.c!==b.c||prev.v!==b.v||prev.n!==b.n)updated++;
       map.set(b.t,b);
     }else{
       added++;map.set(b.t,b);
