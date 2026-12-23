@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0F1A">
+<title>Radar de Notícias — Protótipo · Flow.IA Terminal</title>
+<link rel="icon" href="icons/icon.svg">
+<style>
+:root{
+  --bg:#0B0F1A;--panel:#0E1526;--line:#1C2A47;--line2:#27395E;
+  --txt:#F2F5FA;--mut:#8A94A8;
+  --acc:#0EA5FF;--up:#16C784;--dn:#FF3B5C;--amber:#FFB020;--orange:#FF7A00;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html{scrollbar-width:thin}
+body{margin:0;background:var(--bg);color:var(--txt);
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;
+  -webkit-font-smoothing:antialiased}
+button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{
+  outline:2px solid var(--acc);outline-offset:2px;border-radius:8px}
+a{color:var(--acc)}
+.wrap{max-width:880px;margin:0 auto;padding:0 16px calc(40px + env(safe-area-inset-bottom))}
+
+/* ---------- topo ---------- */
+header{position:sticky;top:0;z-index:40;background:rgba(11,15,26,.92);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.head-in{max-width:880px;margin:0 auto;padding:10px 16px 0;
+  padding-top:calc(10px + env(safe-area-inset-top))}
+.head-row{display:flex;align-items:center;gap:10px;min-height:44px}
+.back{color:var(--mut);text-decoration:none;font-size:20px;line-height:1;
+  min-width:40px;min-height:44px;display:flex;align-items:center;justify-content:center}
+.back:hover{color:var(--txt)}
+h1{font-size:17px;font-weight:750;margin:0;letter-spacing:-.01em;white-space:nowrap}
+.proto-badge{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--amber);border:1px solid rgba(255,176,32,.45);border-radius:999px;
+  padding:3px 8px;white-space:nowrap}
+.head-sub{color:var(--mut);font-size:12px;margin:1px 0 10px 50px}
+.head-actions{margin-left:auto;display:flex;gap:2px}
+.icon-btn{width:44px;height:44px;display:flex;align-items:center;justify-content:center;
+  color:var(--mut);font-size:18px;border-radius:10px;position:relative}
+.icon-btn:hover{color:var(--txt);background:var(--panel)}
+.icon-btn.on{color:var(--acc)}
+.icon-btn .dot{position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;
+  background:var(--amber);display:none}
+.icon-btn.has-filter .dot{display:block}
+
+/* escopo */
+.scope{display:flex;gap:2px;margin-left:50px}
+.scope button{flex:0 1 auto;display:flex;align-items:center;gap:7px;min-height:44px;
+  padding:0 12px;color:var(--mut);font-size:13px;font-weight:650;
+  border-bottom:2px solid transparent;white-space:nowrap}
+.scope button.on{color:var(--txt);border-bottom-color:var(--acc)}
+.scope .flag-icon{width:20px;height:13px;border-radius:2px;flex:0 0 auto}
+.scope .globe-icon{width:16px;height:16px;flex:0 0 auto}
+
+/* filtros (busca + impacto) */
+.filters{display:none;padding:10px 0 12px;margin-left:50px}
+.filters.open{display:block}
+.search{width:100%;height:44px;background:transparent;border:0;
+  border-bottom:1px solid var(--line2);color:var(--txt);font-size:15px;
+  font-family:inherit;padding:0 2px;border-radius:0}
+.search::placeholder{color:#5C6780}
+.impact-row{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-top:8px}
+.impact-row::-webkit-scrollbar{display:none}
+.impact-row button{flex:0 0 auto;min-height:40px;padding:0 12px;border-radius:999px;
+  color:var(--mut);font-size:12.5px;font-weight:650;border:1px solid transparent}
+.impact-row button.on{color:var(--txt);border-color:var(--line2);background:var(--panel)}
+
+/* ---------- datepicker: faixa de dias ---------- */
+.datebar{display:flex;align-items:stretch;gap:2px;padding:14px 0 4px}
+.week-arrow{flex:0 0 36px;min-height:56px;color:var(--mut);font-size:20px;
+  display:flex;align-items:center;justify-content:center;border-radius:10px}
+.week-arrow:hover{color:var(--txt);background:var(--panel)}
+.daystrip{flex:1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;
+  scroll-snap-type:x proximity;padding:2px}
+.daystrip::-webkit-scrollbar{display:none}
+.day{flex:0 0 52px;scroll-snap-align:center;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:1px;min-height:58px;
+  border-radius:12px;color:var(--mut);position:relative}
+.day .dow{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.day .num{font-size:17px;font-weight:750;color:var(--txt);line-height:1.15}
+.day .dots{display:flex;gap:3px;height:5px;align-items:center}
+.day .dots i{width:5px;height:5px;border-radius:50%;background:#3A4a6e;display:block}
+.day .dots i.alto{background:var(--orange)}
+.day .dots i.medio{background:var(--amber)}
+.day:hover{background:var(--panel)}
+.day.today .num{color:var(--acc)}
+.day.today::after{content:"";position:absolute;bottom:5px;width:4px;height:4px;
+  border-radius:50%;background:var(--acc)}
+.day.sel{background:#10263F;box-shadow:inset 0 0 0 1px var(--acc)}
+.day.sel .dow{color:var(--acc)}
+.day.empty-day{opacity:.45}
+.today-btn{align-self:center;flex:0 0 auto;min-height:44px;padding:0 10px;
+  color:var(--acc);font-size:13px;font-weight:700}
+
+/* calendário (mês) */
+.cal{position:fixed;inset:0;z-index:60;display:none}
+.cal.open{display:block}
+.cal-back{position:absolute;inset:0;background:rgba(4,7,14,.66)}
+.cal-sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(360px,calc(100vw - 24px));background:#0E1830;border:1px solid var(--line2);
+  border-radius:16px;padding:16px;box-shadow:0 24px 60px #000c}
+@media (max-width:560px){
+  .cal-sheet{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;
+    border-radius:18px 18px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cal-title{font-size:15px;font-weight:750;text-transform:capitalize}
+.cal-nav{display:flex;gap:2px}
+.cal-nav button{width:44px;height:44px;color:var(--mut);font-size:19px;border-radius:10px}
+.cal-nav button:hover{color:var(--txt);background:var(--panel)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal-grid .wd{text-align:center;color:var(--mut);font-size:10.5px;font-weight:700;
+  letter-spacing:.06em;padding:6px 0 2px;text-transform:uppercase}
+.cal-day{min-height:46px;border-radius:10px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:2px;font-size:14px;font-weight:650}
+.cal-day .dots{display:flex;gap:3px;height:5px}
+.cal-day .dots i{width:5px;height:5px;border-radius:50%;background:#3A4a6e;display:block}
+.cal-day .dots i.alto{background:var(--orange)}
+.cal-day .dots i.medio{background:var(--amber)}
+.cal-day:hover{background:var(--panel)}
+.cal-day.today{color:var(--acc)}
+.cal-day.sel{background:#10263F;box-shadow:inset 0 0 0 1px var(--acc);color:var(--txt)}
+.cal-day.out{opacity:.32}
+.cal-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.cal-foot button{min-height:44px;padding:0 12px;font-weight:700;font-size:13px}
+.cal-foot .go-today{color:var(--acc)}
+.cal-foot .close{color:var(--mut)}
+
+/* ---------- resumo do dia ---------- */
+.day-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+  padding:16px 2px 4px}
+.day-head h2{font-size:19px;font-weight:780;margin:0;letter-spacing:-.01em;
+  text-transform:capitalize}
+.day-head .count{color:var(--mut);font-size:12.5px}
+.day-note{color:var(--mut);font-size:12.5px;line-height:1.55;padding:0 2px 8px}
+.day-note b{color:var(--txt);font-weight:700}
+.day-note .up{color:var(--up)} .day-note .down{color:var(--dn)}
+
+/* ---------- linha do tempo ---------- */
+.timeline{position:relative;margin-top:6px}
+.timeline::before{content:"";position:absolute;left:63px;top:10px;bottom:10px;
+  width:1px;background:var(--line)}
+.group-label{color:var(--mut);font-size:11px;font-weight:800;letter-spacing:.08em;
+  text-transform:uppercase;padding:18px 2px 6px 76px;text-transform:capitalize}
+.ev{position:relative}
+.ev-row{display:grid;grid-template-columns:52px 22px 1fr auto;gap:0 10px;
+  width:100%;text-align:left;align-items:start;padding:13px 2px;min-height:56px}
+.ev-time{color:var(--mut);font-size:12.5px;font-weight:700;text-align:right;
+  padding-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ev-flag{padding-top:2px;display:flex;justify-content:center;position:relative;z-index:1}
+.ev-flag .flag-icon{width:22px;height:15px;border-radius:2.5px;
+  box-shadow:0 0 0 3px var(--bg)}
+.ev-flag .globe-icon{width:18px;height:18px;box-shadow:0 0 0 3px var(--bg);border-radius:50%}
+.ev-main{min-width:0}
+.ev-title{font-size:14.5px;font-weight:680;line-height:1.35}
+.ev.past .ev-title{color:#C9D2E4}
+.ev-meta{color:var(--mut);font-size:12px;margin-top:2px;line-height:1.5}
+.ev-meta .arrow{color:#5C6780;padding:0 1px}
+.impact-dots{display:inline-flex;gap:3px;vertical-align:2px;margin-right:6px}
+.impact-dots i{width:6px;height:6px;border-radius:50%;background:#2A3857;display:block}
+.impact-dots.alto i{background:var(--orange)}
+.impact-dots.medio i.on{background:var(--amber)}
+.impact-dots.baixo i.on{background:#5C8A6E}
+.impact-dots.feriado i{background:transparent;box-shadow:inset 0 0 0 1.5px #5C6780}
+.ev-side{display:flex;flex-direction:column;align-items:flex-end;gap:3px;padding-top:2px}
+.ev-status{font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap}
+.ev-status.next{color:var(--acc)}
+.ev-status.now{color:var(--amber)}
+.ev-chev{color:#5C6780;font-size:13px;transition:transform .25s}
+.ev.open .ev-chev{transform:rotate(180deg)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.chip{font-size:11px;font-weight:650;color:var(--mut);border:1px solid var(--line);
+  border-radius:999px;padding:3px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip b{font-weight:800}
+.chip.up b{color:var(--up)} .chip.down b{color:var(--dn)}
+.chip.wait{border-style:dashed}
+.detail-box .chip{white-space:normal}
+
+/* detalhe expandido */
+.ev-detail{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s ease}
+.ev.open .ev-detail{grid-template-rows:1fr}
+.ev-detail-in{overflow:hidden;min-height:0}
+.detail-box{margin:2px 2px 16px 84px;border-left:2px solid var(--line2);
+  padding:2px 0 2px 16px}
+.detail-country{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.detail-country .flag-icon{width:30px;height:20px;border-radius:3px}
+.detail-country .globe-icon{width:24px;height:24px}
+.detail-country b{font-size:14px}
+.detail-country span{color:var(--mut);font-size:12px}
+.detail-desc{color:#C9D2E4;font-size:13.5px;line-height:1.65;margin:0 0 12px;max-width:62ch}
+.detail-desc .gen{color:#5C6780;font-size:11.5px}
+.vals{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);
+  border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:12px}
+.vals div{background:var(--panel);padding:9px 12px;min-width:0}
+.vals span{display:block;color:var(--mut);font-size:10.5px;font-weight:700;
+  letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+.vals b{font-size:15px;font-weight:750;font-variant-numeric:tabular-nums;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.vals b.na{color:#5C6780;font-weight:600;font-size:12.5px}
+.impact-title{font-size:12px;font-weight:800;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--mut);margin:0 0 7px}
+.impact-note{color:var(--mut);font-size:12px;line-height:1.55;margin:7px 0 0;max-width:62ch}
+.detail-src{color:#5C6780;font-size:12px;line-height:1.6;margin:12px 0 0}
+.detail-src a{font-weight:650;text-decoration:none}
+.detail-src a:hover{text-decoration:underline}
+
+/* estados */
+.state{padding:52px 20px;text-align:center;color:var(--mut);line-height:1.65}
+.state .big{font-size:30px;display:block;margin-bottom:8px}
+.state button{margin-top:14px;min-height:44px;padding:0 18px;border:1px solid var(--line2);
+  border-radius:999px;font-weight:700;color:var(--txt)}
+.skel{padding:18px 2px}
+.skel div{height:52px;border-bottom:1px solid var(--line);position:relative;overflow:hidden}
+.skel div::after{content:"";position:absolute;inset:14px 30% 14px 84px;border-radius:6px;
+  background:linear-gradient(90deg,var(--panel) 25%,#16223C 50%,var(--panel) 75%);
+  background-size:200% 100%;animation:shimmer 1.3s infinite}
+@keyframes shimmer{to{background-position:-200% 0}}
+footer{color:#5C6780;font-size:11.5px;line-height:1.65;padding:26px 2px 0;
+  border-top:1px solid var(--line);margin-top:26px}
+
+@media (max-width:640px){
+  .wrap{padding:0 12px calc(36px + env(safe-area-inset-bottom))}
+  .head-in{padding-left:12px;padding-right:12px}
+  .head-sub,.scope,.filters{margin-left:0}
+  .scope button{flex:1;justify-content:center;padding:0 6px}
+  h1{font-size:15px}
+  .head-row{gap:6px}
+  .back{min-width:30px}
+  .proto-badge{font-size:8.5px;padding:2px 5px}
+  .icon-btn{width:40px;height:44px}
+  .timeline::before{left:55px}
+  .ev-row{grid-template-columns:44px 22px 1fr auto;gap:0 8px}
+  .detail-box{margin-left:66px;padding-left:13px}
+  .group-label{padding-left:66px}
+  .vals{grid-template-columns:repeat(2,1fr)}
+  .day{flex-basis:48px}
+}
+@media (prefers-reduced-motion:reduce){
+  .ev-detail,.ev-chev{transition:none}
+  .skel div::after{animation:none}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<clipPath id="flagClip"><rect width="24" height="16" rx="2"/></clipPath></defs></svg>
+
+<header>
+  <div class="head-in">
+    <div class="head-row">
+      <a class="back" href="./" title="Voltar ao Flow.IA Terminal" aria-label="Voltar ao terminal">‹</a>
+      <h1>Radar de Notícias</h1>
+      <span class="proto-badge">Protótipo</span>
+      <div class="head-actions">
+        <button class="icon-btn" id="calBtn" title="Abrir calendário" aria-label="Abrir calendário">📅</button>
+        <button class="icon-btn" id="filterBtn" title="Busca e impacto" aria-label="Busca e filtro de impacto">⋯<span class="dot"></span></button>
+      </div>
+    </div>
+    <p class="head-sub" id="headSub">Calendário econômico · Brasil e mundo</p>
+    <nav class="scope" role="tablist" aria-label="Escopo">
+      <button role="tab" data-scope="todos" class="on" aria-selected="true"></button>
+      <button role="tab" data-scope="brasil" aria-selected="false"></button>
+      <button role="tab" data-scope="mundo" aria-selected="false"></button>
+    </nav>
+    <div class="filters" id="filters">
+      <input class="search" id="search" type="search" placeholder="Buscar evento, país ou moeda…"
+             aria-label="Buscar evento" autocomplete="off">
+      <div class="impact-row" id="impactRow" role="group" aria-label="Impacto mínimo"></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="datebar">
+    <button class="week-arrow" id="prevWeek" aria-label="Semana anterior">‹</button>
+    <div class="daystrip" id="daystrip" role="listbox" aria-label="Escolher o dia"></div>
+    <button class="week-arrow" id="nextWeek" aria-label="Próxima semana">›</button>
+    <button class="today-btn" id="todayBtn">Hoje</button>
+  </div>
+
+  <div id="content">
+    <div class="skel" aria-label="Carregando agenda"><div></div><div></div><div></div><div></div></div>
+  </div>
+
+  <footer id="foot"></footer>
+</main>
+
+<div class="cal" id="cal" role="dialog" aria-modal="true" aria-label="Calendário">
+  <div class="cal-back" id="calBack"></div>
+  <div class="cal-sheet">
+    <div class="cal-head">
+      <span class="cal-title" id="calTitle"></span>
+      <span class="cal-nav">
+        <button id="calPrev" aria-label="Mês anterior">‹</button>
+        <button id="calNext" aria-label="Próximo mês">›</button>
+      </span>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-foot">
+      <button class="go-today" id="calToday">Ir para hoje</button>
+      <button class="close" id="calClose">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- núcleo real do módulo atual: impacto observado, explicações e bandeiras -->
+<script src="js/modules/14-noticias.js"></script>
+<script>
+(function(){
+'use strict';
+var C = NoticiasCore; /* const do módulo: global léxico, não window.* */
+var esc = function(s){return String(s==null?'':s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  .replace(/"/g,'&quot;');};
+var $ = function(id){return document.getElementById(id);};
+var WORKER = 'https://flow-ia-dados.rafadibike.workers.dev';
+var params = new URLSearchParams(location.search);
+
+var state = {
+  events: [], ibov: [], usd: [], coverage: null, generatedAt: null,
+  scope: params.get('escopo') || 'todos',
+  impact: params.get('impacto') || 'todos',
+  q: params.get('busca') || '',
+  day: null,            /* {y,m,d} em São Paulo */
+  open: {},             /* id -> true (vários abertos) */
+  calMonth: null,       /* {y,m} */
+  loading: true, error: ''
+};
+
+var IMPACTS = [['todos','Todos'],['alto-medio','Alto + médio'],['alto','Só alto'],
+               ['medio','Médio'],['baixo','Baixo'],['feriado','Feriados']];
+var DOW = ['dom','seg','ter','qua','qui','sex','sáb'];
+var MONTHS = ['janeiro','fevereiro','março','abril','maio','junho','julho',
+              'agosto','setembro','outubro','novembro','dezembro'];
+
+function todaySp(){ var p = C.spParts(Date.now()); return {y:p.y,m:p.m,d:p.d}; }
+function keyOf(dt){ return dt.y+'-'+String(dt.m).padStart(2,'0')+'-'+String(dt.d).padStart(2,'0'); }
+function parseKey(k){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(k||'');
+  return m?{y:+m[1],m:+m[2],d:+m[3]}:null; }
+function addDays(dt,n){ var t=new Date(Date.UTC(dt.y,dt.m-1,dt.d+n));
+  return {y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate()}; }
+function dowOf(dt){ return new Date(Date.UTC(dt.y,dt.m-1,dt.d)).getUTCDay(); }
+function sameDay(a,b){ return a&&b&&a.y===b.y&&a.m===b.m&&a.d===b.d; }
+function fmtTime(ts){ return new Date(ts*1000).toLocaleTimeString('pt-BR',
+  {timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}); }
+function fmtPct(v){ return v==null||!isFinite(v)?'—'
+  :(v>0?'+':'')+v.toFixed(2).replace('.',',')+'%'; }
+function pctCls(v){ return v==null?'':v>0.005?'up':v<-0.005?'down':'flat'; }
+
+/* eventos por dia (chave SP) já com escopo aplicado, p/ pontinhos */
+function eventsByDay(scopeOnly){
+  var map = {};
+  state.events.forEach(function(ev){
+    if(scopeOnly && state.scope!=='todos' && ev.scope!==state.scope) return;
+    var k = C.dayKey(ev.ts);
+    (map[k] = map[k] || []).push(ev);
+  });
+  return map;
+}
+function dayDots(evs){
+  if(!evs || !evs.length) return '<span class="dots"></span>';
+  var kinds = [];
+  ['alto','medio','baixo','feriado'].forEach(function(k){
+    if(evs.some(function(e){return e.impact===k;})) kinds.push(k);
+  });
+  return '<span class="dots">'+kinds.slice(0,3).map(function(k){
+    return '<i class="'+k+'"></i>';}).join('')+'</span>';
+}
+
+/* ---------- faixa de dias ---------- */
+function stripRange(){
+  var from = state.coverage?parseKey(state.coverage.from):addDays(todaySp(),-14);
+  var to = state.coverage?parseKey(state.coverage.to):addDays(todaySp(),21);
+  /* folga de uma semana nas pontas p/ navegar além da cobertura */
+  return {from:addDays(from,-3), to:addDays(to,3)};
+}
+function renderStrip(scroll){
+  var strip = $('daystrip'), byDay = eventsByDay(true), today = todaySp();
+  var r = stripRange(), html = '', cur = r.from;
+  while(keyOf(cur) <= keyOf(r.to)){
+    var k = keyOf(cur), evs = byDay[k];
+    html += '<button class="day'+(sameDay(cur,state.day)?' sel':'')+
+      (sameDay(cur,today)?' today':'')+(!evs?' empty-day':'')+
+      '" data-day="'+k+'" role="option" aria-selected="'+sameDay(cur,state.day)+
+      '" aria-label="'+cur.d+' de '+MONTHS[cur.m-1]+'">'+
+      '<span class="dow">'+DOW[dowOf(cur)]+'</span>'+
+      '<span class="num">'+cur.d+'</span>'+dayDots(evs)+'</button>';
+    cur = addDays(cur,1);
+  }
+  strip.innerHTML = html;
+  strip.querySelectorAll('[data-day]').forEach(function(b){
+    b.onclick = function(){ selectDay(parseKey(b.dataset.day), false); };
+  });
+  if(scroll){
+    var sel = strip.querySelector('.day.sel');
+    if(sel) sel.scrollIntoView({inline:'center',block:'nearest',
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  }
+}
+function selectDay(dt, scroll){
+  state.day = dt;
+  renderStrip(scroll !== false);
+  renderContent();
+  var u = new URL(location.href);
+  u.searchParams.set('dia', keyOf(dt));
+  history.replaceState(null,'',u);
+}
+
+/* ---------- calendário do mês ---------- */
+function renderCal(){
+  var cm = state.calMonth, byDay = eventsByDay(true), today = todaySp();
+  $('calTitle').textContent = MONTHS[cm.m-1]+' de '+cm.y;
+  var first = {y:cm.y,m:cm.m,d:1};
+  var start = addDays(first, -dowOf(first));
+  var html = DOW.map(function(d){return '<span class="wd">'+d+'</span>';}).join('');
+  for(var i=0;i<42;i++){
+    var cur = addDays(start,i), k = keyOf(cur);
+    html += '<button class="cal-day'+(cur.m!==cm.m?' out':'')+
+      (sameDay(cur,today)?' today':'')+(sameDay(cur,state.day)?' sel':'')+
+      '" data-cal-day="'+k+'" aria-label="'+cur.d+' de '+MONTHS[cur.m-1]+'">'+
+      cur.d+dayDots(byDay[k])+'</button>';
+  }
+  $('calGrid').innerHTML = html;
+  $('calGrid').querySelectorAll('[data-cal-day]').forEach(function(b){
+    b.onclick = function(){ closeCal(); selectDay(parseKey(b.dataset.calDay), true); };
+  });
+}
+function openCal(){
+  state.calMonth = {y:state.day.y, m:state.day.m};
+  renderCal();
+  $('cal').classList.add('open');
+  $('calClose').focus();
+}
+function closeCal(){ $('cal').classList.remove('open'); $('calBtn').focus(); }
+
+/* ---------- filtros ---------- */
+function renderScope(){
+  var labels = {todos:'Brasil + Mundo', brasil:'Brasil', mundo:'Mundo'};
+  document.querySelectorAll('[data-scope]').forEach(function(b){
+    var s = b.dataset.scope;
+    var icons = s==='todos' ? newsFlagSvg('BR')+newsFlagSvg('')
+              : s==='brasil' ? newsFlagSvg('BR') : newsFlagSvg('');
+    b.innerHTML = icons+'<span>'+labels[s]+'</span>';
+    b.classList.toggle('on', state.scope===s);
+    b.setAttribute('aria-selected', String(state.scope===s));
+  });
+}
+function renderImpactRow(){
+  $('impactRow').innerHTML = IMPACTS.map(function(pair){
+    return '<button data-impact="'+pair[0]+'" class="'+
+      (state.impact===pair[0]?'on':'')+'">'+pair[1]+'</button>';
+  }).join('');
+  $('impactRow').querySelectorAll('[data-impact]').forEach(function(b){
+    b.onclick = function(){ state.impact = b.dataset.impact;
+      renderImpactRow(); syncFilterDot(); renderContent(); };
+  });
+}
+function syncFilterDot(){
+  $('filterBtn').classList.toggle('has-filter',
+    state.impact!=='todos' || !!state.q.trim());
+  $('filterBtn').classList.toggle('on', $('filters').classList.contains('open'));
+}
+function passFilters(ev){
+  if(state.scope!=='todos' && ev.scope!==state.scope) return false;
+  if(state.impact!=='todos'){
+    if(state.impact==='alto-medio'){
+      if(ev.impact!=='alto' && ev.impact!=='medio') return false;
+    } else if(ev.impact!==state.impact) return false;
+  }
+  return true;
+}
+
+/* ---------- evento ---------- */
+function impactDots(ev){
+  var filled = {alto:3,medio:2,baixo:1,feriado:0}[ev.impact]||0;
+  var dots = '';
+  for(var i=0;i<3;i++) dots += '<i class="'+(i<filled?'on':'')+'"></i>';
+  return '<span class="impact-dots '+ev.impact+'" title="Impacto esperado: '+
+    ev.impact+'">'+dots+'</span>';
+}
+function chipsHtml(imp, label, compact){
+  var ok = (imp.windows||[]).filter(function(w){return w.state==='ok';});
+  if(compact){
+    /* na lista, só número que já existe; o resto é ruído */
+    if(ok.length) return ok.map(function(w){
+      return '<span class="chip '+pctCls(w.pct)+'">'+label+' '+esc(w.label)+
+        ' <b>'+fmtPct(w.pct)+'</b></span>';
+    }).join('');
+    if(imp.status==='aguardando') return '';
+    return '<span class="chip wait">'+label+': janela em andamento</span>';
+  }
+  if(imp.status==='aguardando')
+    return '<span class="chip wait">'+label+': aguardando divulgação</span>';
+  if(!imp.windows.length)
+    return '<span class="chip wait">'+label+': '+esc(imp.note)+'</span>';
+  return imp.windows.map(function(w){
+    if(w.state==='ok')
+      return '<span class="chip '+pctCls(w.pct)+'">'+label+' '+esc(w.label)+
+        ' <b>'+fmtPct(w.pct)+'</b></span>';
+    return '<span class="chip wait">'+label+' '+esc(w.label)+': '+
+      (w.state==='sem-dados'?'sem candle ainda (delay)':'em andamento')+'</span>';
+  }).join('');
+}
+function detailHtml(ev, now){
+  var ibov = C.impactObserved(ev, state.ibov, now);
+  var usd = C.impactObserved(ev, state.usd, now);
+  var sur = C.surprise(ev.actual, ev.forecast);
+  var val = function(label, v){
+    return '<div><span>'+label+'</span><b class="'+(v?'':'na')+'">'+
+      esc(v||'não trazido')+'</b></div>';
+  };
+  var usdChips = (usd.windows&&usd.windows.length) ? chipsHtml(usd,'Dólar') : '';
+  return '<div class="detail-box">'+
+    '<div class="detail-country">'+newsFlagFor(ev)+'<b>'+esc(ev.countryLabel)+'</b>'+
+      '<span>'+esc(ev.currency||ev.country)+' · impacto esperado '+ev.impact+
+      (ev.ts>now?' · '+C.countdown(ev.ts,now):'')+'</span></div>'+
+    '<p class="detail-desc">'+esc(C.explain(ev))+
+      ' <span class="gen">(explicação genérica do indicador)</span></p>'+
+    '<div class="vals">'+val('Anterior',ev.previous)+
+      val('Previsão',ev.forecast)+val('Resultado',ev.actual)+
+      '<div><span>Surpresa</span><b class="'+(sur?'':'na')+'">'+
+      esc(sur?sur.label:'sem base')+'</b></div></div>'+
+    '<p class="impact-title">Impacto observado na bolsa</p>'+
+    '<div class="chips" style="margin-top:0">'+chipsHtml(ibov,'Ibov')+usdChips+'</div>'+
+    '<p class="impact-note">Movimento observado depois da agenda — não é prova '+
+      'causal isolada. '+esc(ibov.note||'')+
+      (ibov.baseline?' Baseline de '+ibov.baseline.toLocaleString('pt-BR',
+        {maximumFractionDigits:0})+' pts.':'')+'</p>'+
+    '<p class="detail-src">Fonte: '+esc(ev.source)+
+      (ev.reference?' · '+esc(ev.reference):'')+
+      ' · <a href="'+esc(ev.sourceUrl)+'" target="_blank" rel="noopener">abrir fonte ↗</a>'+
+      ' · candles Yahoo com delay ~15 min</p>'+
+  '</div>';
+}
+function eventHtml(ev, now){
+  var open = !!state.open[ev.id];
+  var ibov = C.impactObserved(ev, state.ibov, now);
+  var status = ev.ts>now
+    ? '<span class="ev-status next">'+C.countdown(ev.ts,now)+'</span>'
+    : (now-ev.ts<900 ? '<span class="ev-status now">agora</span>'
+                      : '<span class="ev-status">divulgado</span>');
+  var vals = [];
+  if(ev.previous) vals.push('anterior '+esc(ev.previous));
+  if(ev.forecast) vals.push('previsão '+esc(ev.forecast));
+  if(ev.actual) vals.push('resultado '+esc(ev.actual));
+  var meta = impactDots(ev)+esc(ev.countryLabel)+
+    (vals.length ? ' · '+vals.join('<span class="arrow"> → </span>')
+                 : ' · sem consenso/resultado na fonte');
+  return '<article class="ev'+(open?' open':'')+(ev.ts<=now?' past':'')+'">'+
+    '<button class="ev-row" data-ev="'+esc(ev.id)+'" aria-expanded="'+open+'">'+
+      '<span class="ev-time">'+(ev.allDay?'dia todo':fmtTime(ev.ts))+'</span>'+
+      '<span class="ev-flag">'+newsFlagFor(ev)+'</span>'+
+      '<span class="ev-main"><span class="ev-title">'+esc(ev.title)+'</span>'+
+        '<span class="ev-meta" style="display:block">'+meta+'</span>'+
+        '<span class="chips">'+chipsHtml(ibov,'Ibov',true)+'</span></span>'+
+      '<span class="ev-side">'+status+'<span class="ev-chev">▾</span></span>'+
+    '</button>'+
+    '<div class="ev-detail"><div class="ev-detail-in">'+
+      (open?detailHtml(ev,now):'')+
+    '</div></div></article>';
+}
+
+/* ---------- conteúdo ---------- */
+function daySummary(evs, now){
+  var high = evs.filter(function(e){return e.impact==='alto';});
+  var next = evs.find(function(e){return e.ts>now;});
+  var biggest = null;
+  evs.forEach(function(e){
+    var imp = C.impactObserved(e, state.ibov, now);
+    var w = (imp.windows||[]).find(function(x){return x.id==='m60'&&x.state==='ok';});
+    if(w && (!biggest || Math.abs(w.pct)>Math.abs(biggest.pct)))
+      biggest = {ev:e, pct:w.pct};
+  });
+  var parts = [];
+  parts.push(evs.length+(evs.length===1?' evento':' eventos')+
+    (high.length?' · '+high.length+' de alto impacto':''));
+  if(next) parts.push('próximo às <b>'+(next.allDay?'dia todo':fmtTime(next.ts))+
+    '</b> ('+C.countdown(next.ts,now)+'): '+esc(next.title));
+  if(biggest) parts.push('maior movimento em +60 min: <b>'+esc(biggest.ev.title)+
+    '</b> <span class="'+pctCls(biggest.pct)+'">'+fmtPct(biggest.pct)+'</span> no Ibov');
+  return parts.join(' · ');
+}
+function renderContent(){
+  var box = $('content'), now = Math.floor(Date.now()/1000);
+  if(state.loading){
+    box.innerHTML = '<div class="skel" aria-label="Carregando agenda">'+
+      '<div></div><div></div><div></div><div></div></div>';
+    return;
+  }
+  if(state.error && !state.events.length){
+    box.innerHTML = '<div class="state"><span class="big">⚠️</span>'+
+      'Não consegui carregar a agenda real ('+esc(state.error)+').<br>'+
+      'Nada foi inventado para preencher a tela.'+
+      '<br><button id="retry">Tentar novamente</button></div>';
+    $('retry').onclick = load;
+    return;
+  }
+  var q = C.slug(state.q||'');
+  var searching = !!q;
+  var evs = state.events.filter(function(ev){
+    if(!passFilters(ev)) return false;
+    if(searching)
+      return C.slug(ev.title+' '+ev.country+' '+ev.countryLabel).includes(q);
+    return C.dayKey(ev.ts) === keyOf(state.day);
+  }).sort(function(a,b){return a.ts-b.ts;});
+
+  var head;
+  if(searching){
+    head = '<div class="day-head"><h2>Busca: “'+esc(state.q.trim())+'”</h2>'+
+      '<span class="count">'+evs.length+' resultado(s) em toda a agenda</span></div>';
+  } else {
+    var label = new Date(C.epochSp(state.day.y,state.day.m,state.day.d,12,0)*1000)
+      .toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo',
+        weekday:'long',day:'numeric',month:'long'});
+    var isToday = sameDay(state.day, todaySp());
+    head = '<div class="day-head"><h2>'+(isToday?'Hoje · ':'')+esc(label)+'</h2></div>'+
+      (evs.length?'<p class="day-note">'+daySummary(evs,now)+'</p>':'');
+  }
+
+  if(!evs.length){
+    box.innerHTML = head+'<div class="state"><span class="big">🗓️</span>'+
+      (searching
+        ? 'Nenhum evento com esse termo neste escopo/impacto.<br>Apague a busca ou troque o filtro.'
+        : 'Nenhum evento neste dia com os filtros atuais.<br>'+
+          'Os pontinhos na faixa de dias mostram onde há agenda.')+
+      '</div>';
+    return;
+  }
+  var html = head+'<div class="timeline">', lastDay = '';
+  evs.forEach(function(ev){
+    if(searching){
+      var k = C.dayKey(ev.ts);
+      if(k!==lastDay){ lastDay = k;
+        html += '<div class="group-label">'+esc(new Date(ev.ts*1000)
+          .toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo',
+            weekday:'long',day:'numeric',month:'long'}))+'</div>';
+      }
+    }
+    html += eventHtml(ev, now);
+  });
+  box.innerHTML = html+'</div>';
+  box.querySelectorAll('[data-ev]').forEach(function(b){
+    b.onclick = function(){
+      var id = b.dataset.ev;
+      state.open[id] = !state.open[id];
+      renderContent();
+    };
+  });
+}
+
+/* ---------- dados reais ---------- */
+function parseYahoo(json){
+  try{
+    var r = json.chart.result[0], q = r.indicators.quote[0], out = [];
+    r.timestamp.forEach(function(t,i){
+      if(q.close[i]==null) return;
+      out.push([t, q.open[i], q.high[i], q.low[i], q.close[i], q.volume[i]||0]);
+    });
+    return out;
+  }catch(e){ return []; }
+}
+function refreshMarket(){
+  /* candles recentes pelo proxy próprio p/ os chips de impacto;
+     se falhar, ficam os do snapshot (declarado no rodapé) */
+  var get = function(sym){
+    var inner = 'https://query1.finance.yahoo.com/v8/finance/chart/'+sym+
+      '?interval=15m&range=1mo&includePrePost=false';
+    return fetch(WORKER+'/?url='+encodeURIComponent(inner))
+      .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+      .then(parseYahoo);
+  };
+  Promise.allSettled([get('%5EBVSP'), get('BRL%3DX')]).then(function(res){
+    var changed = false;
+    if(res[0].status==='fulfilled' && res[0].value.length){
+      state.ibov = res[0].value; changed = true; }
+    if(res[1].status==='fulfilled' && res[1].value.length){
+      state.usd = res[1].value; changed = true; }
+    if(changed) renderContent();
+  }).catch(function(){});
+}
+function load(){
+  state.loading = true; state.error = ''; renderContent();
+  fetch('data-noticias/noticias.json')
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(function(snap){
+      state.events = snap.events || [];
+      state.ibov = ((snap.market||{}).ibov||{}).bars15m || [];
+      state.usd = ((snap.market||{}).usd||{}).bars15m || [];
+      state.coverage = snap.coverage;
+      state.generatedAt = snap.generatedAt;
+      state.loading = false;
+      var gen = snap.generatedAt ? new Date(snap.generatedAt)
+        .toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',
+          day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+      $('headSub').textContent = 'Calendário econômico · Brasil e mundo · '+
+        state.events.length+' eventos reais';
+      $('foot').innerHTML =
+        '<b style="color:var(--mut)">Protótipo para você corrigir</b> — o módulo '+
+        'Notícias atual continua igual no terminal. Agenda real do snapshot de '+
+        gen+' (cobertura '+(snap.coverage?snap.coverage.from+' a '+snap.coverage.to:'—')+
+        '): Brasil IBGE/BCB oficiais, mundo feed semanal ForexFactory '+
+        '(sem resultado na fonte). Impacto no Ibov/dólar: movimento observado '+
+        'depois da divulgação, candles Yahoo com delay ~15 min — não é prova '+
+        'causal. Horários em São Paulo.';
+      /* abre o primeiro alto impacto do dia (ou ?abrir=1) p/ mostrar o acordeão */
+      if(params.get('abrir')==='1'){
+        var dayEvs = state.events.filter(function(e){
+          return C.dayKey(e.ts)===keyOf(state.day);});
+        var first = dayEvs.find(function(e){return e.impact==='alto';}) || dayEvs[0];
+        if(first) state.open[first.id] = true;
+      }
+      renderStrip(true);
+      renderContent();
+      refreshMarket();
+    })
+    .catch(function(e){
+      state.loading = false;
+      state.error = e && e.message ? e.message : 'falha de rede';
+      renderContent();
+    });
+}
+
+/* ---------- ligações ---------- */
+function init(){
+  var wanted = parseKey(params.get('dia'));
+  state.day = wanted || todaySp();
+  if(!['todos','brasil','mundo'].includes(state.scope)) state.scope = 'todos';
+  if(!IMPACTS.some(function(p){return p[0]===state.impact;})) state.impact = 'todos';
+  renderScope(); renderImpactRow();
+  if(state.q){ $('search').value = state.q; $('filters').classList.add('open'); }
+  if(state.impact!=='todos') $('filters').classList.add('open');
+  syncFilterDot();
+
+  document.querySelectorAll('[data-scope]').forEach(function(b){
+    b.onclick = function(){ state.scope = b.dataset.scope;
+      renderScope(); renderStrip(false); renderContent(); };
+  });
+  $('filterBtn').onclick = function(){
+    var open = $('filters').classList.toggle('open');
+    syncFilterDot();
+    if(open) $('search').focus();
+  };
+  $('search').addEventListener('input', function(e){
+    state.q = e.target.value; syncFilterDot(); renderContent();
+  });
+  $('prevWeek').onclick = function(){ selectDay(addDays(state.day,-7), true); };
+  $('nextWeek').onclick = function(){ selectDay(addDays(state.day, 7), true); };
+  $('todayBtn').onclick = function(){ selectDay(todaySp(), true); };
+  $('calBtn').onclick = openCal;
+  $('calBack').onclick = closeCal;
+  $('calClose').onclick = closeCal;
+  $('calToday').onclick = function(){ closeCal(); selectDay(todaySp(), true); };
+  $('calPrev').onclick = function(){
+    var m = state.calMonth.m-1, y = state.calMonth.y;
+    if(m<1){ m=12; y--; } state.calMonth = {y:y,m:m}; renderCal(); };
+  $('calNext').onclick = function(){
+    var m = state.calMonth.m+1, y = state.calMonth.y;
+    if(m>12){ m=1; y++; } state.calMonth = {y:y,m:m}; renderCal(); };
+  document.addEventListener('keydown', function(e){
+    if(e.key==='Escape' && $('cal').classList.contains('open')) closeCal();
+  });
+  /* contagem regressiva viva, sem re-render se estiver digitando */
+  setInterval(function(){
+    if(document.hidden || document.activeElement===$('search')) return;
+    if(!state.loading && state.events.length) renderContent();
+  }, 60000);
+  load();
+}
+init();
+})();
+</script>
+</body>
+</html>
