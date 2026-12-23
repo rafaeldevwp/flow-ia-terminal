@@ -98,11 +98,13 @@ test('UI: divisória grande, barra da área, botões e rolagem', () => {
     'sinal invertido antigo não pode voltar');
   assert.ok(interaction.includes("zone==='sub'&&geom.subOverflow>0"),
     'roda/arrasto sobre indicadores rola a pilha');
-  for (const m of ['.sub-divider{top:-15px;height:30px;z-index:5}',
-                   '.sub-divider{height:34px;top:-17px}',
+  for (const m of ['.sub-divider{top:-4px;height:28px;z-index:5}',
+                   '.sub-divider{height:32px;top:-4px}',
                    '#subAreaBar{', '#subScrollbar{', '.sub-grip{',
                    'cursor:ns-resize'])
     assert.ok(css.includes(m), 'css faltando: ' + m);
+  assert.ok(!css.includes('.sub-divider{top:-15px'),
+    'divisória não cobre a faixa de datas (arrastar o eixo do tempo)');
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v17/);
+  assert.match(sw, /flow-ia-terminal-v18/);
 });

@@ -676,6 +676,8 @@ async function refreshPositionQuotes(force){
       Date.now()-positionsState.lastRefreshAt<240000)return; /* auto ≥4min */
   positionsState.refreshing=true;renderPositionsModule();
   posSeedQuoteFromChart();
+  /* preço do snapshot/gráfico aparece na hora, sem esperar a busca */
+  renderPositionsModule();renderPositionBoletaSummary();
   let idx=0;
   const workers=Array.from({length:Math.min(3,tickers.length)},async()=>{
     while(idx<tickers.length){

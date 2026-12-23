@@ -105,8 +105,9 @@ function makePanelDraggable(panel){
   if(innerWidth<=900)return; /* celular: bottom sheet fixo, sem arrastar */
   const head=panel.querySelector('h2');
   if(state.panelSize){
+    const top=panel.getBoundingClientRect().top;
     panel.style.width=DragCore.clamp(state.panelSize.w,240,Math.max(260,innerWidth-16))+'px';
-    panel.style.height=DragCore.clamp(state.panelSize.h,220,Math.max(240,innerHeight-24))+'px';
+    panel.style.height=DragCore.clamp(state.panelSize.h,220,Math.max(240,innerHeight-top-10))+'px';
   }
   if(head){
     head.classList.add('panel-head');head.title='Arraste para mover o painel';
@@ -332,11 +333,15 @@ function renderPanel(){
   if(!state.panel){panel.hidden=true;panel.innerHTML='';return;}
   panel.hidden=false;
   const rr=$('toolrail').getBoundingClientRect();
-  if(innerWidth<=900){panel.style.left='';panel.style.top='';panel.style.width='';panel.style.height='';}
-  if(state.panelPos){panel.style.left=Math.max(4,Math.min(innerWidth-120,state.panelPos.x))+'px';
+  if(innerWidth<=900){panel.style.left='';panel.style.top='';panel.style.width='';panel.style.height='';panel.style.maxHeight='';}
+  else if(state.panelPos){panel.style.left=Math.max(4,Math.min(innerWidth-120,state.panelPos.x))+'px';
     panel.style.top=Math.max(4,Math.min(innerHeight-80,state.panelPos.y))+'px';}
   else{panel.style.left=Math.min(rr.right+8,Math.max(8,innerWidth-340))+'px';
     panel.style.top=Math.max(60,rr.top+4)+'px';}
+  /* desktop: a altura máxima respeita o topo real do painel — sem isso
+     o rodapé (e as alças de redimensionar) nascia fora da tela */
+  if(innerWidth>900){const top=parseFloat(panel.style.top)||60;
+    panel.style.maxHeight=Math.max(240,innerHeight-top-10)+'px';}
   if(state.panel==='settings'){
     const item=(id,label,on)=>'<button class="ind-item'+(on?' on':'')+'" data-set="'+id+'" aria-pressed="'+!!on+'">'+
       '<span class="dot" style="background:'+(on?'#0EA5FF':'#2A3B57')+'"></span>'+label+

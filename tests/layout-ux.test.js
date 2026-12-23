@@ -65,3 +65,10 @@ test('lote1: safe-area, reduced-motion, aria tabs/canvas', () => {
   assert.ok(panels.includes('syncAriaTabs'));
   assert.ok(css.includes('.rp-tabs{flex-wrap:wrap}'), 'abas do painel sem corte');
 });
+
+test('validação v18: painel desktop não nasce fora da tela', () => {
+  assert.ok(panels.includes('panel.style.maxHeight=Math.max(240,innerHeight-top-10)'),
+    'altura máxima do sidePanel respeita o topo real');
+  assert.ok(panels.includes('innerHeight-top-10'),
+    'tamanho salvo do painel também é limitado pelo topo');
+});
