@@ -145,5 +145,86 @@ test('Warren UI desenha ao analisar e expõe controles do grupo', () => {
   assert.ok(panels.includes('d.warrenLabel'), 'lista de desenhos rotula Warren');
   assert.ok(css.includes('.warren-density'), 'css densidade');
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v19/);
+  assert.match(sw, /flow-ia-terminal-v20/);
+});
+
+test('simples é limpo: teto de objetos/etiquetas e fusão de níveis', () => {
+  const a = WarrenCore.analyze(up, { ticker: 'TEST3', tf: '60m',
+    tfLabel: '60m', pattern });
+  const sel = WarrenCore.drawSelection(a, up);
+  const d = WarrenCore.buildDrawings(a, up, { density: 'simples' });
+  assert.ok(d.length <= sel.maxObjects, d.length + ' objetos');
+  assert.ok(d.filter((x) => !x.warrenNoLabel).length <= sel.maxLabels);
+  assert.equal(d.length, sel.objects, 'seleção bate com o desenhado');
+  const roles = d.map((x) => x.warrenRole);
+  for (const r of ['plan-entry', 'plan-stop', 'plan-target2', 'pattern',
+    'pattern-projection'])
+    assert.ok(roles.includes(r), 'essencial ' + r);
+  for (const r of ['support-zone', 'resistance-zone', 'fib-retracement',
+    'fib-extension', 'plan-target1', 'trend-channel'])
+    assert.ok(!roles.includes(r), 'poluição fora: ' + r);
+  assert.ok(d.every((x) => x.warrenClean === 1 && x.warrenExplain),
+    'grupo limpo marcado p/ migrar o antigo poluído');
+  assert.match(sel.explanation, /Desenhei só o essencial/);
+  assert.match(sel.explanation, /padrão Triângulo ascendente com relevância 80/);
+  /* etiquetas curtas */
+  assert.ok(d.filter((x) => !x.warrenNoLabel)
+    .every((x) => x.warrenLabel.length <= 40),
+    d.map((x) => x.warrenLabel).join(' | '));
+  /* completa continua mostrando tudo */
+  const full = WarrenCore.buildDrawings(a, up, { density: 'completa' });
+  assert.ok(full.length > d.length + 5, 'completa é o modo tudo');
+});
+
+test('padrão fraco não desenha no simples; forte com alvo fundido', () => {
+  const weak = { ...pattern, relevance: 40, score: 38 };
+  const a = WarrenCore.analyze(up, { ticker: 'TEST3', tf: '60m',
+    tfLabel: '60m', pattern: weak });
+  const d = WarrenCore.buildDrawings(a, up, { density: 'simples' });
+  assert.ok(!d.some((x) => x.warrenRole.startsWith('pattern')),
+    'padrão fraco fora do gráfico limpo');
+  assert.ok(WarrenCore.drawSelection(a, up).skipped
+    .some((s) => s.kind === 'pattern'));
+  /* alvo do padrão colado no alvo 2R funde na etiqueta, sem zona extra */
+  const a2 = WarrenCore.analyze(up, { ticker: 'TEST3', tf: '60m',
+    tfLabel: '60m' });
+  const fused = { ...pattern, projection: { ...pattern.projection,
+    target: a2.plan.target } };
+  const a3 = WarrenCore.analyze(up, { ticker: 'TEST3', tf: '60m',
+    tfLabel: '60m', pattern: fused });
+  const d3 = WarrenCore.buildDrawings(a3, up, { density: 'simples' });
+  assert.ok(!d3.some((x) => x.warrenRole === 'pattern-target-zone'));
+  assert.match(d3.find((x) => x.warrenRole === 'plan-target2').warrenLabel,
+    /alvo do padrão/);
+});
+
+test('neutro simples: só gatilhos condicionais enxutos', () => {
+  const f = WarrenCore.analyze(flat, { ticker: 'TEST3', tf: '60m',
+    tfLabel: '60m' });
+  const d = WarrenCore.buildDrawings(f, flat, { density: 'simples' });
+  assert.ok(d.length <= 6, d.length + ' objetos no neutro');
+  assert.ok(!d.some((x) => /risk-zone|reward-zone|target|stop|marker/
+    .test(x.warrenRole)), 'sem plano forçado desenhado');
+  const long = d.find((x) => x.warrenRole === 'cond-long-entry');
+  const short = d.find((x) => x.warrenRole === 'cond-short-entry');
+  assert.match(long.warrenLabel, /Compra se fechar >/);
+  assert.match(short.warrenLabel, /Venda se fechar </);
+  assert.match(WarrenCore.drawSelection(f, flat).explanation,
+    /viés neutro/);
+});
+
+test('entrada que é a resistência vira uma linha só', () => {
+  const a = WarrenCore.analyze(up, { ticker: 'TEST3', tf: '60m',
+    tfLabel: '60m' });
+  const d = WarrenCore.buildDrawings(a, up, { density: 'simples' });
+  const entry = d.find((x) => x.warrenRole === 'plan-entry');
+  if (a.levels.resistances[0] &&
+      Math.abs(a.levels.resistances[0].price - a.plan.trigger) <
+        0.35 * a.metrics.atr) {
+    assert.ok(!d.some((x) => x.warrenRole === 'resistance-line'),
+      'resistência não duplica a entrada');
+    assert.match(entry.warrenLabel, /= resistência/);
+  }
+  assert.ok(!d.some((x) => x.type === 'fib'),
+    'grade de Fibonacci nunca entra no simples');
 });

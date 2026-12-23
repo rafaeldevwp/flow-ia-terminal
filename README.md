@@ -174,15 +174,22 @@ contexto real; fundamento, notícia, valuation e preço-alvo de analista
 inventar. Comparação multi-TF (15m/30m/60m/1D/1S) usa os candles
 carregados/importáveis e declara TF indisponível. Ao analisar (abrir o Warren, atualizar, perguntar "Analise este
 gráfico"/"Monte um plano paper" ou trocar papel/TF com ele ativo), ele
-**desenha a análise no gráfico** com as ferramentas do terminal:
-zonas/linhas de suporte e resistência com preço e distância %,
-tendência/canal ancorados em pivôs reais, padrão identificado com
-formação e projeção futura, Fibonacci de retração (e extensão na
-densidade completa) da perna relevante e plano paper com
-entrada/gatilho, stop, alvo 1 (1R), alvo 2 (2R), zonas sombreadas de
-risco/recompensa, marcador, invalidação e cenário alternativo —
-preços idênticos aos citados no texto. Viés neutro não força entrada:
-desenha só cenários condicionais tracejados de rompimento. Os desenhos
+**desenha só o mais relevante no gráfico** (densidade simples, padrão):
+candidatos — padrão, suporte/resistência, tendência/canal, Fibonacci
+e plano — são pontuados por força, proximidade do preço, recência e
+confluência, e só os vencedores entram, com teto de 9 objetos e 6
+etiquetas curtas. Nível que coincide com entrada/stop/alvo é fundido
+numa etiqueta só ("Entrada = resistência"); Fibonacci só aparece
+fundido quando um nível dele tem confluência real; tendência só se
+for dominante; padrão só se forte. O painel explica em uma linha por
+que aqueles desenhos foram escolhidos, e o resto da análise continua
+no texto. A densidade **Completa** mostra tudo: zonas/linhas de
+suporte e resistência, canal, Fibonacci retração/extensão, padrão
+com projeção e falha, alvo 1 (1R), zonas risco/recompensa,
+invalidação e cenário alternativo — preços idênticos aos citados no
+texto. Viés neutro não força entrada: no simples desenha só os
+gatilhos condicionais de rompimento (e padrão/tendência se mandarem
+na leitura). Os desenhos
 são objetos reais agrupados como "Warren IA" (papel+TF+horário da
 análise): selecionáveis, arrastáveis pelas alças, com etiqueta
 anti-colisão arrastável, deletáveis um a um e com desfazer. Botões no

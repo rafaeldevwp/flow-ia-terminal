@@ -43,7 +43,7 @@ test('lote2: ticker plausível só importa código B3', () => {
 });
 test('lote2: SW offline query, sem addAll, SKIP_WAITING, teto, erro não cacheia', () => {
   const sw=read('sw.js');
-  assert.match(sw,/flow-ia-terminal-v19/);
+  assert.match(sw,/flow-ia-terminal-v20/);
   assert.ok(!sw.includes('.addAll('),'sem addAll frágil');
   for(const s of ['ignoreSearch','SKIP_WAITING','RUNTIME_MAX','resp.ok',
     "cache.match('index.html'"])assert.ok(sw.includes(s),'sw: '+s);

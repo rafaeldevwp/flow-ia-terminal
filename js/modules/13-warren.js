@@ -426,7 +426,7 @@ const WarrenCore=(()=>{
         ?'Invalidação da leitura/padrão: R$ '+f2(plan.invalidation)+'.':'',
       plan.patternTarget!=null?'Alvo do padrão: R$ '+f2(plan.patternTarget)+
         ' com invalidação em R$ '+f2(plan.patternInvalidation)+'.':'',
-      'Esses preços estão desenhados no gráfico como objetos editáveis do Warren IA.',
+      'Os preços-chave estão desenhados no gráfico como objetos editáveis do Warren IA (modo simples mostra só o mais relevante; Completa mostra todos).',
       plan.note]:['Sem plano: dados insuficientes.']});
     sections.push({id:'riscos',title:'Riscos e invalidação',lines:[
       ...risks,
@@ -518,6 +518,145 @@ const WarrenCore=(()=>{
     trend:'#A78BFA',pattern:'#FF7A00',fib:'#FACC15',alt:'#94A3B8',
     invalidation:'#C084FC'};
   const isWarrenDrawing=d=>!!d&&(d.origin==='warren'||d.warren===true);
+  /* ---------- seleção por relevância (densidade simples) ----------
+     O gráfico mostra só o que decide a análise; o resto continua no
+     texto do painel e na densidade completa. Cada candidato é
+     pontuado por força, proximidade do preço, recência e confluência;
+     níveis coincidentes são FUNDIDOS numa etiqueta só (entrada que é
+     a resistência não vira duas linhas), e há teto duro de objetos e
+     etiquetas para o modo simples nunca poluir, nem no celular. */
+  const SIMPLE_MAX_OBJECTS=9,SIMPLE_MAX_LABELS=6;
+  function drawSelection(a,bars){
+    if(!a||!a.ok||!bars||bars.length<2)
+      return{chosen:[],skipped:[],merged:[],explanation:'',
+        maxObjects:SIMPLE_MAX_OBJECTS,maxLabels:SIMPLE_MAX_LABELS};
+    const n=bars.length,price=a.price;
+    const atrUse=a.metrics&&fin(a.metrics.atr)&&a.metrics.atr>0
+      ?a.metrics.atr:price*0.01;
+    const distAtr=v=>Math.abs(v-price)/atrUse;
+    const near=(x,y,tol)=>fin(x)&&fin(y)&&Math.abs(x-y)<=(tol||0.35)*atrUse;
+    const chosen=[],skipped=[],merged=[];
+    const plan=a.plan&&a.plan.dir?a.plan:null;
+    const sup=a.levels.supports[0]||null,res=a.levels.resistances[0]||null;
+    /* âncoras do plano/gatilhos: nível que coincide funde na etiqueta */
+    const anchors=[];
+    if(plan)anchors.push(
+      {role:'plan-entry',price:plan.trigger,name:'entrada'},
+      {role:'plan-stop',price:plan.stop,name:'stop'},
+      {role:'plan-target2',price:plan.target,name:'alvo 2R'});
+    else if(a.plan&&a.plan.conditionalLong)anchors.push(
+      {role:'cond-long-entry',price:a.plan.conditionalLong.trigger,name:'gatilho de compra'},
+      {role:'cond-short-entry',price:a.plan.conditionalShort.trigger,name:'gatilho de venda'});
+    const anchorNear=v=>anchors.find(an=>near(v,an.price))||null;
+    /* plano/gatilhos: o que decide, sempre entra */
+    if(plan)chosen.push({kind:'plan',score:100,objects:4,labels:3,
+      why:'há viés '+a.bias+' — entrada, stop e alvo 2R são a decisão'});
+    else if(a.plan)chosen.push({kind:'triggers',score:95,objects:2,labels:2,
+      why:'viés neutro — só os gatilhos de rompimento, sem plano forçado'});
+    /* padrão: só se forte o bastante para mandar na leitura */
+    const pat=a.pattern;
+    const patRel=pat&&pat.projection&&pat.status!=='invalidado'
+      ?(fin(pat.relevance)?pat.relevance:pat.score||0):null;
+    let patternChosen=false,patternMergedTarget=false;
+    if(patRel!=null){
+      if(patRel>=58){
+        patternChosen=true;
+        patternMergedTarget=!!(plan&&near(pat.projection.target,plan.target,0.5));
+        chosen.push({kind:'pattern',score:Math.round(40+patRel*0.55),
+          objects:patternMergedTarget?2:3,labels:2,
+          why:'padrão '+pat.name+' com relevância '+f0(patRel)+
+            (patternMergedTarget?' e alvo em confluência com o alvo 2R':'')});
+      }else skipped.push({kind:'pattern',score:Math.round(patRel),
+        why:'padrão '+pat.name+' fraco (relevância '+f0(patRel)+') — fica no painel'});
+    }
+    /* suporte/resistência-chave: força = toques + proximidade + recência */
+    const levelScore=l=>Math.round(30+Math.min(24,(l.touches||1)*6)+
+      26*Math.exp(-distAtr(l.price)/2)+10*Math.min(1,(l.idx||0)/Math.max(1,n-1)));
+    [['support',sup,'suporte'],['resistance',res,'resistência']].forEach(
+      ([kind,lvl,nome])=>{
+        if(!lvl)return;
+        const an=anchorNear(lvl.price);
+        if(an){merged.push({kind,into:an.role,
+          why:nome+' coincide com '+an.name+' — uma linha só'});return;}
+        chosen.push({kind,score:levelScore(lvl),objects:1,labels:1,
+          why:nome+'-chave a '+pct(lvl.distPct)+' ('+lvl.touches+' toque(s))'});
+      });
+    /* tendência/canal: só se for o elemento dominante da estrutura */
+    let trendChosen=false;
+    if(a.trendLine){
+      const tl=a.trendLine;
+      const ampAtr=Math.abs(tl.b.p-tl.a.p)/atrUse;
+      const projDist=distAtr(tl.projected);
+      const aligns=!plan||tl.dir===plan.dir;
+      const score=Math.round(28+Math.min(38,ampAtr*13)+
+        26*Math.exp(-projDist/1.5));
+      if(aligns&&ampAtr>=2.1&&projDist<=1.7&&score>=66){
+        trendChosen=true;
+        chosen.push({kind:'trend',score,objects:1,labels:1,
+          why:'linha de tendência dominante ('+f1(ampAtr)+'×ATR, colada no preço)'});
+      }else skipped.push({kind:'trend',score,
+        why:'tendência sem dominância clara — EMAs do painel contam a história'});
+    }
+    /* Fibonacci: só o nível em confluência real, fundido na etiqueta */
+    let fibMerged=null;
+    if(a.swing){
+      const sw=a.swing,amp=sw.b.p-sw.a.p;
+      const fibLevels=[0.382,0.5,0.618].map(v=>({v,
+        price:sw.b.p-amp*v,
+        label:'Fib '+f1(v*100).replace(',0','')+'%'}));
+      const targets=[...anchors.map(an=>({price:an.price,into:an.role})),
+        ...(sup?[{price:sup.price,into:'support-line'}]:[]),
+        ...(res?[{price:res.price,into:'resistance-line'}]:[])];
+      for(const fl of fibLevels){
+        const hit=targets.find(t=>near(fl.price,t.price,0.3));
+        if(hit){fibMerged={...fl,into:hit.into};break;}
+      }
+      if(fibMerged)merged.push({kind:'fib',into:fibMerged.into,
+        why:fibMerged.label+' em confluência com nível-chave — fundido na etiqueta'});
+      else skipped.push({kind:'fib',score:0,
+        why:'Fibonacci sem confluência com nível/plano — grade inteira só polui'});
+    }
+    /* zonas risco/recompensa: ajudam, mas cedem lugar ao padrão */
+    if(plan){
+      if(patternChosen)skipped.push({kind:'zones',score:45,
+        why:'zonas risco/recompensa cederam lugar à projeção do padrão'});
+      else chosen.push({kind:'zones',score:52,objects:2,labels:0,
+        why:'zonas de risco/recompensa mostram o 2R de relance'});
+      skipped.push({kind:'target1',score:30,
+        why:'alvo 1 (1R) fica no painel — no gráfico manda o alvo 2R'});
+    }
+    if(plan&&fin(plan.invalidation)&&
+       Math.abs(plan.invalidation-plan.stop)>0.8*atrUse)
+      chosen.push({kind:'invalidation',score:48,objects:1,labels:1,
+        why:'invalidação longe do stop — merece linha própria'});
+    /* teto duro: corta os opcionais de menor score até caber */
+    const optional=['invalidation','trend','zones','support','resistance'];
+    const totals=()=>chosen.reduce((s,c)=>({o:s.o+c.objects,l:s.l+c.labels}),
+      {o:0,l:0});
+    let guard=0;
+    while((totals().o>SIMPLE_MAX_OBJECTS||totals().l>SIMPLE_MAX_LABELS)&&
+          guard++<12){
+      const cand=chosen.filter(c=>optional.includes(c.kind))
+        .sort((x,y)=>x.score-y.score)[0];
+      if(!cand)break;
+      chosen.splice(chosen.indexOf(cand),1);
+      if(cand.kind==='trend')trendChosen=false;
+      skipped.push({kind:cand.kind,score:cand.score,
+        why:cand.kind+' cortado pelo teto de limpeza do modo simples'});
+    }
+    const has=k=>chosen.some(c=>c.kind===k);
+    const parts=chosen.slice().sort((x,y)=>y.score-x.score)
+      .map(c=>c.why);
+    const explanation='Desenhei só o essencial ('+
+      totals().o+' objetos): '+parts.join('; ')+'.'+
+      (merged.length?' Fundi '+merged.map(m=>m.why).join('; ')+'.':'')+
+      ' O resto da análise está no texto acima; a densidade Completa '+
+      'mostra todos os desenhos.';
+    return{chosen,skipped,merged,explanation,has,patternChosen,
+      patternMergedTarget,trendChosen,fibMerged,
+      objects:totals().o,labels:totals().l,
+      maxObjects:SIMPLE_MAX_OBJECTS,maxLabels:SIMPLE_MAX_LABELS};
+  }
   function buildDrawings(a,bars,opts){
     opts=opts||{};
     if(!a||!a.ok||!bars||bars.length<2)return[];
@@ -544,6 +683,103 @@ const WarrenCore=(()=>{
       out.push(d);return d;
     };
     const distPct=v=>(v/price-1)*100;
+    /* densidade simples: só os vencedores da seleção por relevância,
+       etiquetas curtas e níveis coincidentes fundidos */
+    if(density==='simples'){
+      const sel=drawSelection(a,bars);
+      const sup=a.levels.supports[0]||null,res=a.levels.resistances[0]||null;
+      const mergedInto=role=>sel.merged.filter(m=>m.into===role);
+      const suffix=role=>{
+        const ms=mergedInto(role);if(!ms.length)return'';
+        const names=ms.map(m=>m.kind==='support'?'suporte':
+          m.kind==='resistance'?'resistência':
+          m.kind==='fib'?(sel.fibMerged?sel.fibMerged.label:'Fib'):m.kind);
+        return ' = '+names.join(' + ');
+      };
+      const clean=d=>{d.warrenClean=1;d.warrenExplain=sel.explanation;return d;};
+      const plan=a.plan&&a.plan.dir?a.plan:null;
+      if(sel.has('support')&&sup)
+        clean(add('support-line','hline',[{t:last.t,p:sup.price}],
+          'Suporte '+f2(sup.price)+suffix('support-line'),
+          WARREN_COLORS.support,{dash:[6,4],labelAt:'left',lineWidth:1.8}));
+      if(sel.has('resistance')&&res)
+        clean(add('resistance-line','hline',[{t:last.t,p:res.price}],
+          'Resistência '+f2(res.price)+suffix('resistance-line'),
+          WARREN_COLORS.resistance,{dash:[6,4],labelAt:'left',lineWidth:1.8}));
+      if(sel.has('trend')&&a.trendLine)
+        clean(add('trend-line','ray',
+          [{t:a.trendLine.a.t,p:a.trendLine.a.p},
+           {t:a.trendLine.b.t,p:a.trendLine.b.p}],
+          'Tendência '+(a.trendLine.dir>0?'de alta':'de baixa'),
+          WARREN_COLORS.trend,{labelAt:'mid'}));
+      const pat=a.pattern;
+      if(sel.patternChosen&&pat&&pat.projection){
+        const pr=pat.projection;
+        if(pat.type&&pat.pts&&pat.pts.length>=2)
+          clean(add('pattern',pat.type,pat.pts,pat.name,
+            WARREN_COLORS.pattern,{labelAt:'start',
+              detected:{score:pat.score,status:pat.status,
+                ticker:a.ticker,tf:a.tf}}));
+        const pathPts=(pr.confirmPath||[]).map(q=>({t:tAt(q.i),p:q.p}));
+        if(pathPts.length>=2)
+          clean(add('pattern-projection','path',pathPts,
+            'Projeção → '+f2(pr.target),WARREN_COLORS.pattern,
+            {dash:[7,5],labelAt:'end',warrenNoLabel:true}));
+        if(!sel.patternMergedTarget){
+          const band=Math.max(pr.targetBand||atrUse*0.35,price*0.002);
+          clean(add('pattern-target-zone','rect',
+            [{t:tAt(Math.max(n-1,pr.trigIdx||n-1)),p:pr.target+band},
+             {t:tAt(pr.endIdx||n-1+horizon),p:pr.target-band}],
+            'Alvo do padrão '+f2(pr.target),
+            pr.dir>0?WARREN_COLORS.target:WARREN_COLORS.stop,
+            {fill:pr.dir>0?'rgba(22,199,132,0.10)':'rgba(255,59,92,0.10)',
+             dash:[6,4],labelAt:'right'}));
+        }
+      }
+      if(plan){
+        if(sel.has('zones')){
+          clean(add('plan-risk-zone','rect',
+            [{t:last.t,p:plan.trigger},{t:futureT,p:plan.stop}],
+            'Risco',WARREN_COLORS.stop,
+            {fill:'rgba(255,59,92,0.12)',dash:[6,4],labelAt:'right',
+             warrenNoLabel:true}));
+          clean(add('plan-reward-zone','rect',
+            [{t:last.t,p:plan.trigger},{t:futureT,p:plan.target}],
+            'Recompensa 2R',WARREN_COLORS.target,
+            {fill:'rgba(22,199,132,0.10)',dash:[6,4],labelAt:'right',
+             warrenNoLabel:true}));
+        }
+        clean(add('plan-entry','hline',[{t:last.t,p:plan.trigger}],
+          (plan.dir>0?'Entrada ':'Entrada venda ')+f2(plan.trigger)+
+            suffix('plan-entry'),
+          WARREN_COLORS.entry,{labelAt:'right',lineWidth:2.2}));
+        clean(add('plan-stop','hline',[{t:last.t,p:plan.stop}],
+          'Stop '+f2(plan.stop)+' · -1R'+suffix('plan-stop'),
+          WARREN_COLORS.stop,{labelAt:'right',lineWidth:2}));
+        clean(add('plan-target2','hline',[{t:last.t,p:plan.target}],
+          'Alvo 2R '+f2(plan.target)+
+            (sel.patternMergedTarget?' = alvo do padrão':'')+
+            suffix('plan-target2'),
+          WARREN_COLORS.target,{labelAt:'right',lineWidth:2.2}));
+        clean(add('plan-marker',plan.dir>0?'arrow_up':'arrow_down',
+          [{t:tAt(n-1+Math.max(2,Math.round(horizon*0.25))),p:plan.trigger}],
+          'Entrada '+f2(plan.trigger),WARREN_COLORS.entry,
+          {warrenNoLabel:true}));
+        if(sel.has('invalidation'))
+          clean(add('invalidation','hline',[{t:last.t,p:plan.invalidation}],
+            'Invalidação '+f2(plan.invalidation),
+            WARREN_COLORS.invalidation,{dash:[3,4],labelAt:'left'}));
+      }else if(a.plan&&a.plan.conditionalLong){
+        const cl=a.plan.conditionalLong,cs=a.plan.conditionalShort;
+        clean(add('cond-long-entry','hline',[{t:last.t,p:cl.trigger}],
+          'Compra se fechar > '+f2(cl.trigger)+suffix('cond-long-entry'),
+          WARREN_COLORS.target,{dash:[7,5],labelAt:'right',lineWidth:2}));
+        clean(add('cond-short-entry','hline',[{t:last.t,p:cs.trigger}],
+          'Venda se fechar < '+f2(cs.trigger)+suffix('cond-short-entry'),
+          WARREN_COLORS.stop,{dash:[7,5],labelAt:'right',lineWidth:2}));
+      }
+      return out;
+    }
     /* suporte/resistência: zona (rect) no nível principal + linha
        tracejada no segundo nível na densidade completa */
     const zone=(lvl,kind,idx)=>{
@@ -712,7 +948,7 @@ const WarrenCore=(()=>{
     });
   }
 
-  return{analyze,answer,intentOf,multiTf,levels,buildDrawings,isWarrenDrawing,replaceWarrenGroup,clearWarrenGroup,toggleWarrenGroup,fixWarrenGroup,WARREN_COLORS,_ema:ema,_rsi:rsi};
+  return{analyze,answer,intentOf,multiTf,levels,buildDrawings,drawSelection,isWarrenDrawing,replaceWarrenGroup,clearWarrenGroup,toggleWarrenGroup,fixWarrenGroup,WARREN_COLORS,_ema:ema,_rsi:rsi};
 })();
 /*WARREN-CORE-END*/
 
@@ -822,8 +1058,13 @@ function warrenSaveDrawPrefs(){
 function warrenGroupDrawings(){
   return state.drawings.filter(d=>WarrenCore.isWarrenDrawing(d));
 }
-function warrenDrawSummary(drawings){
+function warrenDrawSummary(drawings,explanation){
   if(!drawings||!drawings.length)return'';
+  const explain=explanation||
+    (drawings.find(d=>d.warrenExplain)||{}).warrenExplain;
+  if(explain)return explain+' Clique/toque num desenho para selecionar, '+
+    'arraste pelas alças e Delete apaga só ele; seus desenhos manuais '+
+    'não foram tocados.';
   const roles=drawings.map(d=>d.warrenRole||'');
   const parts=[];
   if(roles.some(r=>/support|resistance/.test(r)))parts.push('suporte/resistência');
@@ -844,7 +1085,9 @@ function warrenApplyDrawings(a,opts){
   if(!a||!a.ok||!state.bars.length)return null;
   const existing=warrenGroupDrawings();
   const sameContext=existing.length&&existing.every(d=>
-    d.warrenAnalysisKey===a.contextKey);
+    d.warrenAnalysisKey===a.contextKey)&&
+    (warrenState.density!=='simples'||
+     existing.every(d=>d.warrenClean));
   if(sameContext&&!opts.force)
     return{drawings:existing,restored:true,summary:warrenDrawSummary(existing)};
   if(!opts.force&&warrenClearedFor(a.contextKey))
@@ -880,7 +1123,10 @@ function warrenApplyDrawings(a,opts){
     if(idx>=0)selectElement({kind:'drawing',index:idx},
       {controls:false,draw:true});
   }
-  return{drawings:fresh,restored:false,summary:warrenDrawSummary(fresh)};
+  const sel=warrenState.density==='simples'
+    ?WarrenCore.drawSelection(a,state.bars):null;
+  return{drawings:fresh,restored:false,
+    summary:warrenDrawSummary(fresh,sel?sel.explanation:'')};
 }
 function warrenSyncDrawButtons(){
   const group=warrenGroupDrawings();
@@ -1087,8 +1333,8 @@ function renderWarrenPanel(panel){
     '<h2>✨ Warren IA</h2>'+
     '<div class="sub">assistente do Flow.IA Terminal — lê os candles reais carregados '+
     '(Yahoo, delay ~15 min), o padrão detectado e suas estratégias, e '+
-    '<b>desenha a análise no gráfico</b> (níveis, tendência, padrão, Fibonacci, '+
-    'entrada/stop/alvos editáveis). Sem base fundamentalista/notícias e sem ordem real.</div>'+
+    '<b>desenha só o mais relevante no gráfico</b> (padrão forte, nível-chave '+
+    'e entrada/stop/alvo editáveis; o resto fica no texto). Sem base fundamentalista/notícias e sem ordem real.</div>'+
     '<div class="warren-ctx" role="status">'+
       '<span class="warren-chip"><b>'+escHtml(state.ticker)+'</b> · '+tfLabelOf(state.tf)+'</span>'+
       (a.ok?'<span class="warren-chip '+biasCls+'">Viés '+a.bias+' · confiança '+a.confidence+'</span>'+
@@ -1108,8 +1354,8 @@ function renderWarrenPanel(panel){
       '<button class="pbtn danger" id="warrenClearDraw">Limpar desenhos do Warren</button>'+
       '<label class="warren-density">Densidade '+
         '<select id="warrenDensity" aria-label="Densidade dos desenhos do Warren">'+
-        '<option value="simples"'+(warrenState.density==='simples'?' selected':'')+'>Simples</option>'+
-        '<option value="completa"'+(warrenState.density==='completa'?' selected':'')+'>Completa</option>'+
+        '<option value="simples"'+(warrenState.density==='simples'?' selected':'')+'>Simples (recomendado)</option>'+
+        '<option value="completa"'+(warrenState.density==='completa'?' selected':'')+'>Completa (tudo)</option>'+
         '</select></label>'+
       '<button class="pbtn danger" id="warrenClear">Limpar conversa</button>'+
     '</div>'+
