@@ -402,6 +402,7 @@ function acceptLiveBars(ticker,tf,parsed,proxy,sourceSymbol,fallback){
       }
     }
     syncDataNotice();updateStatus();buildControls();draw();
+    if(typeof positionsOnLiveBars==='function')positionsOnLiveBars(ticker,merged.bars);
   }
   return merged.bars;
 }

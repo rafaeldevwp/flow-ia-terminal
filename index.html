@@ -50,6 +50,7 @@
     <p>O contador <b>⏱</b> no cabeçalho e sob a tag do último preço mostra o tempo para fechar o candle do TF atual pelo relógio do pregão B3 (10h–17h, São Paulo; fora do pregão, tempo para abrir). É contagem do relógio — o dado continua com delay de ~15 min. Feriados são uma lista simplificada (nacionais + 24 e 31/12 sem pregão; Quarta de Cinzas abre 13h), então pregões especiais podem variar.</p>
     <p><b>Radar de Notícias</b> (botão 📰 ou + Adicionar): calendário econômico do Brasil (IBGE/BCB oficiais) e do mundo, com o movimento observado do Ibovespa +15 min, +60 min e no fechamento depois de cada divulgação — movimento observado, não prova causal.</p>
     <p><b>Warren IA</b> (botão ✨ ao lado de Estratégias): assistente próprio do terminal que analisa os candles reais carregados, padrão e estratégias e desenha a análise no gráfico (níveis, tendência, padrão, Fibonacci, entrada/stop/alvos editáveis) — sem fundamento/notícia e sem ordem real.</p>
+    <p><b>Posições</b> (botão 💼, + Adicionar ou aba Posições): cadastre manualmente uma compra/venda já feita e acompanhe resultado aberto em R$ e %, stop/alvo e linhas no gráfico. Fica só neste aparelho; preço Yahoo com delay ~15 min, sem ordem real.</p>
     <p>Atalhos: <b>Ctrl+K</b> busca, <b>Ctrl+Z</b> desfaz desenho, <b>Delete/Backspace</b> apaga o elemento selecionado (desenho, indicador, estratégia, padrão ou comparação), ou use a lixeira que aparece na tela, <b>Esc</b> fecha painéis.</p>
   </div>
 </header>
@@ -57,9 +58,10 @@
   <button data-mobile-tab="grafico" class="on">Gráfico</button>
   <button data-mobile-tab="lista">Lista</button>
   <button data-mobile-tab="boleta">Boleta</button>
+  <button data-mobile-tab="posicoes">Posições</button>
   <button data-mobile-tab="radar">Radar</button>
-  <button data-mobile-tab="noticias">📰 Notícias</button>
-  <button data-mobile-tab="warren">✨ Warren</button>
+  <button data-mobile-tab="noticias">Notícias</button>
+  <button data-mobile-tab="warren">Warren</button>
 </nav>
 <div id="main">
   <aside id="watchlist" aria-label="Lista de papéis">
@@ -91,6 +93,7 @@
         <button id="indTopBtn" aria-haspopup="true" aria-expanded="false" title="Indicadores">ƒ+ Indicadores</button>
         <button id="radarTopBtn" aria-pressed="false" title="Radar B3 no bloco direito — melhores para compra no dia">📡 Radar</button>
         <button id="newsTopBtn" aria-pressed="false" title="Radar de Notícias — calendário econômico Brasil e mundo, com impacto observado no Ibovespa">📰 Notícias</button>
+        <button id="posTopBtn" aria-pressed="false" title="Posições — sua posição manual, resultado aberto com delay ~15 min">💼 Posições</button>
         <button id="warrenTopBtn" aria-haspopup="true" aria-expanded="false" title="Warren IA — assistente analista do Flow.IA Terminal">✨ Warren IA</button>
         <button id="stratTopBtn" aria-haspopup="true" aria-expanded="false" title="Estratégias — coloração ou execução paper armada">⚡ Estratégias<span class="strat-badge" id="stratBadge" hidden></span></button>
         <button class="iconbtn" id="liveRefreshBtn" title="Atualizar agora (Yahoo, delay ~15 min)" aria-label="Atualizar dados agora"></button>
@@ -178,6 +181,42 @@
       <div id="newsList"><div class="radar-empty">Carregando agenda real…</div></div>
       <div class="rp-note">Depois de cada agenda: variação observada do Ibovespa +15 min, +60 min e no fechamento, vs último candle de 15m fechado antes da divulgação (fora do pregão: abertura seguinte vs fechamento anterior). É movimento observado, não prova de que o evento causou sozinho. Fontes: IBGE e BCB oficiais (Brasil), feed semanal público ForexFactory (mundo; sem resultado), Yahoo delay ~15 min (Ibovespa/dólar).</div>
      </div>
+
+     <div id="rpPosicoes" hidden>
+      <div class="radar-head"><span class="ttl">💼 Posições</span><span class="sp"></span><button id="posRefresh" title="Atualizar preços das posições">↻ Atualizar</button></div>
+      <div class="radar-meta" id="posMeta">Posição manual salva só neste aparelho · Yahoo delay ~15 min (não é tempo real)</div>
+      <div id="posSummary"></div>
+      <div class="pos-actions">
+        <button id="posNew" class="pos-primary">＋ Nova posição</button>
+        <button id="posToggleLines" aria-pressed="true" title="Mostrar ou ocultar linhas das posições no gráfico">👁 Linhas</button>
+      </div>
+      <form id="posForm" class="pos-form" hidden novalidate>
+        <div class="pos-form-title" id="posFormTitle">Nova posição</div>
+        <input type="hidden" id="posId">
+        <label class="pos-field pos-field-wide"><span>Ativo</span>
+          <input id="posTicker" list="posTickerList" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ex.: PETR4" required>
+          <datalist id="posTickerList"></datalist>
+        </label>
+        <div class="pos-side" role="group" aria-label="Lado da posição">
+          <button type="button" data-pos-side="long" class="on">Comprado</button>
+          <button type="button" data-pos-side="short">Vendido</button>
+        </div>
+        <label class="pos-field"><span>Quantidade</span><input id="posQty" type="number" inputmode="numeric" min="1" step="1" placeholder="100" required></label>
+        <label class="pos-field"><span>Preço médio (R$)</span><input id="posAvg" type="text" inputmode="decimal" placeholder="0,00" required></label>
+        <label class="pos-field pos-field-wide"><span>Data/hora da entrada (opcional)</span><input id="posOpenedAt" type="datetime-local"></label>
+        <label class="pos-field"><span>Stop (R$, opcional)</span><input id="posStop" type="text" inputmode="decimal" placeholder="Opcional"></label>
+        <label class="pos-field"><span>Alvo (R$, opcional)</span><input id="posTarget" type="text" inputmode="decimal" placeholder="35,00"></label>
+        <label class="pos-field pos-field-wide"><span>Custos/taxas totais (R$, opcional)</span><input id="posCosts" type="text" inputmode="decimal" placeholder="0,00"></label>
+        <div class="pos-error" id="posFormError" role="alert" hidden></div>
+        <div class="pos-form-actions">
+          <button type="submit" class="pos-primary" id="posSave">Salvar posição</button>
+          <button type="button" id="posCancel">Cancelar</button>
+        </div>
+        <div class="rp-note">Nada é enviado à corretora. O cadastro fica no localStorage deste aparelho e não entra no repositório público.</div>
+      </form>
+      <div id="posList"></div>
+      <div class="rp-note">Resultado aberto = (preço atual − preço médio) × quantidade para comprado; invertido para vendido, menos custos informados. Preço Yahoo com delay ~15 min; se a busca falhar, mantém o último preço com horário e erro por ativo.</div>
+     </div>
      <div id="rpOrdens">
       <div id="rpTabContent"></div>
       <div class="rp-card">
@@ -206,10 +245,10 @@
         </div>
         <div id="orderWarn" hidden>Sem ordem real neste protótipo: os botões são só o desenho da boleta. Nada é enviado, executado ou simulado como operação.</div>
       </div>
-      <div class="rp-card">
-        <div class="ttl">Resultado</div>
-        <div class="kv"><span class="k">Dia</span><span class="v">R$ 0,00</span></div>
-        <p>Zerado e declarado: sem posição e sem ordem, não há resultado para mostrar.</p>
+      <div class="rp-card" id="posBoletaCard">
+        <div class="ttl">Resultado das posições</div>
+        <div id="posBoletaSummary"><p>Nenhuma posição manual cadastrada.</p></div>
+        <button class="pos-open-btn" id="posOpenFromBoleta" type="button">💼 Abrir Posições</button>
       </div>
       <div class="rp-note">Estudo gráfico com dados reais atrasados (~15 min). Book, negócios e ordens exigiriam cotação ao vivo e corretora — fora deste protótipo.</div>
      </div>
@@ -235,6 +274,7 @@
 <script src="js/modules/11-search-desk.js"></script>
 <script src="js/modules/13-warren.js"></script>
 <script src="js/modules/14-noticias.js"></script>
+<script src="js/modules/15-posicoes.js"></script>
 <script src="js/modules/12-radar-boot.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>
 </body>

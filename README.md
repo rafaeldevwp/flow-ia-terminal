@@ -225,3 +225,29 @@ Snapshot inicial em `data-noticias/noticias.json`, gerado por
 no cliente, IBGE/BCB atualizam direto das fontes oficiais, o feed
 global e os candles via cascata de proxies já usada pelo gráfico,
 com cache local, botão atualizar e erro com tentar novamente.
+
+## Posições manuais
+
+Módulo **💼 Posições** no bloco direito (botão no cabeçalho, menu
+**+ Adicionar**, aba **Posições** no celular e resumo na boleta):
+cadastro manual de uma compra/venda já feita — ativo com autocomplete,
+Comprado/Vendido, quantidade, preço médio, data/hora opcional, stop,
+alvo e custos opcionais. Lista aberta/encerrada persistente **só neste
+aparelho** (`localStorage`); nenhuma posição pessoal entra no código ou
+no repositório público e nenhuma ordem é enviada.
+
+Cada posição aberta mostra preço atual, total investido/atual,
+resultado aberto em R$ e %, variação do ativo no dia, resultado do dia
+da posição, distância até stop/alvo e resultado se bater cada nível,
+última atualização e fonte. Resumo da carteira soma investido, valor
+atual, resultado aberto e realizado. Encerrar registra preço/data de
+saída e resultado realizado; dá para editar, excluir e reabrir.
+
+Preços vêm da mesma cascata Yahoo do gráfico (15m + diário para o
+fechamento anterior), com **delay ~15 min** declarado, polling de
+1 min, botão atualizar, importação sob demanda fora do snapshot e
+erro por ativo mantendo o último preço com horário. No gráfico do
+ativo, linha do preço médio com etiqueta estilo Profit
+(“Comprado 300 · +R$ 75,00 (+0,78%)”), stop e alvo com etiquetas
+anti-colisão arrastáveis e botão para ocultar/mostrar as linhas — sem
+apagar desenhos manuais nem do Warren IA.

@@ -219,6 +219,8 @@ function setCursor(pos){
   if(zone==='timeAxis'){cv.style.cursor='ew-resize';return;}
   if(pos&&geom&&geom.labelHits&&DragCore.labelHit(pos,geom.labelHits,4)){
     cv.style.cursor='move';return;}
+  if(pos&&geom&&DragCore.labelHit(pos,geom.positionLabelHits||[],4)){
+    cv.style.cursor='move';return;}
   if(pos&&geom&&DragCore.labelHit(pos,geom.patternLabelRects||[],4)){
     cv.style.cursor='move';return;}
   if(state.tool==='hand'||state.tool==='cursor'){
@@ -324,6 +326,15 @@ cv.addEventListener('pointerdown',e=>{
       state.pending.pts=[...confirmed,pt];
     }
     updateToolHint();draw();return;}
+  /* etiqueta da posição (preço médio/stop/alvo): arrasta sem mover a linha */
+  const posLabelHit=DragCore.labelHit(pos,geom.positionLabelHits||[],5);
+  if(posLabelHit&&!state.lockDrawings){
+    const key=posLabelHit.id+':'+posLabelHit.role;
+    dragLabel={kind:'position',key,x:pos.x,y:pos.y,
+      orig:{...(positionsState.store.labelOffsets[key]||{x:0,y:0})},
+      moved:false,pointerType:e.pointerType};
+    setCursor(pos);draw();return;
+  }
   /* etiquetas arrastáveis (medida/padrão/Fibonacci e padrão identificado) */
   const labelHit=DragCore.labelHit(pos,geom.labelHits||[],5);
   if(labelHit&&!state.lockDrawings){
@@ -413,6 +424,7 @@ cv.addEventListener('pointermove',e=>{
     const off={x:dragLabel.orig.x+(pos.x-dragLabel.x),
                y:dragLabel.orig.y+(pos.y-dragLabel.y)};
     if(dragLabel.kind==='pattern')setPatternLabelOff(dragLabel.part||'name',off);
+    else if(dragLabel.kind==='position')positionsState.store.labelOffsets[dragLabel.key]=off;
     else{const d=state.drawings[dragLabel.index];if(d)d.labelOffset=off;}
     setCursor(pos);draw();return;
   }
@@ -490,7 +502,8 @@ const endPointer=e=>{
             JSON.stringify(state.patternLabelOffset));
           localStorage.setItem('grafico-pro:pattern-labels',
             JSON.stringify(state.patternLabelOffsets||{}));}catch(err){}
-      }else saveDrawings();
+      }else if(dragLabel.kind==='position')savePositions();
+      else saveDrawings();
       buildControls();
     }
     dragLabel=null;setCursor(null);draw();return;

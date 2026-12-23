@@ -185,6 +185,7 @@ function draw(){
     [pr.trigger,pr.target,pr.invalidation,pr.failEnd].forEach(v=>{
       if(isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}});}
   /* stop/alvo/zonas do Warren precisam caber na escala para serem vistos */
+  if(typeof positionPriceLevels==='function')positionPriceLevels().forEach(v=>{lo=Math.min(lo,v);hi=Math.max(hi,v);});
   warrenVisible.forEach(d=>{if(toolDef(d.type).fib)return;
     (d.pts||[]).forEach(q=>{if(isFinite(q.p)){
       lo=Math.min(lo,q.p);hi=Math.max(hi,q.p);}});});
@@ -208,7 +209,7 @@ function draw(){
     volH,volMax:vmax,volBarW:bw,volumeVisible:!!volInst,
     subAvail,subTotal:subLayout.total,subOverflow:subLayout.overflow,
     subScroll,subExpanded:state.subArea.expanded,subMaxUid:state.subArea.maxUid,
-    labelHits:[],patternLabelRect:null,patternLabelRects:[],comparePts:[],compareLabelRect:null,patternHit:null,
+    labelHits:[],positionLabelHits:[],patternLabelRect:null,patternLabelRects:[],comparePts:[],compareLabelRect:null,patternHit:null,
     subPanes:subInsts.map((inst,i)=>({uid:inst.uid,inst,
       top:subTop+subLayout[i].top-subScroll,h:subLayout[i].h,
       layoutTop:subLayout[i].top,min:subLayout[i].min,
@@ -315,7 +316,7 @@ function draw(){
    if(tag){if(state.showLastPrice&&ly>0&&ly<priceH){tag.hidden=false;
        tag.style.top=Math.max(2,Math.min(priceH-20,ly+12))+'px';}
      else tag.hidden=true;}}
-  if(!state.hideDrawings)drawDrawings();drawPatternProjection();drawSubpanels(plotW,geom.subTop,start,end,X);syncSubControls();
+  if(!state.hideDrawings)drawDrawings();if(typeof drawPositionLines==='function')drawPositionLines();drawPatternProjection();drawSubpanels(plotW,geom.subTop,start,end,X);syncSubControls();
   /* crosshair */
   const ci=state.cross>=start&&state.cross<end?state.cross:end-1,b=bars[ci];
   if(state.cross>=0&&state.showCrosshair){const x=X(ci);ctx.strokeStyle='#0EA5FF66';ctx.setLineDash([4,4]);

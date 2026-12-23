@@ -146,12 +146,13 @@ function renderTabs(){
   ensureQuotes(state.recents);
 }
 const RP_TABS={
-  posicao:'<div class="rp-card"><span class="sim-tag">SEM POSIÇÃO</span><p><b>Sem posição — protótipo sem ordem real.</b><br>Nada aqui compra, vende ou zera de verdade.</p></div>',
+  posicao:'<div class="rp-card"><span class="sim-tag">POSIÇÃO MANUAL</span><p>Cadastre uma compra/venda já feita em <b>💼 Posições</b> e acompanhe o resultado aberto com delay ~15 min. Nada aqui compra, vende ou zera de verdade.</p><button class="pos-open-btn" data-open-posicoes type="button">💼 Abrir Posições</button></div>',
   book:'<div class="rp-card"><div class="ttl">Book de ofertas</div><p>Sem book neste protótipo: exigiria cotação ao vivo. Nenhum preço de compra/venda foi inventado.</p></div>',
   negocios:'<div class="rp-card"><div class="ttl">Negócios</div><p>Sem negócios ao vivo neste protótipo. O gráfico usa snapshot real com delay ~15 min.</p></div>',
   ordens:'<div class="rp-card"><div class="ttl">Ordens</div><p>Nenhuma ordem enviada — e nenhuma pode ser enviada daqui. É estudo gráfico.</p></div>'};
 function renderRightPanel(){
-  const c=$('rpTabContent');if(c)c.innerHTML=RP_TABS[state.rpTab]||RP_TABS.posicao;
+  const c=$('rpTabContent');if(c){c.innerHTML=RP_TABS[state.rpTab]||RP_TABS.posicao;
+    c.querySelectorAll('[data-open-posicoes]').forEach(b=>b.onclick=()=>setRightModule('posicoes'));}
   document.querySelectorAll('[data-rp-tab]').forEach(b=>b.classList.toggle('on',b.dataset.rpTab===state.rpTab));
   const b=state.bars[state.bars.length-1],q=$('rpQuote');
   if(q){
@@ -171,6 +172,7 @@ function renderRightPanel(){
   const total=$('qtyTotal');
   if(total)total.textContent=b?'R$ '+fmt(state.qty*b.c):'—';
   document.querySelectorAll('#qtyChips button').forEach(x=>x.classList.toggle('on',+x.dataset.qty===state.qty));
+  if(typeof renderPositionBoletaSummary==='function')renderPositionBoletaSummary();
 }
 function syncMobileTabs(){
   document.querySelectorAll('[data-mobile-tab]').forEach(b=>
