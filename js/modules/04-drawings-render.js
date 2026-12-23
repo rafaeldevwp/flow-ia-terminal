@@ -141,7 +141,8 @@ function visible(){
     startF,endF,count,cap};
 }
 function draw(){
-  const TH=state.theme||ChartTheme.DEFAULTS,TD=themeDerived();
+  if(!state.theme)return; /* 16-appearance ainda não carregou (corrida do ResizeObserver) */
+  const TH=state.theme,TD=themeDerived();
   ctx.clearRect(0,0,W,H);ctx.fillStyle=TH.bg;ctx.fillRect(0,0,W,H);
   const bars=state.bars;if(!bars.length||W<50){$('legend').innerHTML='';
     const vt=$('volumeTooltip');if(vt)vt.hidden=true;state.volumeHover=null;

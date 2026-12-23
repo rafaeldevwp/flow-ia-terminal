@@ -290,7 +290,7 @@ function bindDeskPanels(){
   });
   const rp=$('rightPanel'),rpR=$('rpResize');
   if(rpR)rpR.addEventListener('pointerdown',e=>{
-    if(innerWidth<=900||rp.classList.contains('collapsed'))return;
+    if(innerWidth<=900||document.body.classList.contains('module-hidden'))return;
     e.preventDefault();e.stopPropagation();
     try{rpR.setPointerCapture(e.pointerId);}catch(err){}
     const startW=rp.getBoundingClientRect().width,sx=e.clientX;
@@ -527,6 +527,11 @@ document.addEventListener('keydown',e=>{
         if(dragDraw.undoPushed)state.undoStack.pop();saveDrawings();}
       dragDraw=null;buildControls();}
     draw();}
+  else if((e.ctrlKey||e.metaKey)&&e.key==='\\'&&
+      !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&
+      !document.activeElement.isContentEditable){
+    e.preventDefault();
+    if(typeof toggleModuleArea==='function')toggleModuleArea();}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&
       !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&
       !document.activeElement.isContentEditable){e.preventDefault();undoDraw();}
@@ -574,6 +579,8 @@ const MORE_ITEMS=[
   ['alertBtn','🔔 Alertas / ajustes'],
   ['snapshotBtn','📷 Baixar imagem do gráfico (PNG)'],
   ['appearanceBtn','🎨 Aparência — cores dos candles e fundo'],
+  ['moduleToggleBtn',()=>typeof moduleHidden==='function'&&moduleHidden()
+    ?'◧ Mostrar área do módulo':'◧ Esconder área do módulo'],
   ['listBtn','☰ Lista de papéis'],
   ['maxBtn',()=>document.body.classList.contains('maximized')
     ?'⤡ Sair do gráfico maximizado':'⛶ Maximizar gráfico']];

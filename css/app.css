@@ -1152,3 +1152,175 @@ canvas:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
   .theme-auto{min-height:44px}
   .theme-row input[type=color]{width:56px;height:48px}
 }
+
+/* ============ Módulos minimalistas + área exibível/escondível ============
+   Bloco direito enxuto: sem caixas empilhadas, listas com fio
+   divisório, abas sublinhadas, controles secundários atrás de "⋯".
+   Informação essencial (preço, score, resultado, horário/impacto)
+   continua visível; alvos de toque do celular não encolhem. */
+body.module-hidden #rightPanel{display:none}
+body.module-hidden.news-full #chartcol{display:flex}
+#moduleShowTab{position:absolute;right:0;top:50%;transform:translateY(-50%);
+  z-index:56;writing-mode:vertical-rl;padding:14px 7px;border:1px solid var(--line);
+  border-right:0;border-radius:9px 0 0 9px;background:var(--panel);color:var(--mut);
+  font:700 12px Inter,sans-serif;letter-spacing:.06em;cursor:pointer;
+  box-shadow:-8px 0 22px #0007}
+#moduleShowTab:hover{color:var(--acc);border-color:var(--acc)}
+#moduleShowTab[hidden]{display:none}
+body.maximized #moduleShowTab,body.no-panels #moduleShowTab{display:none}
+#moduleToggleBtn{font-size:16px}
+#moduleToggleBtn.on{color:var(--acc);border-color:var(--line);background:var(--panel2)}
+#rpToggle{width:30px;height:36px;font-size:17px}
+/* estrutura */
+#rightPanel{border-radius:9px}
+.rp-body{padding:8px 10px}
+.rp-tabs{padding-left:34px}
+.rp-tabs button{min-height:36px;font-size:11.5px}
+.radar-head{margin-bottom:0;min-height:30px}
+.radar-head .ttl{font:800 12px Inter,sans-serif;letter-spacing:.07em;text-transform:uppercase}
+.radar-meta{font-size:10.5px;margin-bottom:6px}
+.rp-note{font-size:10.5px;padding:6px 1px 4px}
+/* abas/filtros sublinhados, sem caixa preenchida */
+.radar-tabs,.news-filters{gap:2px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.radar-tabs button,.news-filters button{min-height:36px;border:0;border-radius:0;
+  border-bottom:2px solid transparent;background:transparent;padding:0 6px}
+.radar-tabs button.on,.news-filters button.on{background:transparent;
+  color:var(--acc);border-bottom-color:var(--acc)}
+/* busca e controles finos */
+#radarSearch,#newsSearch{height:36px;border-radius:7px;background:transparent;
+  margin-bottom:4px}
+.radar-ctl{margin-bottom:6px}
+.radar-ctl select,.radar-ctl input{height:36px;border-radius:7px;background:transparent}
+.rp-more{display:inline-flex;align-items:center;gap:5px;min-height:32px;
+  padding:0 8px;margin:0 0 4px;border:0;border-radius:7px;background:transparent;
+  color:var(--mut);font:700 12px Inter,sans-serif;cursor:pointer}
+.rp-more:hover{color:var(--txt);background:var(--panel2)}
+.rp-more[aria-expanded="true"]{color:var(--acc)}
+.rp-more.has-filter{color:var(--amber)}
+.rp-more.has-filter::after{content:'';width:7px;height:7px;border-radius:50%;
+  background:var(--amber)}
+.rp-secondary{display:none}
+.rp-secondary.ctl-open{display:flex}
+#rpNoticias .news-secondary{display:none}
+#rpNoticias.ctl-open .news-secondary{display:flex}
+#rpNoticias.ctl-open .news-alerts{display:flex}
+/* listas: fio divisório em vez de cartão */
+.radar-row,.news-row,.pos-card,.rp-card{background:transparent;border:0;
+  border-bottom:1px solid var(--line);border-radius:0;margin-bottom:0;
+  padding:8px 4px}
+.radar-row:hover,.news-row:hover{background:var(--panel2);border-color:var(--line)}
+.radar-row.on,.pos-card.on{background:transparent;box-shadow:inset 2px 0 0 var(--acc)}
+.news-item{margin-bottom:0}
+.news-item.open .news-row{border-color:var(--line);background:transparent;
+  box-shadow:inset 2px 0 0 var(--acc);border-radius:0}
+.news-detail{border:0;border-bottom:1px solid var(--line);border-radius:0;
+  background:transparent;padding:8px 4px}
+.radar-row .score{background:transparent;border:0;padding:0;min-width:0;
+  font-size:13px}
+.radar-row .score.mid,.radar-row .score.low{background:transparent;border:0}
+.news-status{background:transparent;border:0;padding:0}
+.news-status.next,.news-status.done{background:transparent;border:0}
+.news-status.now{background:transparent;color:#F59E0B}
+.news-cc{border:0;padding:0}
+.news-chip{border:0;background:transparent;padding:1px 4px 1px 0}
+.news-chip.up,.news-chip.down{background:transparent;border:0}
+.news-sum-card{border:0;border-bottom:1px solid var(--line);background:transparent;
+  border-radius:0;padding:6px 2px}
+#newsSummary{gap:0;margin-bottom:4px}
+.news-vals>div{border:0;background:transparent;padding:4px 2px}
+.news-alerts button{min-height:36px;border:0;background:transparent}
+.news-alerts button.on{background:transparent}
+#newsRefresh,#newsFull,#radarFull{min-height:32px;border:0;background:transparent;
+  color:var(--mut);padding:0 6px}
+#newsRefresh:hover,#newsFull:hover,#radarFull:hover{color:var(--acc)}
+/* boleta/book/negócios/ordens */
+.rp-card .ttl{margin-bottom:4px}
+.sim-tag{background:transparent;color:var(--amber);border:1px solid #7A4A00;
+  padding:2px 6px}
+.qty-row button{height:38px;border-radius:7px;background:transparent}
+#qtyInput{height:38px;border-radius:7px;background:transparent}
+.qty-chips button{min-height:32px;border:0;border-bottom:2px solid transparent;
+  border-radius:0}
+.qty-chips button.on{background:transparent;border-bottom-color:var(--acc)}
+.order-btns button{min-height:42px;border-radius:8px}
+.kv{padding:2px 0}
+/* posições */
+.pos-summary{gap:0}
+.pos-summary>div{border:0;border-bottom:1px solid var(--line);
+  background:transparent;border-radius:0;padding:6px 2px}
+.pos-actions{margin:6px 0}
+.pos-actions button,.pos-card-actions button,.pos-open-btn{min-height:38px;
+  border:0;background:transparent;color:var(--mut);border-radius:7px}
+.pos-actions button:hover,.pos-card-actions button:hover,.pos-open-btn:hover{
+  color:var(--txt);background:var(--panel2)}
+.pos-actions .pos-primary,.pos-form-actions .pos-primary,
+.pos-card-actions .pos-primary{background:#0B4F8A;color:#fff}
+.pos-actions button.on{background:transparent;color:var(--acc)}
+.pos-form{border:1px solid var(--line);background:transparent;border-radius:9px;
+  padding:10px}
+.pos-field input,.pos-close-form input{height:40px;border-radius:7px;
+  background:transparent}
+.pos-side button{min-height:40px;border-radius:7px;background:transparent}
+.pos-form-actions button{min-height:42px;border-radius:7px;background:transparent}
+.pos-card-main{padding:8px 4px;min-height:52px}
+.pos-details{border-top:0;padding:4px 4px 8px}
+.pos-card-actions{padding:0 4px 9px}
+.pos-side-badge{background:transparent;border:0;padding:0}
+.pos-side-badge.long,.pos-side-badge.short{background:transparent;border:0}
+.pos-empty,.pos-warn{border:0;padding:10px 2px}
+/* Warren: conversa sem balões pesados */
+#sidePanel.warren-panel{border-radius:10px;box-shadow:0 14px 38px #000A}
+.warren-chip{border:0;background:transparent;padding:3px 6px 3px 0}
+.warren-chip.buy,.warren-chip.sell,.warren-chip.flat{background:transparent;border:0}
+.warren-msg{border:0;border-radius:0;background:transparent;padding:8px 10px;
+  max-width:100%}
+.warren-msg.assistant{border-left:2px solid #7C5CFF;background:transparent}
+.warren-msg.user{align-self:stretch;border-left:2px solid #1D4E7E;
+  background:transparent}
+.warren-q{border:0;background:transparent;color:#C4B5FD;min-height:36px;
+  padding:6px 8px;border-radius:7px}
+.warren-q:hover,.warren-q:focus-visible{background:var(--panel2);border-color:transparent}
+.warren-actions .pbtn{border:0;background:transparent;color:var(--mut);
+  min-height:38px}
+.warren-actions .pbtn:hover:not(:disabled){color:var(--txt);
+  background:var(--panel2);border-color:transparent}
+.warren-density{border:0;background:transparent;min-height:38px;padding:0 4px}
+.warren-density select{border:0;background:transparent;min-height:34px}
+.warren-form input{height:44px;border-radius:8px;background:transparent}
+.warren-form button{min-height:44px;border-radius:8px}
+/* celular: visual enxuto, toque continua grande */
+@media(max-width:900px){
+  #moduleToggleBtn{display:none}
+  #moduleShowTab{display:none}
+  #rpToggle{display:block;width:44px;height:44px;top:2px;left:2px;font-size:19px}
+  .radar-head{padding-left:42px;min-height:44px}
+  .rp-tabs{padding-left:46px}
+  .rp-tabs button{min-height:44px}
+  .rp-body{padding:8px 12px calc(14px + env(safe-area-inset-bottom))}
+  .radar-tabs button,.news-filters button{min-height:44px}
+  .news-scope-filters button{min-height:52px}
+  #radarSearch,#newsSearch{height:46px}
+  .radar-ctl select,.radar-ctl input{height:46px}
+  .rp-more{min-height:44px;padding:0 10px;font-size:13px}
+  .radar-row,.news-row{padding:10px 4px;min-height:58px}
+  #newsRefresh,#newsFull,#radarFull{min-height:44px}
+  .news-alerts button{min-height:44px}
+  .pos-actions button,.pos-card-actions button,.pos-open-btn{min-height:48px}
+  .pos-field input,.pos-close-form input{height:50px}
+  .pos-side button{min-height:50px}
+  .pos-form-actions button{min-height:52px}
+  .pos-card-main{min-height:62px}
+  .qty-row button{height:50px}
+  #qtyInput{height:50px}
+  .qty-chips button{min-height:44px}
+  .order-btns button{min-height:52px}
+  .warren-q{min-height:44px}
+  .warren-actions .pbtn{min-height:44px}
+  .warren-density{min-height:44px}
+  .warren-form input,.warren-form button{min-height:50px;height:50px}
+}
+@media(max-height:500px) and (max-width:1024px){
+  .radar-head{min-height:40px}
+  #rpToggle{width:40px;height:40px}
+  .rp-tabs button{min-height:40px}
+}

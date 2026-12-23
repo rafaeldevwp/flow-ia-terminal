@@ -51,7 +51,7 @@
     <p><b>Radar de Notícias</b> (botão 📰 ou + Adicionar): calendário econômico do Brasil (IBGE/BCB oficiais) e do mundo, com o movimento observado do Ibovespa +15 min, +60 min e no fechamento depois de cada divulgação — movimento observado, não prova causal.</p>
     <p><b>Warren IA</b> (botão ✨ ao lado de Estratégias): assistente próprio do terminal que analisa os candles reais carregados, padrão e estratégias e desenha a análise no gráfico (níveis, tendência, padrão, Fibonacci, entrada/stop/alvos editáveis) — sem fundamento/notícia e sem ordem real.</p>
     <p><b>Posições</b> (+ Adicionar, aba Posições no celular ou resumo na boleta): cadastre manualmente uma compra/venda já feita e acompanhe resultado aberto em R$ e %, stop/alvo e linhas no gráfico. Fica só neste aparelho; preço Yahoo com delay ~15 min, sem ordem real.</p>
-    <p>Atalhos: <b>Ctrl+K</b> busca, <b>Ctrl+Z</b> desfaz desenho, <b>Delete/Backspace</b> apaga o elemento selecionado (desenho, indicador, estratégia, padrão ou comparação), ou use a lixeira que aparece na tela, <b>Esc</b> fecha painéis.</p>
+    <p>Atalhos: <b>Ctrl+K</b> busca, <b>Ctrl+\</b> mostra/esconde a área do módulo (Radar, Notícias, Posições, boleta), <b>Ctrl+Z</b> desfaz desenho, <b>Delete/Backspace</b> apaga o elemento selecionado (desenho, indicador, estratégia, padrão ou comparação), ou use a lixeira que aparece na tela, <b>Esc</b> fecha painéis.</p>
   </div>
 </header>
 <nav id="mobileTabs" aria-label="Painéis" role="tablist">
@@ -102,6 +102,7 @@
         </select>
         <span id="liveStatus" role="status" aria-live="polite">snapshot</span>
         <span id="candleClock" title="Contador do relógio do candle (pregão B3 10h–17h, horário de São Paulo). O dado tem delay de ~15 min: é a contagem do relógio, não do dado.">⏱ —</span>
+        <button class="iconbtn" id="moduleToggleBtn" title="Esconder a área do módulo (Ctrl+\)" aria-label="Esconder ou mostrar a área do módulo" aria-expanded="true">◧</button>
         <button class="iconbtn" id="appearanceBtn" title="Aparência — cores dos candles e fundo do gráfico" aria-label="Aparência: cores dos candles e fundo do gráfico">🎨</button>
         <button class="iconbtn" id="maxBtn" title="Maximizar gráfico" aria-label="Maximizar gráfico" aria-pressed="false"></button>
         <button id="moreBtn" aria-haspopup="true" aria-expanded="false" title="Mais ações do gráfico" aria-label="Mais ações do gráfico">⋯ <span class="btn-txt">Mais</span></button>
@@ -123,7 +124,7 @@
     <div id="rangeBar" aria-label="Período e replay"></div>
   </section>
   <aside id="rightPanel" aria-label="Posição e boleta (sem ordem real)"><div id="rpResize" title="Arraste para redimensionar o bloco · duplo clique restaura"></div>
-    <button id="rpToggle" title="Recolher painel" aria-label="Recolher ou expandir painel" aria-expanded="true">›</button>
+    <button id="rpToggle" title="Esconder a área do módulo (Ctrl+\)" aria-label="Esconder a área do módulo" aria-expanded="true">›</button>
     <div class="rp-tabs" id="rpTabs" role="tablist" aria-label="Painel direito">
       <button role="tab" aria-selected="true" data-rp-tab="posicao" class="on">Posição</button>
       <button role="tab" aria-selected="false" data-rp-tab="book">Book</button>
@@ -140,7 +141,8 @@
         <button role="tab" aria-selected="false" data-radar-tab="all">Universo</button>
       </div>
       <input id="radarSearch" type="search" placeholder="Buscar papel no Radar…" autocomplete="off" aria-label="Buscar papel no Radar">
-      <div class="radar-ctl">
+      <button class="rp-more" id="radarCtlToggle" aria-expanded="false" aria-controls="radarCtl">⋯ Filtros</button>
+      <div class="radar-ctl rp-secondary" id="radarCtl">
         <label>Liquidez mín./dia<select id="radarLiq" aria-label="Liquidez mínima por dia">
           <option value="0">Sem mínimo</option><option value="100000">R$ 100 mil</option>
           <option value="500000" selected>R$ 500 mil</option><option value="2000000">R$ 2 milhões</option>
@@ -165,7 +167,7 @@
         <button role="tab" aria-selected="false" data-news-scope="brasil"><span class="news-scope-icons"><svg class="flag-icon" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><g clip-path="url(#flagClip)"><rect width="24" height="16" fill="#009739"/><polygon points="12,1.6 22.2,8 12,14.4 1.8,8" fill="#FEDD00"/><circle cx="12" cy="8" r="3.4" fill="#012169"/><path d="M8.9 6.7 Q12.4 9.6 15.3 8.9" stroke="#fff" stroke-width="0.85" fill="none"/></g></svg></span><span>Brasil</span></button>
         <button role="tab" aria-selected="false" data-news-scope="mundo"><span class="news-scope-icons"><svg class="globe-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2" fill="#0B4F8A"/><g fill="none" stroke="#BFE3FF" stroke-width="1.25"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4.4" ry="9.2"/><path d="M2.8 12h18.4M4.6 6.2h14.8M4.6 17.8h14.8"/></g></svg></span><span>Mundo</span></button>
       </div>
-      <div class="radar-ctl">
+      <div class="radar-ctl news-secondary">
         <label>Impacto esperado<select id="newsImpact" aria-label="Impacto esperado">
           <option value="todos" selected>Todos</option>
           <option value="alto">Alto</option>
@@ -175,7 +177,8 @@
           <option value="feriado">Feriados</option></select></label>
       </div>
       <input id="newsSearch" type="search" placeholder="Buscar evento, país ou moeda…" autocomplete="off" aria-label="Buscar evento econômico">
-      <div class="news-alerts">
+      <button class="rp-more" id="newsCtlToggle" aria-expanded="false">⋯ Impacto e alertas</button>
+      <div class="news-alerts news-secondary">
         <button id="newsAlertBtn" title="Alertar evento de alto impacto próximo ou divulgado">🔕 Alertas</button>
         <button id="newsSoundBtn" title="Tocar som no alerta">🔇 Som</button>
       </div>
@@ -256,6 +259,7 @@
      </div>
     </div>
   </aside>
+  <button id="moduleShowTab" hidden title="Mostrar a área do módulo (Ctrl+\)" aria-label="Mostrar a área do módulo">‹ Módulo</button>
 </div>
 <footer id="status">Carregando dados reais…</footer>
 <div id="stratToast" role="status" aria-live="polite" hidden></div>

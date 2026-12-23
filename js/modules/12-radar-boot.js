@@ -13,13 +13,78 @@ const RP_MODULES=[
   {id:'papel',label:'Adicionar papel',desc:'Buscar e abrir outro papel no gráfico'}];
 function rpWidthKey(){return state.rpModule==='radar'?'grafico-pro:radar-largura':state.rpModule==='noticias'?'grafico-pro:noticias-largura':state.rpModule==='posicoes'?'grafico-pro:posicoes-largura':'grafico-pro:boleta-largura';}
 function applyRpWidth(){
-  const rp=$('rightPanel');if(!rp||rp.classList.contains('collapsed'))return;
+  const rp=$('rightPanel');if(!rp||document.body.classList.contains('module-hidden'))return;
   let bw=NaN;try{bw=parseFloat(localStorage.getItem(rpWidthKey())||'');}catch(e){}
   /* módulo não encolhe o gráfico indevidamente no desktop */
   const cap=innerWidth>900?Math.min(460,Math.max(240,Math.round(innerWidth*0.36))):460;
   const def=state.rpModule==='radar'?320:state.rpModule==='noticias'?380:state.rpModule==='posicoes'?360:0;
   if(isFinite(bw)&&bw>=150&&bw<=460)rp.style.flexBasis=Math.min(bw,cap)+'px';
   else rp.style.flexBasis=def?Math.min(def,cap)+'px':'';
+}
+
+/* ---------- mostrar/esconder a área do módulo ----------
+   Escondida, o gráfico ocupa a largura toda; exibida, volta ao
+   módulo e à largura anteriores. Estado salvo no aparelho. */
+const MODULE_HIDDEN_KEY='grafico-pro:modulo-oculto';
+function moduleHidden(){return document.body.classList.contains('module-hidden');}
+function syncModuleToggle(){
+  const hidden=moduleHidden();
+  const btn=$('moduleToggleBtn');
+  if(btn){btn.setAttribute('aria-expanded',String(!hidden));
+    btn.classList.toggle('on',hidden);
+    btn.title=(hidden?'Mostrar':'Esconder')+' a área do módulo (Ctrl+\\)';}
+  const tab=$('moduleShowTab');if(tab)tab.hidden=!hidden;
+  const rt=$('rpToggle');if(rt)rt.setAttribute('aria-expanded',String(!hidden));
+}
+function setModuleHidden(hidden,opts){
+  opts=opts||{};
+  document.body.classList.toggle('module-hidden',!!hidden);
+  if(opts.persist!==false){
+    try{localStorage.setItem(MODULE_HIDDEN_KEY,hidden?'1':'0');}catch(e){}}
+  if(hidden){
+    document.body.classList.remove('news-full');
+    if(innerWidth<=900&&['radar','boleta','noticias','posicoes']
+        .includes(document.body.dataset.mobile)){
+      document.body.dataset.mobile='grafico';syncMobileTabs();}
+  }else{
+    document.body.classList.remove('no-panels');
+    const cb=$('componentsBtn');if(cb)cb.setAttribute('aria-pressed','true');
+    if(state.rpModule==='noticias'&&typeof syncNewsFull==='function'&&
+        typeof newsState==='function')syncNewsFull(newsState().full);
+    applyRpWidth();
+  }
+  syncModuleToggle();resize();
+}
+function toggleModuleArea(){
+  if(innerWidth<=900){
+    const cur=document.body.dataset.mobile;
+    if(['radar','boleta','noticias','posicoes'].includes(cur)){
+      setModuleHidden(true);return;}
+    setModuleHidden(false);
+    setRightModule(state.rpModule||'ordens');return;
+  }
+  setModuleHidden(!moduleHidden());
+}
+function restoreModuleHidden(){
+  let hidden=false;
+  try{hidden=localStorage.getItem(MODULE_HIDDEN_KEY)==='1';}catch(e){}
+  document.body.classList.toggle('module-hidden',hidden);
+  if(hidden)document.body.classList.remove('news-full');
+  syncModuleToggle();
+}
+/* controles secundários atrás de "⋯" (visual minimalista) */
+function syncCtlIndicators(){
+  const rt=$('radarCtlToggle');
+  if(rt)rt.classList.toggle('has-filter',
+    state.radar.liq!==500000||state.radar.maxPrice!==20);
+  const nt=$('newsCtlToggle'),imp=$('newsImpact');
+  if(nt&&imp)nt.classList.toggle('has-filter',imp.value!=='todos');
+}
+function bindCtlToggle(btnId,boxId){
+  const btn=$(btnId),box=$(boxId);if(!btn||!box)return;
+  btn.onclick=()=>{
+    const open=box.classList.toggle('ctl-open');
+    btn.setAttribute('aria-expanded',String(open));};
 }
 function setRightModule(mod,opts){
   opts=opts||{};
@@ -39,14 +104,9 @@ function setRightModule(mod,opts){
   const nb=$('newsTopBtn');
   if(nb){nb.classList.toggle('on',isNews);nb.setAttribute('aria-pressed',String(isNews));}
   if(opts.show!==false){
+    if(moduleHidden())setModuleHidden(false);
     document.body.classList.remove('no-panels');
     const cb=$('componentsBtn');if(cb)cb.setAttribute('aria-pressed','true');
-    const rp=$('rightPanel');
-    if(rp.classList.contains('collapsed')){
-      rp.classList.remove('collapsed');
-      $('rpToggle').textContent='›';
-      $('rpToggle').setAttribute('aria-expanded','true');
-    }
     if(innerWidth<=900){
       document.body.dataset.mobile=isRadar?'radar':isNews?'noticias':isPos?'posicoes':'boleta';syncMobileTabs();
     }
@@ -174,9 +234,9 @@ function bindRadarModule(){
        escolhido: voltar para Radar do dia restaura o ranking */
     state.radar.tab=b.dataset.radarTab;savePrefs();renderRadarModule();});
   $('radarSearch').addEventListener('input',e=>{state.radar.q=e.target.value;savePrefs();renderRadarModule();});
-  $('radarLiq').addEventListener('change',e=>{state.radar.liq=+e.target.value;savePrefs();renderRadarModule();});
+  $('radarLiq').addEventListener('change',e=>{state.radar.liq=+e.target.value;savePrefs();renderRadarModule();syncCtlIndicators();});
   $('radarMaxPrice').addEventListener('input',e=>{
-    state.radar.maxPrice=+e.target.value||20;savePrefs();renderRadarModule();});
+    state.radar.maxPrice=+e.target.value||20;savePrefs();renderRadarModule();syncCtlIndicators();});
   const rb=$('radarTopBtn');
   if(rb)rb.onclick=()=>setRightModule(state.rpModule==='radar'?'ordens':'radar');
 }
@@ -234,12 +294,15 @@ function bindMesa(){
   document.addEventListener('fullscreenchange',()=>{
     if(!document.fullscreenElement&&document.body.classList.contains('maximized')){
       document.body.classList.remove('maximized');$('maxBtn').setAttribute('aria-pressed','false');resize();}});
-  $('rpToggle').onclick=()=>{
-    const rp=$('rightPanel'),collapsed=rp.classList.toggle('collapsed');
-    if(collapsed)rp.style.flexBasis='34px';
-    else applyRpWidth();
-    $('rpToggle').textContent=collapsed?'‹':'›';
-    $('rpToggle').setAttribute('aria-expanded',String(!collapsed));resize();};
+  $('rpToggle').onclick=()=>setModuleHidden(true);
+  const mtb=$('moduleToggleBtn');if(mtb)mtb.onclick=()=>toggleModuleArea();
+  const mst=$('moduleShowTab');if(mst)mst.onclick=()=>toggleModuleArea();
+  bindCtlToggle('radarCtlToggle','radarCtl');
+  const nct=$('newsCtlToggle');
+  if(nct)nct.onclick=()=>{
+    const open=$('rpNoticias').classList.toggle('ctl-open');
+    nct.setAttribute('aria-expanded',String(open));};
+  syncCtlIndicators();
   document.querySelectorAll('[data-rp-tab]').forEach(b=>b.onclick=()=>{state.rpTab=b.dataset.rpTab;renderRightPanel();});
   const setQty=v=>{state.qty=Math.max(1,Math.min(1000000,Math.round(v)||100));
     $('qtyInput').value=state.qty;renderRightPanel();};
@@ -289,7 +352,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)savePrefs()
     if(pls&&typeof pls==='object')Object.keys(pls).forEach(k=>{
       const o=pls[k];
       if(o&&isFinite(o.x)&&isFinite(o.y))setPatternLabelOff(k,o);});}catch(e){}
-  buildControls();bindMesa();bindInvestingUi();syncMobileTabs();bindLiveUi();bindRadarModule();bindNoticiasModule();bindPositionsModule();
+  buildControls();bindMesa();bindInvestingUi();syncMobileTabs();bindLiveUi();bindRadarModule();bindNoticiasModule();bindPositionsModule();restoreModuleHidden();
   try{const savedMod=localStorage.getItem('grafico-pro:modulo-direito');
     if(savedMod==='radar'||savedMod==='ordens'||savedMod==='noticias'||savedMod==='posicoes')setRightModule(savedMod,{show:false});}catch(e){}
   const trash=$('selTrash');
