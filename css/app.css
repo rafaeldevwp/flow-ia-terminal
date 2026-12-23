@@ -616,3 +616,9 @@ footer#status b{color:var(--txt)}
 }
 /* status ao vivo não empurra botões para fora (desktop) */
 #liveStatus{max-width:340px;overflow:hidden;text-overflow:ellipsis}
+
+/* PWA: botão instalar */
+#installBtn{background:#065F46;border:1px solid #10b981;color:#ecfdf5;font-weight:800;min-height:40px;white-space:nowrap;cursor:pointer}
+#installBtn[hidden]{display:none}
+#installPop{right:10px}
+@media(max-width:900px){#installBtn{min-height:44px;padding:0 10px;font-size:12px}}

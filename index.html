@@ -6,6 +6,12 @@
 <meta name="theme-color" content="#0B0F1A">
 <title>Flow.IA Terminal — Gráfico B3</title>
 <link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Flow.IA">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -26,6 +32,13 @@
     </div>
   </div>
   <span class="badge snap" id="delayBadge" title="Dados reais do Yahoo Finance com delay de ~15 minutos. Não é tempo real.">SNAPSHOT · DELAY ~15 MIN</span>
+  <button class="pill install" id="installBtn" hidden title="Instalar o Flow.IA Terminal neste aparelho">⬇ Instalar app</button>
+  <div class="popover" id="installPop" hidden>
+    <h3>Instalar o Flow.IA Terminal</h3>
+    <p><b>Android (Chrome):</b> toque no menu <b>⋮</b> do navegador → <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>) → <b>Instalar</b>.</p>
+    <p><b>iPhone (Safari):</b> toque em <b>Compartilhar</b> → <b>Adicionar à Tela de Início</b> → <b>Adicionar</b>.</p>
+    <p>Se a opção não aparecer, recarregue a página e aguarde alguns segundos nela antes de abrir o menu.</p>
+  </div>
   <button class="iconbtn" id="helpBtn" aria-haspopup="true" aria-expanded="false" title="Ajuda" aria-label="Ajuda">?</button>
   <div class="popover" id="workspaceMenu" hidden></div>
   <div class="popover" id="addMenu" hidden role="menu" aria-label="Adicionar módulo"></div>

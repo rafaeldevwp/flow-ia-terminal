@@ -41,7 +41,7 @@ js/modules/
   state.js                  estado da tela + persistência local
 data-pro/                   snapshot enxuto (ver abaixo)
 data-radar/radar.json       snapshot do Radar enxuto
-manifest.json, sw.js, icons/icon.svg   PWA instalável, offline com último dado
+manifest.json, sw.js, icons/          PWA instalável (PNG 192/512/maskable + SVG), offline com último dado
 tests/                      node:test — dados, indicadores/desenhos, radar/boleta
 scripts/build_snapshot_enxuto.py       regera o snapshot a partir do Laboratório
 ```
@@ -80,9 +80,14 @@ O gráfico não busca dado — recebe candles prontos.
   posições e log — tudo local, **nenhuma ordem real**, sem short nesta fase.
 - **Selo delay/fonte/erro** permanente + linha de status (último candle,
   horário da atualização, proxy usado, cobertura, data do snapshot).
-- **PWA**: manifest + service worker (HTML rede-primeiro; shell/dados em cache
-  com atualização em segundo plano) + ícone SVG; botão Instalar quando o
-  navegador oferece.
+- **PWA instalável no celular**: manifest standalone + ícones PNG reais
+  192×192, 512×512 e maskable 512 (Chrome Android exige PNG com tamanho
+  declarado; só SVG `sizes:"any"` não oferecia instalação) + apple-touch-icon
+  180 para iOS; service worker (HTML rede-primeiro; shell/dados em cache com
+  atualização em segundo plano); botão **⬇ Instalar app** na topbar usa o
+  `beforeinstallprompt` quando o navegador oferece e, sem prompt, abre as
+  instruções manuais (Android Chrome: menu ⋮ → Instalar app; iOS Safari:
+  Compartilhar → Adicionar à Tela de Início).
 
 ## Dados enxutos (peso)
 

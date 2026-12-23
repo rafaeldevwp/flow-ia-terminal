@@ -45,6 +45,30 @@ if('serviceWorker' in navigator){
   }).catch(()=>{});
 }
 
+
+/* ---------- PWA: instalar no celular ---------- */
+(function(){
+  const btn=$('installBtn'),pop=$('installPop');if(!btn)return;
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  if(standalone)return; /* já instalado: sem botão */
+  let deferred=null;
+  const show=()=>{btn.hidden=false;};
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;show();});
+  addEventListener('appinstalled',()=>{deferred=null;btn.hidden=true;if(pop)pop.hidden=true;});
+  /* sem prompt do navegador (iOS ou critério ainda não disparado):
+     botão aparece mesmo assim e abre as instruções manuais */
+  setTimeout(show,2500);
+  btn.onclick=async()=>{
+    if(deferred){const d=deferred;deferred=null;d.prompt();
+      try{const r=await d.userChoice;if(r&&r.outcome==='accepted')btn.hidden=true;}catch(e){}
+      return;}
+    if(pop)pop.hidden=!pop.hidden;
+  };
+  document.addEventListener('click',e=>{
+    if(pop&&!pop.hidden&&!e.target.closest('#installBtn')&&!e.target.closest('#installPop'))
+      pop.hidden=true;});
+})();
+
 /* ---------- mesa de componentes (lista, abas, boleta sem ordem) ---------- */
 const DESTAQUES=['PETR4','VALE3','ITUB4','BBDC4','B3SA3','WEGE3','ASAI3','LREN3','RAIL3','VBBR3','BOVA11','MGLU3'];
 function listNames(){return state.index?['Mais líquidos',...Object.keys(state.index.sectors)]:['Mais líquidos'];}
