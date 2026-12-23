@@ -362,6 +362,7 @@ function buildControls(){
   $('tfs').innerHTML=TFS.map(([tf,label])=>'<button data-tf="'+tf+'" class="'+(tf===state.tf?'on':'')+'" aria-pressed="'+(tf===state.tf)+'">'+label+'</button>').join('');
   $('tfs').querySelectorAll('button').forEach(b=>b.onclick=()=>applyTf(b.dataset.tf));
   const rail=$('toolrail'),nd=state.drawings.length;
+  const railScroll=rail.scrollTop;
   rail.innerHTML=
     TOOL_CATS.map(([cat,label,tools])=>{
       if(cat==='patterns'){
@@ -399,7 +400,10 @@ function buildControls(){
   $('eyeRailBtn').onclick=e=>{e.stopPropagation();toggleHideDrawings();};
   $('clearDraw').onclick=e=>{e.stopPropagation();state.panel='draw';state.confirmClear=true;buildControls();};
   $('gearBtn').onclick=e=>{e.stopPropagation();togglePanel('settings');};
+  rail.scrollTop=railScroll;
+  if(typeof syncToolrailHint==='function')syncToolrailHint();
   syncHead();renderPanel();updateToolHint();
+  if(typeof syncMobileTabs==='function')syncMobileTabs();
 }
 function selectTool(id){
   state.tool=id;state.pending=null;state.freehand=null;
@@ -419,6 +423,8 @@ function updateToolHint(){
   h.textContent=txt;h.hidden=!txt;
 }
 function openToolMenu(anchor){
+  if(typeof closePopovers==='function')closePopovers();
+  if(typeof hideResults==='function')hideResults();
   const cat=anchor.dataset.toolcat;
   const found=TOOL_CATS.find(c=>c[0]===cat);if(!found)return;
   const wasOpen=document.querySelector('.tool-menu[data-cat="'+cat+'"]');
@@ -461,6 +467,9 @@ function syncHead(){
   const ab=$('alertBtn');if(ab&&!ab.innerHTML)ab.innerHTML=icon('bell');
   const mb=$('maxBtn');if(mb&&!mb.innerHTML)mb.innerHTML=icon('max');
 }
-function togglePanel(name){state.panel=state.panel===name?null:name;if(state.panel!=='draw')state.confirmClear=false;buildControls();}
+function togglePanel(name){state.panel=state.panel===name?null:name;if(state.panel!=='draw')state.confirmClear=false;
+  if(state.panel){closeMenus();if(typeof closePopovers==='function')closePopovers();
+    if(typeof hideResults==='function')hideResults();}
+  buildControls();}
 function closePanel(){if(state.panel){state.panel=null;state.confirmClear=false;buildControls();}}
 

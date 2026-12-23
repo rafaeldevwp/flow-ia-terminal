@@ -15,8 +15,11 @@ function rpWidthKey(){return state.rpModule==='radar'?'grafico-pro:radar-largura
 function applyRpWidth(){
   const rp=$('rightPanel');if(!rp||rp.classList.contains('collapsed'))return;
   let bw=NaN;try{bw=parseFloat(localStorage.getItem(rpWidthKey())||'');}catch(e){}
-  if(isFinite(bw)&&bw>=150&&bw<=460)rp.style.flexBasis=bw+'px';
-  else rp.style.flexBasis=state.rpModule==='radar'?'320px':state.rpModule==='noticias'?'380px':state.rpModule==='posicoes'?'360px':'';
+  /* módulo não encolhe o gráfico indevidamente no desktop */
+  const cap=innerWidth>900?Math.min(460,Math.max(240,Math.round(innerWidth*0.36))):460;
+  const def=state.rpModule==='radar'?320:state.rpModule==='noticias'?380:state.rpModule==='posicoes'?360:0;
+  if(isFinite(bw)&&bw>=150&&bw<=460)rp.style.flexBasis=Math.min(bw,cap)+'px';
+  else rp.style.flexBasis=def?Math.min(def,cap)+'px':'';
 }
 function setRightModule(mod,opts){
   opts=opts||{};
@@ -177,10 +180,15 @@ function bindMesa(){
     $('componentsBtn').setAttribute('aria-pressed',String(!off));resize();};
   document.querySelectorAll('[data-mobile-tab]').forEach(b=>b.onclick=()=>{
     const t=b.dataset.mobileTab;
-    if(t==='warren'){document.body.dataset.mobile='grafico';syncMobileTabs();
-      b.classList.add('on');if(state.panel!=='warren')openWarren();return;}
-    if(t==='radar'||t==='boleta'||t==='noticias'||t==='posicoes'){setRightModule(t==='boleta'?'ordens':t);return;}
-    document.body.dataset.mobile=t;syncMobileTabs();
+    if(t==='warren'){document.body.dataset.mobile='grafico';
+      if(state.panel!=='warren')openWarren();syncMobileTabs();return;}
+    if(t==='radar'||t==='boleta'||t==='noticias'||t==='posicoes'){closePanel();closeMenus();setRightModule(t==='boleta'?'ordens':t);syncMobileTabs();return;}
+    document.body.dataset.mobile=t;
+    if(t==='lista')closePanel();
+    if(t==='grafico'){closePanel();closeMenus();
+      if(typeof closePopovers==='function')closePopovers();
+      if(typeof hideResults==='function')hideResults();}
+    syncMobileTabs();
     if(t==='lista')renderWatchlist();
     if(t==='grafico')resize();});
   $('eyeBtn').onclick=()=>toggleHideDrawings();

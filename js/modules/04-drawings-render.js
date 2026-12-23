@@ -156,16 +156,19 @@ function draw(){
      de antes; expandir o conjunto/maximizar encolhe o gráfico principal,
      que continua utilizável, em vez de espremer os indicadores */
   const mobSub=W<=900;
-  const defSubH=!subInsts.length?0:subInsts.length===1?(mobSub?148:158)
+  /* altura compacta (celular deitado): preço manda, subpainel rola */
+  const compactH=H<300;
+  const defSubH=!subInsts.length?0:compactH?84:subInsts.length===1?(mobSub?148:158)
     :subInsts.length===2?(mobSub?126:138):(mobSub?118:128);
   const subBig=state.subArea.expanded||!!state.subArea.maxUid;
-  const mainMin=subBig?DragCore.clamp(H*0.30,118,250)
+  const mainMin=compactH?Math.round(H*(subBig?0.44:0.54))
+    :subBig?DragCore.clamp(H*0.30,118,250)
     :DragCore.clamp(H*0.40,160,320);
-  const subAvail=subInsts.length?Math.max(90,H-dateH-mainMin):0;
+  const subAvail=subInsts.length?Math.max(compactH?52:90,H-dateH-mainMin):0;
   const subLayout=DragCore.subLayout(
     subInsts.map(x=>({uid:x.uid,h:x.paneHeight,min:!!x.paneMin})),
     subAvail,defSubH,{expanded:state.subArea.expanded,
-      maxUid:state.subArea.maxUid});
+      maxUid:state.subArea.maxUid,minH:compactH?64:undefined});
   state.subArea.scroll=DragCore.subScrollClamp(
     state.subArea.scroll,subLayout.total,subAvail);
   const subScroll=state.subArea.scroll;
@@ -358,6 +361,10 @@ function draw(){
     ' <span style="color:'+(chg>=0?'#16C784':'#FF3B5C')+'">'+(chg>=0?'+':'')+fmt(chg)+'%</span> Vol '+fmtVol(b.v)+
     (indTxt?'<br>'+indTxt:'')+(stratTxt?'<br>'+stratTxt:'')+
     (cmpTxt?'<br>'+cmpTxt:'')+flowLegendTxt(ci);
+  cv.setAttribute('aria-label','Gráfico de candles de '+state.ticker+', '+
+    (TFS.find(x=>x[0]===state.tf)||[])[1]+', último fechamento R$ '+fmt(b.c)+
+    ' ('+(chg>=0?'+':'')+fmt(chg)+'% no candle). Dados Yahoo com delay de ~15 minutos. '+
+    'Arraste para navegar, pinça ou roda do mouse para zoom.');
   syncSelTrash();
 }
 function flowLegendTxt(ci){
@@ -567,7 +574,7 @@ function buildSubAreaBar(){
     '<button data-subarea-toggle title="Expandir a área de indicadores '+
       '(o gráfico encolhe) ou reduzir de volta"></button>'+
     '<button data-subarea-reset title="Restaurar alturas padrão dos '+
-      'painéis de indicadores">↺ Padrão</button>';
+      'painéis de indicadores" aria-label="Restaurar alturas padrão">↺</button>';
   bar.querySelectorAll('button').forEach(b=>
     b.addEventListener('pointerdown',e=>e.stopPropagation()));
   bar.querySelector('[data-subarea-toggle]').onclick=()=>{
@@ -647,7 +654,7 @@ function syncSubControls(){
     bar.style.top=geom.subTop+'px';
     const tg=bar.querySelector('[data-subarea-toggle]');
     const big=geom.subExpanded||!!geom.subMaxUid;
-    tg.textContent=big?'⤡ Reduzir':'⤢ Expandir';
+    tg.textContent=innerWidth<=640?(big?'⤡':'⤢'):(big?'⤡ Reduzir':'⤢ Expandir');
     tg.setAttribute('aria-label',big?'Reduzir área de indicadores':
       'Expandir área de indicadores');
     bar.querySelectorAll('[data-subarea-scroll]').forEach(b=>{

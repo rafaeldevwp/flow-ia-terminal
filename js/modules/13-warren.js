@@ -992,6 +992,8 @@ function warrenHighlightLevels(){
     :'Sem candles/níveis suficientes para desenhar agora — nada foi inventado.']);
 }
 function openWarren(){
+  closeMenus();if(typeof closePopovers==='function')closePopovers();
+  if(typeof hideResults==='function')hideResults();
   closeMenus();
   if(state.panel==='warren'){closePanel();return;}
   state.panel='warren';buildControls();

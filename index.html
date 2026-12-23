@@ -27,13 +27,13 @@
     <button id="componentsBtn" aria-pressed="true" title="Mostrar ou ocultar lista e boleta">Componentes</button>
     <div class="search">
       <svg class="sicon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input id="search" type="search" placeholder="Buscar papel (ex.: PETR4)" autocomplete="off" aria-label="Buscar papel">
+      <input id="search" type="search" placeholder="Buscar papel (ex.: PETR4)" autocomplete="off" aria-label="Buscar papel" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
       <button id="clearSearch" aria-label="Limpar busca">✕</button>
-      <div id="results" hidden></div>
+      <div id="results" hidden role="listbox" aria-label="Resultados da busca"></div>
     </div>
   </div>
   <span class="badge snap" id="delayBadge" title="Dados reais do Yahoo Finance com delay de ~15 minutos. Não é tempo real.">SNAPSHOT · DELAY ~15 MIN</span>
-  <button class="pill install" id="installBtn" hidden title="Instalar o Flow.IA Terminal neste aparelho">⬇ Instalar app</button>
+  <button class="pill install" id="installBtn" hidden title="Instalar o Flow.IA Terminal neste aparelho" aria-label="Instalar app">⬇ <span class="install-txt">Instalar app</span></button>
   <div class="popover" id="installPop" hidden>
     <h3>Instalar o Flow.IA Terminal</h3>
     <p><b>Android (Chrome):</b> toque no menu <b>⋮</b> do navegador → <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>) → <b>Instalar</b>.</p>
@@ -54,14 +54,14 @@
     <p>Atalhos: <b>Ctrl+K</b> busca, <b>Ctrl+Z</b> desfaz desenho, <b>Delete/Backspace</b> apaga o elemento selecionado (desenho, indicador, estratégia, padrão ou comparação), ou use a lixeira que aparece na tela, <b>Esc</b> fecha painéis.</p>
   </div>
 </header>
-<nav id="mobileTabs" aria-label="Painéis">
-  <button data-mobile-tab="grafico" class="on">Gráfico</button>
-  <button data-mobile-tab="lista">Lista</button>
-  <button data-mobile-tab="boleta">Boleta</button>
-  <button data-mobile-tab="posicoes">Posições</button>
-  <button data-mobile-tab="radar">Radar</button>
-  <button data-mobile-tab="noticias">Notícias</button>
-  <button data-mobile-tab="warren">Warren</button>
+<nav id="mobileTabs" aria-label="Painéis" role="tablist">
+  <button role="tab" aria-selected="true" data-mobile-tab="grafico" class="on">Gráfico</button>
+  <button role="tab" aria-selected="false" data-mobile-tab="lista">Lista</button>
+  <button role="tab" aria-selected="false" data-mobile-tab="boleta">Boleta</button>
+  <button role="tab" aria-selected="false" data-mobile-tab="posicoes">Posições</button>
+  <button role="tab" aria-selected="false" data-mobile-tab="radar">Radar</button>
+  <button role="tab" aria-selected="false" data-mobile-tab="noticias">Notícias</button>
+  <button role="tab" aria-selected="false" data-mobile-tab="warren">Warren</button>
 </nav>
 <div id="main">
   <aside id="watchlist" aria-label="Lista de papéis">
@@ -90,11 +90,11 @@
         <span id="compareTag"></span>
         <button class="iconbtn" id="chartTypeBtn" title="Tipo de gráfico" aria-label="Tipo de gráfico" aria-haspopup="true"></button>
         <button class="iconbtn" id="snapshotBtn" title="Baixar imagem do gráfico (PNG)" aria-label="Baixar imagem do gráfico"></button>
-        <button id="indTopBtn" aria-haspopup="true" aria-expanded="false" title="Indicadores">ƒ+ Indicadores</button>
-        <button id="radarTopBtn" aria-pressed="false" title="Radar B3 no bloco direito — melhores para compra no dia">📡 Radar</button>
-        <button id="newsTopBtn" aria-pressed="false" title="Radar de Notícias — calendário econômico Brasil e mundo, com impacto observado no Ibovespa">📰 Notícias</button>
-        <button id="warrenTopBtn" aria-haspopup="true" aria-expanded="false" title="Warren IA — assistente analista do Flow.IA Terminal">✨ Warren IA</button>
-        <button id="stratTopBtn" aria-haspopup="true" aria-expanded="false" title="Estratégias — coloração ou execução paper armada">⚡ Estratégias<span class="strat-badge" id="stratBadge" hidden></span></button>
+        <button id="indTopBtn" aria-haspopup="true" aria-expanded="false" title="Indicadores" aria-label="Indicadores">ƒ+ <span class="btn-txt">Indicadores</span></button>
+        <button id="radarTopBtn" aria-pressed="false" title="Radar B3 no bloco direito — melhores para compra no dia" aria-label="Radar B3">📡 <span class="btn-txt">Radar</span></button>
+        <button id="newsTopBtn" aria-pressed="false" title="Radar de Notícias — calendário econômico Brasil e mundo, com impacto observado no Ibovespa" aria-label="Radar de Notícias">📰 <span class="btn-txt">Notícias</span></button>
+        <button id="warrenTopBtn" aria-haspopup="true" aria-expanded="false" title="Warren IA — assistente analista do Flow.IA Terminal" aria-label="Warren IA">✨ <span class="btn-txt">Warren IA</span></button>
+        <button id="stratTopBtn" aria-haspopup="true" aria-expanded="false" title="Estratégias — coloração ou execução paper armada" aria-label="Estratégias">⚡ <span class="btn-txt">Estratégias</span><span class="strat-badge" id="stratBadge" hidden></span></button>
         <button class="iconbtn" id="liveRefreshBtn" title="Atualizar agora (Yahoo, delay ~15 min)" aria-label="Atualizar dados agora"></button>
         <select id="liveInterval" aria-label="Intervalo de atualização automática" title="Atualização automática">
           <option value="30">30s</option><option value="60" selected>1min</option>
@@ -103,15 +103,17 @@
         <span id="liveStatus" role="status" aria-live="polite">snapshot</span>
         <span id="candleClock" title="Contador do relógio do candle (pregão B3 10h–17h, horário de São Paulo). O dado tem delay de ~15 min: é a contagem do relógio, não do dado.">⏱ —</span>
         <button class="iconbtn" id="maxBtn" title="Maximizar gráfico" aria-label="Maximizar gráfico" aria-pressed="false"></button>
+        <button id="moreBtn" aria-haspopup="true" aria-expanded="false" title="Mais ações do gráfico" aria-label="Mais ações do gráfico">⋯ <span class="btn-txt">Mais</span></button>
       </div>
     </div>
     <div id="chartBody">
-      <aside id="toolrail" aria-label="Ferramentas de estudo gráfico"></aside>
+      <aside id="toolrail" aria-label="Ferramentas de estudo gráfico" tabindex="0"></aside>
+      <button id="toolrailHint" hidden aria-label="Rolar para ver mais ferramentas" title="Mais ferramentas abaixo">⌄</button>
       <div id="wrap">
-        <canvas id="chart"></canvas>
+        <canvas id="chart" tabindex="0" role="img" aria-label="Gráfico de candles. Arraste para navegar, pinça ou roda do mouse para zoom."></canvas>
         <div id="candleClockTag" hidden title="Tempo para fechar o candle (relógio do pregão; dado com delay ~15 min)"></div>
         <div id="volumeTooltip" role="tooltip" hidden></div>
-        <div id="legend" title="Arraste para mover a legenda · clique num item para selecionar · duplo clique volta ao canto"></div><div id="subControls"></div><div id="toolHint" hidden></div>
+        <div id="legend" title="Arraste para mover a legenda · clique num item para selecionar · duplo clique volta ao canto"></div><button id="legendToggle" hidden aria-expanded="false" aria-label="Expandir legenda completa" title="Legenda completa">⤢</button><div id="subControls"></div><div id="toolHint" hidden></div>
         <button id="selTrash" hidden title="Excluir elemento selecionado (Delete)" aria-label="Excluir elemento selecionado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg><span id="selTrashTxt">Excluir</span></button>
         <div id="dataNotice" role="status" hidden></div>
         <div id="msg"></div>
@@ -122,19 +124,19 @@
   <aside id="rightPanel" aria-label="Posição e boleta (sem ordem real)"><div id="rpResize" title="Arraste para redimensionar o bloco · duplo clique restaura"></div>
     <button id="rpToggle" title="Recolher painel" aria-label="Recolher ou expandir painel" aria-expanded="true">›</button>
     <div class="rp-tabs" id="rpTabs" role="tablist" aria-label="Painel direito">
-      <button data-rp-tab="posicao" class="on">Posição</button>
-      <button data-rp-tab="book">Book</button>
-      <button data-rp-tab="negocios">Negócios</button>
-      <button data-rp-tab="ordens">Ordens</button>
+      <button role="tab" aria-selected="true" data-rp-tab="posicao" class="on">Posição</button>
+      <button role="tab" aria-selected="false" data-rp-tab="book">Book</button>
+      <button role="tab" aria-selected="false" data-rp-tab="negocios">Negócios</button>
+      <button role="tab" aria-selected="false" data-rp-tab="ordens">Ordens</button>
     </div>
     <div class="rp-body">
      <div id="rpRadar" hidden>
       <div class="radar-head"><span class="ttl">📡 Radar B3</span><span class="sp"></span><a id="radarFull" href="radar.html" title="Abrir o Radar em tela cheia">⛶ Tela cheia</a></div>
       <div class="radar-meta" id="radarMeta">Carregando universo da B3…</div>
       <div class="radar-tabs" role="tablist" aria-label="Radar">
-        <button data-radar-tab="radar" class="on">Radar do dia</button>
-        <button data-radar-tab="sub">Segmentadas baratas</button>
-        <button data-radar-tab="all">Universo</button>
+        <button role="tab" aria-selected="true" data-radar-tab="radar" class="on">Radar do dia</button>
+        <button role="tab" aria-selected="false" data-radar-tab="sub">Segmentadas baratas</button>
+        <button role="tab" aria-selected="false" data-radar-tab="all">Universo</button>
       </div>
       <input id="radarSearch" type="search" placeholder="Buscar papel no Radar…" autocomplete="off" aria-label="Buscar papel no Radar">
       <div class="radar-ctl">
@@ -152,15 +154,15 @@
       <div class="radar-meta" id="newsMeta">Carregando calendário econômico…</div>
       <div id="newsSummary"></div>
       <div class="news-filters" role="tablist" aria-label="Período">
-        <button data-news-period="hoje" class="on">Hoje</button>
-        <button data-news-period="amanha">Amanhã</button>
-        <button data-news-period="semana">Semana</button>
-        <button data-news-period="todos">Todos</button>
+        <button role="tab" aria-selected="true" data-news-period="hoje" class="on">Hoje</button>
+        <button role="tab" aria-selected="false" data-news-period="amanha">Amanhã</button>
+        <button role="tab" aria-selected="false" data-news-period="semana">Semana</button>
+        <button role="tab" aria-selected="false" data-news-period="todos">Todos</button>
       </div>
       <div class="news-filters news-scope-filters" role="tablist" aria-label="Escopo">
-        <button data-news-scope="todos" class="on"><span class="news-scope-icons"><svg class="flag-icon" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><g clip-path="url(#flagClip)"><rect width="24" height="16" fill="#009739"/><polygon points="12,1.6 22.2,8 12,14.4 1.8,8" fill="#FEDD00"/><circle cx="12" cy="8" r="3.4" fill="#012169"/><path d="M8.9 6.7 Q12.4 9.6 15.3 8.9" stroke="#fff" stroke-width="0.85" fill="none"/></g></svg><svg class="globe-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2" fill="#0B4F8A"/><g fill="none" stroke="#BFE3FF" stroke-width="1.25"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4.4" ry="9.2"/><path d="M2.8 12h18.4M4.6 6.2h14.8M4.6 17.8h14.8"/></g></svg></span><span>Brasil + Mundo</span></button>
-        <button data-news-scope="brasil"><span class="news-scope-icons"><svg class="flag-icon" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><g clip-path="url(#flagClip)"><rect width="24" height="16" fill="#009739"/><polygon points="12,1.6 22.2,8 12,14.4 1.8,8" fill="#FEDD00"/><circle cx="12" cy="8" r="3.4" fill="#012169"/><path d="M8.9 6.7 Q12.4 9.6 15.3 8.9" stroke="#fff" stroke-width="0.85" fill="none"/></g></svg></span><span>Brasil</span></button>
-        <button data-news-scope="mundo"><span class="news-scope-icons"><svg class="globe-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2" fill="#0B4F8A"/><g fill="none" stroke="#BFE3FF" stroke-width="1.25"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4.4" ry="9.2"/><path d="M2.8 12h18.4M4.6 6.2h14.8M4.6 17.8h14.8"/></g></svg></span><span>Mundo</span></button>
+        <button role="tab" aria-selected="true" data-news-scope="todos" class="on"><span class="news-scope-icons"><svg class="flag-icon" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><g clip-path="url(#flagClip)"><rect width="24" height="16" fill="#009739"/><polygon points="12,1.6 22.2,8 12,14.4 1.8,8" fill="#FEDD00"/><circle cx="12" cy="8" r="3.4" fill="#012169"/><path d="M8.9 6.7 Q12.4 9.6 15.3 8.9" stroke="#fff" stroke-width="0.85" fill="none"/></g></svg><svg class="globe-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2" fill="#0B4F8A"/><g fill="none" stroke="#BFE3FF" stroke-width="1.25"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4.4" ry="9.2"/><path d="M2.8 12h18.4M4.6 6.2h14.8M4.6 17.8h14.8"/></g></svg></span><span>Brasil + Mundo</span></button>
+        <button role="tab" aria-selected="false" data-news-scope="brasil"><span class="news-scope-icons"><svg class="flag-icon" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><g clip-path="url(#flagClip)"><rect width="24" height="16" fill="#009739"/><polygon points="12,1.6 22.2,8 12,14.4 1.8,8" fill="#FEDD00"/><circle cx="12" cy="8" r="3.4" fill="#012169"/><path d="M8.9 6.7 Q12.4 9.6 15.3 8.9" stroke="#fff" stroke-width="0.85" fill="none"/></g></svg></span><span>Brasil</span></button>
+        <button role="tab" aria-selected="false" data-news-scope="mundo"><span class="news-scope-icons"><svg class="globe-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2" fill="#0B4F8A"/><g fill="none" stroke="#BFE3FF" stroke-width="1.25"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4.4" ry="9.2"/><path d="M2.8 12h18.4M4.6 6.2h14.8M4.6 17.8h14.8"/></g></svg></span><span>Mundo</span></button>
       </div>
       <div class="radar-ctl">
         <label>Impacto esperado<select id="newsImpact" aria-label="Impacto esperado">

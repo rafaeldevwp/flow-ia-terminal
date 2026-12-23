@@ -1,22 +1,29 @@
 /* busca */
 let selIdx=0,curResults=[];
-function hideResults(){$('results').hidden=true;}
+function hideResults(){$('results').hidden=true;
+  const si=$('search');if(si)si.setAttribute('aria-expanded','false');}
 function search(q){
   q=q.trim().toUpperCase();const box=$('results');
   if(!state.index){box.hidden=true;return;}
   const all=state.index.tickers.map(t=>{const c=state.index.coverage[t];
     return{t,sec:c.sector,name:c.name||'',fin:c.finVol20||0,
     ok:Object.values(c.tfs).some(n=>n>0)};});
+  /* ticker exato do catálogo SEMPRE primeiro (antes de importar e
+     antes de qualquer outro que só começa com o texto digitado) */
+  const rank=x=>x.t===q?0:x.t.startsWith(q)?1:2;
   curResults=all.filter(x=>!q||x.t.includes(q)||x.name.toUpperCase().includes(q))
-    .sort((a,b)=>(b.t.startsWith(q)-a.t.startsWith(q))||(b.fin-a.fin)||a.t.localeCompare(b.t)).slice(0,14);
+    .sort((a,b)=>(rank(a)-rank(b))||(b.fin-a.fin)||a.t.localeCompare(b.t)).slice(0,14);
   /* qualquer papel do universo/Radar: ticker digitado fora do
      catálogo vira opção de importação sob demanda */
-  if(/^[A-Z0-9]{4,7}$/.test(q)&&!curResults.some(x=>x.t===q))
+  if(/^[A-Z0-9]{4,7}$/.test(q)&&!all.some(x=>x.t===q))
     curResults=[{t:q,sec:'importar sob demanda (Yahoo, delay ~15 min)',name:'',fin:0,ok:true},...curResults].slice(0,14);
   selIdx=0;
-  box.innerHTML=curResults.length?curResults.map((x,i)=>'<button data-t="'+x.t+'" class="'+(i===selIdx?'sel':'')+'"><span><b>'+x.t+'</b> <span class="sec">'+x.sec+(x.fin?' · R$ '+fmt(x.fin/1e6)+' mi/dia':'')+'</span></span>'+(x.ok?'':'<span class="nodata">sem dados</span>')+'</button>').join('')
+  box.innerHTML=curResults.length?curResults.map((x,i)=>'<button data-t="'+x.t+'" role="option" aria-selected="'+(i===selIdx)+'" class="'+(i===selIdx?'sel':'')+'"><span><b>'+x.t+'</b> <span class="sec">'+x.sec+(x.fin?' · R$ '+fmt(x.fin/1e6)+' mi/dia':'')+'</span></span>'+(x.ok?'':'<span class="nodata">sem dados</span>')+'</button>').join('')
     :'<button disabled>Nenhum papel encontrado no catálogo</button>';
   box.hidden=false;
+  $('search').setAttribute('aria-expanded','true');
+  if(typeof closePopovers==='function')closePopovers();
+  if(typeof closeMenus==='function')closeMenus();
   box.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>selectTicker(b.dataset.t));
 }
 $('search').addEventListener('input',e=>search(e.target.value));
@@ -24,9 +31,10 @@ $('search').addEventListener('focus',e=>search(e.target.value));
 $('search').addEventListener('keydown',e=>{
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();
     selIdx=Math.max(0,Math.min(curResults.length-1,selIdx+(e.key==='ArrowDown'?1:-1)));
-    [...$('results').children].forEach((el,i)=>el.classList.toggle('sel',i===selIdx));}
+    [...$('results').children].forEach((el,i)=>{el.classList.toggle('sel',i===selIdx);
+      el.setAttribute('aria-selected',String(i===selIdx));});}
   else if(e.key==='Enter'&&curResults[selIdx])selectTicker(curResults[selIdx].t);
-  else if(e.key==='Escape')hideResults();});
+  else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hideResults();}});
 $('clearSearch').onclick=()=>{$('search').value='';$('search').focus();search('');};
 document.addEventListener('click',e=>{if(!e.target.closest('.search'))hideResults();
   /* painel flutuante não fecha ao clicar no gráfico (desktop): só ✕/Esc/botão */
@@ -175,7 +183,13 @@ function renderRightPanel(){
   if(typeof renderPositionBoletaSummary==='function')renderPositionBoletaSummary();
 }
 function syncMobileTabs(){
-  document.querySelectorAll('[data-mobile-tab]').forEach(b=>
-    b.classList.toggle('on',b.dataset.mobileTab===document.body.dataset.mobile));
+  /* Warren aberto = aba Warren ativa (não Gráfico junto) */
+  const warrenOpen=typeof state!=='undefined'&&state.panel==='warren'&&
+    document.body.dataset.mobile==='grafico';
+  document.querySelectorAll('[data-mobile-tab]').forEach(b=>{
+    const on=warrenOpen?b.dataset.mobileTab==='warren'
+      :b.dataset.mobileTab===document.body.dataset.mobile;
+    b.classList.toggle('on',on);
+    b.setAttribute('aria-selected',String(on));});
 }
 

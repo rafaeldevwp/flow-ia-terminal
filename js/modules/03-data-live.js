@@ -272,9 +272,11 @@ function syncLiveUi(){
   if(btn){btn.innerHTML=icon('refresh');btn.classList.toggle('spin',L.inFlight);}
   const sel=$('liveInterval');if(sel&&+sel.value!==L.intervalSec)sel.value=String(L.intervalSec);
   if(badge){
-    if(L.inFlight){badge.textContent='ATUALIZANDO… · DELAY ~15 MIN';badge.className='badge';}
-    else if(L.mode==='live'){badge.textContent='AO VIVO · DELAY ~15 MIN';badge.className='badge live';}
-    else{badge.textContent='SNAPSHOT · DELAY ~15 MIN';badge.className='badge snap';}
+    const short=innerWidth<=640;
+    if(L.inFlight){badge.textContent=short?'ATUALIZANDO ~15min':'ATUALIZANDO… · DELAY ~15 MIN';badge.className='badge';}
+    else if(L.mode==='live'){badge.textContent=short?'AO VIVO ~15min':'AO VIVO · DELAY ~15 MIN';badge.className='badge live';}
+    else{badge.textContent=short?'SNAPSHOT ~15min':'SNAPSHOT · DELAY ~15 MIN';badge.className='badge snap';}
+    badge.title='Dados reais do Yahoo Finance com delay de ~15 minutos. Não é tempo real.';
   }
   if(st){
     let txt;

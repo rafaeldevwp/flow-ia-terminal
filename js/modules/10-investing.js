@@ -3,9 +3,15 @@ const CHART_TYPES=[['candles','Candles'],['hollow','Candles vazados'],['bars','B
   ['line','Linha'],['area','Área'],['baseline','Baseline'],['heikin','Heikin Ashi']];
 const CHART_TYPES_OFF=[['Renko','exige bricks sobre dado tick/intradiário fino que o snapshot não tem'],
   ['Line Break','fora do protótipo'],['Kagi','fora do protótipo'],['Point & Figure','fora do protótipo']];
-function closeMenus(){document.querySelectorAll('.menu-pop').forEach(m=>m.remove());}
+function closeMenus(){document.querySelectorAll('.menu-pop').forEach(m=>m.remove());
+  document.querySelectorAll('[data-toolcat],[aria-haspopup="true"]').forEach(b=>{
+    if(b.id==='moreBtn'||b.dataset.toolcat)b.setAttribute('aria-expanded','false');});}
 function openMenu(anchor,html){
   closeMenus();
+  if(typeof closePopovers==='function')closePopovers();
+  if(typeof hideResults==='function')hideResults();
+  /* ação chamada pelo menu Mais: âncora escondida não posiciona */
+  if(anchor&&!anchor.getBoundingClientRect().width&&$('moreBtn'))anchor=$('moreBtn');
   const m=document.createElement('div');m.className='menu-pop';m.innerHTML=html;
   document.body.appendChild(m);makeMenuDraggable(m);
   const r=anchor.getBoundingClientRect();
@@ -18,14 +24,16 @@ function renderRangeBar(){
   const bar=$('rangeBar');if(!bar)return;
   const ranges=[['1D',1],['1S',7],['1M',30],['3M',90],['6M',180],['YTD','ytd'],['1A',365],['5A',1825],['Máx','max']];
   const rp=state.replay;
-  bar.innerHTML=ranges.map(([l,v])=>'<button data-range="'+v+'" title="Mostrar período '+l+'">'+l+'</button>').join('')+
-    '<span class="sep"></span>'+
-    '<button id="replayBtn" class="'+(rp.on?'on':'')+'" title="Replay barra a barra (histórico real)">'+(rp.on?'■ Replay':'▶ Replay')+'</button>'+
-    (rp.on?'<button id="replayPlay" title="Tocar/pausar replay">'+(rp.playing?'❚❚':'▶')+'</button>'+
-      '<button id="replayStep" title="Avançar 1 candle">⏭</button>'+
+  /* Replay + contador primeiro: visíveis sem rolar em qualquer largura */
+  bar.innerHTML=
+    '<button id="replayBtn" class="'+(rp.on?'on':'')+'" aria-pressed="'+!!rp.on+'" title="Replay barra a barra (histórico real)">'+(rp.on?'■ Replay':'▶ Replay')+'</button>'+
+    (rp.on?'<button id="replayPlay" title="Tocar/pausar replay" aria-label="Tocar ou pausar replay">'+(rp.playing?'❚❚':'▶')+'</button>'+
+      '<button id="replayStep" title="Avançar 1 candle" aria-label="Avançar um candle no replay">⏭</button>'+
       '<span class="replay-info">'+(state.bars[rp.idx]?fmtDate(state.bars[rp.idx].t,state.tf):'')+
       ' · '+(rp.idx+1)+'/'+state.bars.length+'</span>':'')+
-    '<span class="sep"></span><span class="replay-info" id="countdown"></span>';
+    '<span id="countdown" role="status" title="Tempo para fechar o candle (relógio do pregão B3; dado com delay ~15 min)"></span>'+
+    '<span class="sep"></span>'+
+    ranges.map(([l,v])=>'<button data-range="'+v+'" title="Mostrar período '+l+'">'+l+'</button>').join('');
   bar.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{
     bar.querySelectorAll('[data-range]').forEach(x=>x.classList.toggle('on',x===b));
     applyRange(b.dataset.range);});
@@ -77,13 +85,15 @@ function toggleReplayPlay(){
 function updateCountdown(){
   const inf=CandleClock.info(state.tf,Date.now()),lab=CandleClock.label(inf);
   const chip=$('candleClock');
-  if(chip){chip.textContent=innerWidth<=900?lab.chip.replace('mercado fechado · abre em ','⏱ abre ').replace('mercado fechado · semana fecha em ','⏱ semana ').replace(' p/ fechar o candle ',' ⏱ ').replace(' p/ fechar o dia',' ⏱ dia').replace(' p/ fechar a semana',' ⏱ semana'):lab.chip;
+  if(chip){chip.textContent=lab.chip.replace('mercado fechado · abre em ','⏱ abre ').replace('mercado fechado · semana fecha em ','⏱ semana ').replace(' p/ fechar o candle ',' ⏱ ').replace(' p/ fechar o dia',' ⏱ dia').replace(' p/ fechar a semana',' ⏱ semana');
+    chip.title=lab.chip+' (relógio do pregão B3; dado com delay ~15 min)';
     chip.classList.toggle('closed',inf.status==='closed');}
   const tag=$('candleClockTag');
   if(tag){tag.textContent=lab.tag;
     tag.classList.toggle('closed',inf.status==='closed');}
   const el=$('countdown');
-  if(el)el.textContent=lab.chip+' (relógio do pregão; dado delay ~15min)';
+  if(el){el.textContent='⏱ '+lab.tag;
+    el.title=lab.chip+' (relógio do pregão; dado delay ~15min)';}
 }
 updateCountdown();setInterval(updateCountdown,1000);
 async function setCompare(ticker,mode,selectIt){

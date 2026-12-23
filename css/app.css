@@ -911,3 +911,214 @@ body.news-full #rightPanel{flex:1 1 auto}
   .pos-summary{grid-template-columns:1fr 1fr}
   .pos-card-actions button{min-width:78px;padding:0 7px}
 }
+
+/* ============ LOTE 1 — layout/UX regressivo profundo ============
+   Cabeçalho em 2 linhas no celular, landscape compacto por altura,
+   menu "⋯ Mais" (nada essencial some sem caminho claro), popovers
+   com rolagem, safe-area, reduced-motion e alvos de toque. */
+:root{--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+header#topbar{padding-left:max(10px,var(--sal));padding-right:max(10px,var(--sar))}
+#main{padding-left:max(6px,var(--sal));padding-right:max(6px,var(--sar))}
+footer#status{padding-left:max(10px,var(--sal));padding-right:max(10px,var(--sar))}
+#mobileTabs{padding-left:var(--sal);padding-right:var(--sar)}
+.badge.snap{background:#7C2D12;color:#FFF7ED}
+.badge.live{background:#064E3B;color:#ECFDF5}
+.badge{background:#7C2D12;color:#FFF7ED}
+/* popovers/menus desktop: nunca passam da tela, rolam por dentro */
+.popover,.menu-pop{max-height:calc(100dvh - 72px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#helpPop{width:min(430px,calc(100vw - 20px))}
+#workspaceMenu,#addMenu{width:min(330px,calc(100vw - 20px))}
+.menu-pop .menu-info{color:var(--mut);font-size:12px;line-height:1.55;padding:6px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.menu-pop .menu-info b{color:#FFD9A8}
+/* botão Mais + relógio compacto */
+#moreBtn{flex:0 0 auto;min-height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font:700 13px Inter,sans-serif;cursor:pointer;white-space:nowrap;display:none;align-items:center;gap:5px}
+#moreBtn:hover,#moreBtn[aria-expanded="true"]{border-color:var(--acc);color:var(--acc)}
+#candleClock{max-width:190px;overflow:hidden;text-overflow:ellipsis}
+/* abas do painel direito e módulos: quebram em vez de cortar */
+.rp-tabs{flex-wrap:wrap}
+.rp-tabs button{flex:1 1 auto;padding:0 10px;white-space:nowrap;min-width:0}
+.radar-tabs,.news-filters{flex-wrap:wrap}
+.radar-tabs button,.news-filters button{flex:1 1 auto;padding:0 8px;white-space:nowrap;min-width:0}
+#rightPanel{max-width:min(470px,44vw)}
+body.news-full #rightPanel{max-width:none}
+/* legenda completa/rolável + botão expandir */
+#legend{max-height:min(46%,320px);overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#legendToggle{position:absolute;z-index:9;width:34px;height:34px;border-radius:9px;border:1px solid #35507E;background:#0E1830F2;color:#BFE7FF;font-size:15px;cursor:pointer;box-shadow:0 8px 22px #000A}
+#legendToggle[hidden]{display:none}
+body.legend-open #legend{max-height:min(68%,460px);overflow-y:auto;pointer-events:auto;touch-action:pan-y}
+body.legend-open #legend .legend-chip{pointer-events:auto}
+/* toolrail: rolagem visível + pista */
+#toolrail{scrollbar-width:thin;scrollbar-color:#35507E transparent}
+#toolrail::-webkit-scrollbar{width:5px;display:block}
+#toolrail::-webkit-scrollbar-thumb{background:#35507E;border-radius:99px}
+#toolrail.can-scroll{box-shadow:inset 0 -26px 18px -14px #0EA5FF66}
+#toolrailHint{position:absolute;left:2px;bottom:6px;z-index:26;width:34px;height:34px;border-radius:9px;border:1px solid var(--acc);background:#0B3556;color:#E0F2FE;font-size:17px;cursor:pointer;box-shadow:0 8px 22px #000A}
+#toolrailHint[hidden]{display:none}
+/* range/replay: Replay e contador sempre no início, rolagem visível */
+#rangeBar{scrollbar-width:thin;scrollbar-color:#35507E transparent}
+#rangeBar::-webkit-scrollbar{height:5px;display:block}
+#rangeBar::-webkit-scrollbar-thumb{background:#35507E;border-radius:99px}
+#replayBtn{order:-3;border:1px solid #35507E!important;background:#10263F;color:#BFE7FF!important}
+#replayPlay,#replayStep{order:-2}
+.replay-info{order:-2}
+#countdown{order:-1;flex:0 0 auto;color:#FFD9A8;background:#2A1D05;border:1px solid #7A4A00;border-radius:8px;padding:6px 9px;font:700 11px 'JetBrains Mono',monospace;white-space:nowrap}
+#countdown:empty{display:none}
+canvas:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+/* subpainel: nome legível com reticências, botões não espremem */
+.sub-head .sub-name{flex:0 1 auto;min-width:38px}
+.sub-head button{flex:0 0 auto}
+#subAreaBar{max-width:calc(100% - 84px)}
+/* desktop/laptop: secundários vão para o "⋯ Mais" por largura,
+   essenciais (TF, Indicadores, Estratégias, atualizar, relógio,
+   maximizar) ficam sempre visíveis */
+@media(max-width:1919px){#moreBtn{display:inline-flex}}
+@media(max-width:1799px){#liveStatus,#liveInterval{display:none}}
+@media(max-width:1599px){#candleBtn,#alertBtn,#snapshotBtn{display:none}}
+@media(max-width:1440px){
+  .tfs button{min-width:40px;padding:0 6px}
+  #indTopBtn,#stratTopBtn,#warrenTopBtn,#radarTopBtn,#newsTopBtn{padding:0 9px;font-size:12.5px}
+}
+@media(max-width:1366px){#warrenTopBtn .btn-txt,#radarTopBtn .btn-txt,#newsTopBtn .btn-txt{display:none}}
+@media(max-width:1100px) and (min-width:901px){
+  #warrenTopBtn,#radarTopBtn,#newsTopBtn,#eyeBtn,#compareBtn,#chartTypeBtn{display:none}
+  #indTopBtn .btn-txt,#stratTopBtn .btn-txt{display:none}
+  #rightPanel{max-width:min(380px,38vw)}
+}
+/* tablet/laptop touch: alvos razoáveis também fora do celular */
+@media(pointer:coarse) and (min-width:901px){
+  .iconbtn{width:44px;height:44px}
+  .tfs button{min-width:48px;height:44px}
+  #indTopBtn,#stratTopBtn,#warrenTopBtn,#radarTopBtn,#newsTopBtn,#moreBtn{min-height:44px}
+  #toolrail{flex-basis:46px}.toolbtn{width:40px;height:44px;min-height:44px}
+  .rp-tabs button{min-height:44px}
+  #rangeBar button{height:42px;min-width:48px}
+  .pill,#componentsBtn{min-height:44px}
+  .search input{height:44px}
+  .atab{min-height:42px}
+}
+/* ---------- celular/tablet ≤900: cabeçalho em 2 linhas ---------- */
+@media(max-width:900px){
+  header#topbar{min-height:50px;gap:4px;padding-left:max(6px,var(--sal));padding-right:max(6px,var(--sar))}
+  #addBtn{width:42px;height:42px;min-height:42px}
+  .search input{height:42px}
+  #clearSearch{width:42px;height:42px}
+  #installBtn{width:42px;height:42px;min-height:42px;padding:0;justify-content:center;flex:0 0 auto}
+  #installBtn .install-txt{display:none}
+  #helpBtn{display:flex;width:42px;height:42px;flex:0 0 auto}
+  .badge{max-width:78px;font-size:10px;line-height:1.3;padding:5px 6px;flex:0 0 auto}
+  #chartHead{padding:2px 6px 0}
+  #chartHead .row1{min-height:40px}
+  .atab{min-height:36px;padding:3px 9px}
+  #tabAdd{width:36px;height:36px}
+  /* linha 2 única, ordem explícita sem colisão; o resto vai ao Mais */
+  #chartHead .row2{flex-wrap:nowrap;overflow:visible;min-height:48px;gap:4px;padding:3px 0 5px}
+  #chartHead .row2>*{flex:0 0 auto}
+  #chartHead .row2>#tfs{order:1;flex:1 1 auto;min-width:0}
+  .tfs button{flex:1 1 0;min-width:0;height:44px;padding:0 2px;font-size:13px}
+  #compareTag{order:2}
+  #indTopBtn{order:3}#stratTopBtn{order:4}#warrenTopBtn{order:5}
+  #radarTopBtn{order:6}#newsTopBtn{order:7}#liveRefreshBtn{order:8}
+  #candleClock{order:9}#moreBtn{order:10;display:inline-flex}
+  #listBtn{order:11}#candleBtn{order:12}#alertBtn{order:13}#eyeBtn{order:14}
+  #compareBtn{order:15}#chartTypeBtn{order:16}#snapshotBtn{order:17}
+  #liveInterval{order:18}#liveStatus{order:19}#maxBtn{order:20}
+  #indTopBtn,#stratTopBtn,#warrenTopBtn,#radarTopBtn,#newsTopBtn{min-height:44px;padding:0 10px;font-size:13px;justify-content:center}
+  #moreBtn{min-height:44px;padding:0 10px}
+  #liveRefreshBtn{width:44px;height:44px}
+  #candleClock{flex:0 1 auto;max-width:132px;padding:7px 8px;font-size:11px}
+  /* escondidos na linha (acessíveis pelo ⋯ Mais) */
+  #listBtn,#candleBtn,#alertBtn,#eyeBtn,#compareBtn,#chartTypeBtn,
+  #snapshotBtn,#liveInterval,#liveStatus,#maxBtn,#radarTopBtn,#newsTopBtn{display:none}
+  #main{padding-left:var(--sal);padding-right:var(--sar)}
+  #rightPanel{max-width:none}
+  footer#status{padding-top:3px;padding-bottom:3px}
+  #mobileTabs button{min-height:52px}
+  #rangeBar{padding:3px 6px}
+  #rangeBar button{min-width:46px;height:42px}
+  /* legenda compacta com expandir; não esconde indicadores */
+  #legend{max-height:74px;overflow:hidden}
+  body.legend-open #legend{max-height:min(64%,440px);overflow-y:auto}
+  #legendToggle{width:38px;height:38px}
+  #toolrailHint{left:7px;bottom:10px;width:40px;height:40px}
+  /* bottom sheet não bloqueia as abas inferiores */
+  #sidePanel{bottom:calc(54px + var(--sab))!important;left:var(--sal)!important;right:var(--sar)!important;
+    max-height:min(76dvh,calc(100dvh - 164px));border-radius:18px}
+  #sidePanel.warren-panel{height:min(76dvh,calc(100dvh - 164px))}
+  .panel-scroll{max-height:calc(100dvh - 188px)}
+  #sidePanel.warren-panel .panel-scroll{height:auto;max-height:none}
+  .menu-pop,.popover{bottom:calc(60px + var(--sab))!important;left:max(8px,var(--sal))!important;
+    right:max(8px,var(--sar))!important;max-height:min(72dvh,calc(100dvh - 130px))}
+  /* barra expandir fora do centro; alça do divisor à esquerda */
+  #subAreaBar{right:4px;max-width:calc(100% - 64px)}
+  .sub-grip{left:70px;transform:translateY(-50%)}
+  .sub-head{left:56px;width:calc(100% - 124px);max-width:calc(100% - 124px);font-size:11.5px;padding:2px 3px 2px 7px;gap:2px}
+  .sub-head .sub-name{flex:1 1 auto}
+  #subAreaBar button{padding:0 8px}
+  .sub-head button{width:36px;height:38px}
+  .sub-head button[data-sub-cfg]{display:block}
+}
+@media(max-width:640px){
+  /* portrait estreito: TF + Indicadores + Estratégias + Mais na linha;
+     atualizar/relógio/Warren/Radar/Notícias ficam no Mais (e nas abas) */
+  #warrenTopBtn,#liveRefreshBtn,#candleClock{display:none}
+  #indTopBtn .btn-txt,#stratTopBtn .btn-txt,#moreBtn .btn-txt{display:none}
+  #indTopBtn,#stratTopBtn{padding:0 12px;font-size:15px}
+  #moreBtn{padding:0 12px;font-size:16px}
+}
+@media(max-width:480px){
+  #workspaceBtn{display:none}
+  #helpBtn{display:flex}
+  .badge{max-width:66px;font-size:9.5px}
+  .sub-head button[data-sub-cfg],.sub-head button[data-sub-max]{display:none}
+  .sub-head button{width:34px}
+  #mobileTabs button{font-size:11px}
+}
+/* ---------- landscape baixo (celular deitado): gráfico dominante ---------- */
+@media(max-height:500px) and (max-width:1024px){
+  header#topbar{min-height:42px;padding-top:var(--sat)}
+  .search input{height:38px}
+  #addBtn,#installBtn,#helpBtn{width:38px;height:38px;min-height:38px}
+  .badge{max-width:none;font-size:9.5px;padding:4px 7px}
+  #workspaceBtn{min-height:38px}
+  #chartHead .row1{display:none}
+  #chartHead .row2{min-height:42px;padding:1px 0 3px}
+  .tfs button{height:40px}
+  #indTopBtn,#stratTopBtn,#warrenTopBtn,#radarTopBtn,#moreBtn{min-height:40px}
+  #liveRefreshBtn{width:40px;height:40px}
+  #warrenTopBtn,#radarTopBtn,#liveRefreshBtn,#candleClock{display:inline-flex}
+  #candleClock{display:block;max-width:118px;padding:6px 7px}
+  #indTopBtn .btn-txt,#stratTopBtn .btn-txt,#warrenTopBtn .btn-txt,#moreBtn .btn-txt{display:none}
+  #radarTopBtn .btn-txt,#newsTopBtn .btn-txt{display:none}
+  #newsTopBtn{display:inline-flex}
+  #eyeBtn,#compareBtn,#chartTypeBtn{display:flex;width:40px;height:40px}
+  #moreBtn{order:21}
+  footer#status{display:none}
+  #mobileTabs button{min-height:42px;font-size:12px}
+  #rangeBar{padding:1px 6px}
+  #rangeBar button{height:36px;min-width:44px}
+  #countdown{padding:4px 7px}
+  #toolrail{width:46px;left:4px;top:4px}
+  .toolbtn{width:40px;height:40px;min-height:40px}
+  #toolrailHint{left:7px;bottom:6px;width:36px;height:36px}
+  #legend{left:56px!important;max-width:52%;max-height:52px}
+  body.legend-open #legend{max-height:min(78%,300px)}
+  #sidePanel{bottom:calc(44px + var(--sab))!important;max-height:calc(100dvh - 112px)}
+  #sidePanel.warren-panel{height:calc(100dvh - 112px)}
+  .panel-scroll{max-height:calc(100dvh - 136px)}
+  .menu-pop,.popover{bottom:calc(50px + var(--sab))!important;max-height:calc(100dvh - 104px)}
+}
+@media(max-height:500px) and (min-width:1025px){
+  header#topbar{min-height:44px}
+  #chartHead .row1{min-height:32px}
+  #chartHead .row2{min-height:36px}
+  footer#status{padding-top:3px;padding-bottom:3px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;scroll-behavior:auto!important}
+  #liveRefreshBtn.spin svg{animation:none}
+  .armed-dot{animation:none}
+}
+
+@media(max-width:900px){#results{max-height:min(46dvh,400px)}}

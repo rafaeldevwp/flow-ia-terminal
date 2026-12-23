@@ -138,6 +138,6 @@ test('Posições UI: módulo, mobile, formulário, gráfico e cache v14', () => 
     '.pos-field input,.pos-close-form input{height:52px;font-size:16px}'])
     assert.ok(css.includes(m), 'css faltando: ' + m);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v14/);
+  assert.match(sw, /flow-ia-terminal-v15/);
   assert.ok(sw.includes('js/modules/15-posicoes.js'), 'sw shell módulo');
 });
