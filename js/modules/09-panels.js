@@ -349,7 +349,7 @@ function renderPanel(){
       Object.keys(loadLayouts()).map(n=>'<div class="ind-active"><span class="nm">'+escHtml(n)+'</span>'+
         '<button class="mini" data-layout="'+escHtml(n)+'" title="Abrir layout" aria-label="Abrir layout '+escHtml(n)+'">▶</button>'+
         '<button class="mini" data-dellayout="'+escHtml(n)+'" title="Apagar layout" aria-label="Apagar layout">✕</button></div>').join('')+
-      '<div class="warn-box">Indisponível neste protótipo (sem dado, sem simulação): fundamentos/valuation, eventos (dividendos/resultados/notícias), alertas de preço, vários gráficos sincronizados. (A análise do Warren IA é local, sobre os candles carregados.) Exigiriam fonte ao vivo/fundamentalista que o snapshot não tem.</div>'+
+      '<div class="warn-box">Indisponível neste protótipo (sem dado, sem simulação): fundamentos/valuation, dividendos/resultados de empresas, alertas de preço, vários gráficos sincronizados. (Warren IA é local sobre os candles; o calendário econômico fica no módulo 📰 Radar de Notícias.) Exigiriam fonte ao vivo/fundamentalista que o snapshot não tem.</div>'+
       '<div class="panel-actions"><button class="pbtn" id="resetView">Resetar escala / voltar ao fim</button></div>';
     panel.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{
       const k=b.dataset.set;

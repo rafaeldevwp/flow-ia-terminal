@@ -166,3 +166,33 @@ atualizar análise, copiar resumo, aplicar indicadores sugeridos e
 destacar suporte/resistência/padrão como linhas editáveis no gráfico.
 Conversa persiste por papel no aparelho (localStorage) e pode ser
 limpa. Sem ordem real.
+
+## Radar de Notícias — Calendário Econômico
+
+Módulo do bloco direito igual ao Radar (botão **📰 Notícias**, menu
+**+ Adicionar**, aba **Notícias** no celular, tela cheia opcional):
+agenda econômica do **Brasil** (API oficial do calendário do IBGE +
+feeds ICS oficiais do BCB: Copom, Focus, IBC-Br, estatísticas) e do
+**mundo** (feed semanal público do ForexFactory, com impacto esperado,
+previsão/consenso e anterior — esse feed não traz o resultado/actual,
+e a tela declara quando o campo não vem da fonte). Filtros Hoje /
+Amanhã / Semana / Todos, Brasil / Mundo, impacto e busca; contagem
+regressiva, selos agora/divulgado, resumo com próximo alto impacto e
+maior movimento do dia, detalhe por evento com explicação genérica do
+indicador e alertas visuais/sonoros opcionais de alto impacto.
+
+**Impacto percentual depois de cada agenda**: variação observada do
+Ibovespa (^BVSP, candles 15m Yahoo, delay ~15 min) em **+15 min,
++60 min e no fechamento do pregão**, comparando com o último candle de
+15m fechado antes da divulgação. Evento fora do pregão usa a abertura
+seguinte (gap vs fechamento anterior), +60 min do pregão e o
+fechamento seguinte, declarado na tela. Janela incompleta mostra
+"janela em andamento" e evento futuro "aguardando divulgação" — nenhum
+número é inventado. É **movimento observado**, não prova causal
+isolada. Dólar (BRL=X) aparece como contexto secundário no detalhe.
+
+Snapshot inicial em `data-noticias/noticias.json`, gerado por
+`scripts/build_noticias.py` (rodar de novo para atualizar a base);
+no cliente, IBGE/BCB atualizam direto das fontes oficiais, o feed
+global e os candles via cascata de proxies já usada pelo gráfico,
+com cache local, botão atualizar e erro com tentar novamente.

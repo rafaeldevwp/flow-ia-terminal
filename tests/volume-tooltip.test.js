@@ -64,5 +64,5 @@ test('volume: tooltip na tela, sem capturar evento, cache novo', () => {
     'Quantidade negociada', 'Volume financeiro (estimado)',
     'Quantidade de negócios', 'indisponível na fonte'])
     assert.ok(interaction.includes(s), 'interação: ' + s);
-  assert.match(read('sw.js'), /flow-ia-terminal-v8/, 'cache bump');
+  assert.match(read('sw.js'), /flow-ia-terminal-v9/, 'cache bump');
 });

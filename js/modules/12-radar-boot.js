@@ -5,28 +5,33 @@
 const RP_MODULES=[
   {id:'warren',label:'✨ Warren IA',desc:'Assistente analista do gráfico atual'},
   {id:'radar',label:'📡 Radar',desc:'Melhores para compra no dia, no bloco direito'},
+  {id:'noticias',label:'📰 Radar de Notícias',desc:'Calendário econômico Brasil e mundo + impacto no Ibovespa'},
   {id:'ordens',label:'Posição / Ordens',desc:'Boleta e posição (sem ordem real)'},
   {id:'book',label:'Book',desc:'Book de ofertas (indisponível sem cotação ao vivo)'},
   {id:'negocios',label:'Negócios',desc:'Negócios ao vivo (indisponível neste protótipo)'},
   {id:'papel',label:'Adicionar papel',desc:'Buscar e abrir outro papel no gráfico'}];
-function rpWidthKey(){return state.rpModule==='radar'?'grafico-pro:radar-largura':'grafico-pro:boleta-largura';}
+function rpWidthKey(){return state.rpModule==='radar'?'grafico-pro:radar-largura':state.rpModule==='noticias'?'grafico-pro:noticias-largura':'grafico-pro:boleta-largura';}
 function applyRpWidth(){
   const rp=$('rightPanel');if(!rp||rp.classList.contains('collapsed'))return;
   let bw=NaN;try{bw=parseFloat(localStorage.getItem(rpWidthKey())||'');}catch(e){}
   if(isFinite(bw)&&bw>=150&&bw<=460)rp.style.flexBasis=bw+'px';
-  else rp.style.flexBasis=state.rpModule==='radar'?'320px':'';
+  else rp.style.flexBasis=state.rpModule==='radar'?'320px':state.rpModule==='noticias'?'380px':'';
 }
 function setRightModule(mod,opts){
   opts=opts||{};
-  state.rpModule=mod==='radar'?'radar':'ordens';
+  state.rpModule=(mod==='radar'||mod==='noticias')?mod:'ordens';
   try{localStorage.setItem('grafico-pro:modulo-direito',state.rpModule);}catch(e){}
-  const isRadar=state.rpModule==='radar';
+  const isRadar=state.rpModule==='radar',isNews=state.rpModule==='noticias';
   $('rpRadar').hidden=!isRadar;
-  $('rpOrdens').hidden=isRadar;
-  $('rpTabs').style.display=isRadar?'none':'';
-  $('rightPanel').setAttribute('aria-label',isRadar?'Radar B3 — triagem de compra do dia':'Posição e boleta (sem ordem real)');
+  const rn=$('rpNoticias');if(rn)rn.hidden=!isNews;
+  $('rpOrdens').hidden=isRadar||isNews;
+  $('rpTabs').style.display=(isRadar||isNews)?'none':'';
+  if(!isNews)document.body.classList.remove('news-full');
+  $('rightPanel').setAttribute('aria-label',isRadar?'Radar B3 — triagem de compra do dia':isNews?'Radar de Notícias — calendário econômico Brasil e mundo':'Posição e boleta (sem ordem real)');
   const rb=$('radarTopBtn');
   if(rb){rb.classList.toggle('on',isRadar);rb.setAttribute('aria-pressed',String(isRadar));}
+  const nb=$('newsTopBtn');
+  if(nb){nb.classList.toggle('on',isNews);nb.setAttribute('aria-pressed',String(isNews));}
   if(opts.show!==false){
     document.body.classList.remove('no-panels');
     const cb=$('componentsBtn');if(cb)cb.setAttribute('aria-pressed','true');
@@ -37,11 +42,12 @@ function setRightModule(mod,opts){
       $('rpToggle').setAttribute('aria-expanded','true');
     }
     if(innerWidth<=900){
-      document.body.dataset.mobile=isRadar?'radar':'boleta';syncMobileTabs();
+      document.body.dataset.mobile=isRadar?'radar':isNews?'noticias':'boleta';syncMobileTabs();
     }
   }
   applyRpWidth();
   if(isRadar)ensureRadarData();
+  if(isNews)ensureNoticiasData();
   resize();
 }
 function closeAddMenu(){
@@ -50,7 +56,7 @@ function closeAddMenu(){
 }
 function openAddMenu(){
   const m=$('addMenu');
-  const cur=state.rpModule==='radar'?'radar':state.rpTab==='posicao'?'ordens':state.rpTab;
+  const cur=(state.rpModule==='radar'||state.rpModule==='noticias')?state.rpModule:state.rpTab==='posicao'?'ordens':state.rpTab;
   m.innerHTML='<h3>Adicionar módulo ao bloco direito</h3>'+RP_MODULES.map(mod=>
     '<button class="menu-item" role="menuitem" data-module="'+mod.id+'"><span>'+mod.label+
     '<span class="mod-desc">'+mod.desc+'</span></span>'+
@@ -61,6 +67,7 @@ function openAddMenu(){
     if(id==='papel'){$('search').focus();search($('search').value);return;}
     if(id==='warren'){if(state.panel!=='warren')openWarren();return;}
     if(id==='radar'){setRightModule('radar');return;}
+    if(id==='noticias'){setRightModule('noticias');return;}
     state.rpTab=id==='ordens'?'posicao':id;
     setRightModule('ordens');renderRightPanel();
   });
@@ -167,7 +174,7 @@ function bindMesa(){
     const t=b.dataset.mobileTab;
     if(t==='warren'){document.body.dataset.mobile='grafico';syncMobileTabs();
       b.classList.add('on');if(state.panel!=='warren')openWarren();return;}
-    if(t==='radar'||t==='boleta'){setRightModule(t==='radar'?'radar':'ordens');return;}
+    if(t==='radar'||t==='boleta'||t==='noticias'){setRightModule(t==='boleta'?'ordens':t);return;}
     document.body.dataset.mobile=t;syncMobileTabs();
     if(t==='lista')renderWatchlist();
     if(t==='grafico')resize();});
@@ -217,9 +224,9 @@ function bindMesa(){
     if(pls&&typeof pls==='object')Object.keys(pls).forEach(k=>{
       const o=pls[k];
       if(o&&isFinite(o.x)&&isFinite(o.y))setPatternLabelOff(k,o);});}catch(e){}
-  buildControls();bindMesa();bindInvestingUi();syncMobileTabs();bindLiveUi();bindRadarModule();
+  buildControls();bindMesa();bindInvestingUi();syncMobileTabs();bindLiveUi();bindRadarModule();bindNoticiasModule();
   try{const savedMod=localStorage.getItem('grafico-pro:modulo-direito');
-    if(savedMod==='radar'||savedMod==='ordens')setRightModule(savedMod,{show:false});}catch(e){}
+    if(savedMod==='radar'||savedMod==='ordens'||savedMod==='noticias')setRightModule(savedMod,{show:false});}catch(e){}
   const trash=$('selTrash');
   if(trash)trash.onclick=e=>{e.stopPropagation();deleteSelectedElement();};
   syncSelTrash();
@@ -232,6 +239,8 @@ function bindMesa(){
     state.cross=geom.idxAt(pos.x);state.crossY=pos.y;draw();
   });
   try{const r=await fetch('data-pro/index.json');state.index=await r.json();}catch(e){}
+  const _qm=new URLSearchParams(location.search).get('module');
+  if(_qm==='noticias'||_qm==='radar')setRightModule(_qm);
   const _qt=new URLSearchParams(location.search).get('ticker');
   await selectTicker(_qt?_qt.toUpperCase().replace(/[^A-Z0-9]/g,''):'PETR4');
   renderWatchlist();renderTabs();renderRightPanel();
