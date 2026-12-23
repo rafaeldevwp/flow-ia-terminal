@@ -47,6 +47,7 @@
     <p>Candles <b>reais</b> do Yahoo Finance com <b>delay ~15 min</b>: o gráfico atualiza sozinho no intervalo escolhido (botão ↻ ao lado de Estratégias); se a busca falhar, mantém o snapshot gravado e o selo mostra SNAPSHOT. <b>Não há ordem real</b> nesta tela.</p>
     <p>No celular: arraste para navegar, pinça para zoom e <b>toque longo</b> para o crosshair de inspeção. No computador: arraste o gráfico para navegar (tempo e preço), roda do mouse ou pinça para zoom. <b>Arraste a escala de preços</b> (direita) para zoom vertical, <b>o eixo de tempo</b> para espaçar os candles, duplo clique reseta. Painéis de indicadores embaixo: divisória redimensiona, título reordena, escala própria arrasta. Legenda, painéis, lista e boleta são movíveis/redimensionáveis. Desenhos e etiquetas arrastam pelo corpo e pelas alças.</p>
     <p>O contador <b>⏱</b> no cabeçalho e sob a tag do último preço mostra o tempo para fechar o candle do TF atual pelo relógio do pregão B3 (10h–17h, São Paulo; fora do pregão, tempo para abrir). É contagem do relógio — o dado continua com delay de ~15 min. Feriados são uma lista simplificada (nacionais + 24 e 31/12 sem pregão; Quarta de Cinzas abre 13h), então pregões especiais podem variar.</p>
+    <p><b>Warren IA</b> (botão ✨ ao lado de Estratégias): assistente próprio do terminal que analisa os candles reais carregados, padrão e estratégias — sem fundamento/notícia e sem ordem real.</p>
     <p>Atalhos: <b>Ctrl+K</b> busca, <b>Ctrl+Z</b> desfaz desenho, <b>Delete/Backspace</b> apaga o elemento selecionado (desenho, indicador, estratégia, padrão ou comparação), ou use a lixeira que aparece na tela, <b>Esc</b> fecha painéis.</p>
   </div>
 </header>
@@ -55,6 +56,7 @@
   <button data-mobile-tab="lista">Lista</button>
   <button data-mobile-tab="boleta">Boleta</button>
   <button data-mobile-tab="radar">Radar</button>
+  <button data-mobile-tab="warren">✨ Warren</button>
 </nav>
 <div id="main">
   <aside id="watchlist" aria-label="Lista de papéis">
@@ -85,6 +87,7 @@
         <button class="iconbtn" id="snapshotBtn" title="Baixar imagem do gráfico (PNG)" aria-label="Baixar imagem do gráfico"></button>
         <button id="indTopBtn" aria-haspopup="true" aria-expanded="false" title="Indicadores">ƒ+ Indicadores</button>
         <button id="radarTopBtn" aria-pressed="false" title="Radar B3 no bloco direito — melhores para compra no dia">📡 Radar</button>
+        <button id="warrenTopBtn" aria-haspopup="true" aria-expanded="false" title="Warren IA — assistente analista do Flow.IA Terminal">✨ Warren IA</button>
         <button id="stratTopBtn" aria-haspopup="true" aria-expanded="false" title="Estratégias — coloração ou execução paper armada">⚡ Estratégias<span class="strat-badge" id="stratBadge" hidden></span></button>
         <button class="iconbtn" id="liveRefreshBtn" title="Atualizar agora (Yahoo, delay ~15 min)" aria-label="Atualizar dados agora"></button>
         <select id="liveInterval" aria-label="Intervalo de atualização automática" title="Atualização automática">
@@ -194,6 +197,7 @@
 <script src="js/modules/10-investing.js"></script>
 <script src="js/modules/11-search-desk.js"></script>
 <script src="js/modules/12-radar-boot.js"></script>
+<script src="js/modules/13-warren.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

@@ -315,6 +315,7 @@ function bindDeskPanels(){
 
 function renderPanel(){
   const panel=$('sidePanel');if(!panel)return;
+  if(state.panel!=='warren'){panel.classList.remove('warren-panel');delete panel.dataset.warrenKey;}
   if(!state.panel){panel.hidden=true;panel.innerHTML='';return;}
   panel.hidden=false;
   const rr=$('toolrail').getBoundingClientRect();
@@ -348,7 +349,7 @@ function renderPanel(){
       Object.keys(loadLayouts()).map(n=>'<div class="ind-active"><span class="nm">'+escHtml(n)+'</span>'+
         '<button class="mini" data-layout="'+escHtml(n)+'" title="Abrir layout" aria-label="Abrir layout '+escHtml(n)+'">▶</button>'+
         '<button class="mini" data-dellayout="'+escHtml(n)+'" title="Apagar layout" aria-label="Apagar layout">✕</button></div>').join('')+
-      '<div class="warn-box">Indisponível neste protótipo (sem dado, sem simulação): fundamentos/valuation, eventos (dividendos/resultados/notícias), alertas de preço, vários gráficos sincronizados e análise por IA. Exigiriam fonte ao vivo/fundamentalista que o snapshot não tem.</div>'+
+      '<div class="warn-box">Indisponível neste protótipo (sem dado, sem simulação): fundamentos/valuation, eventos (dividendos/resultados/notícias), alertas de preço, vários gráficos sincronizados. (A análise do Warren IA é local, sobre os candles carregados.) Exigiriam fonte ao vivo/fundamentalista que o snapshot não tem.</div>'+
       '<div class="panel-actions"><button class="pbtn" id="resetView">Resetar escala / voltar ao fim</button></div>';
     panel.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{
       const k=b.dataset.set;
@@ -374,6 +375,7 @@ function renderPanel(){
     panel.querySelectorAll('[data-dellayout]').forEach(b=>b.onclick=()=>{
       const all=loadLayouts();delete all[b.dataset.dellayout];saveLayouts(all);buildControls();});
     $('resetView').onclick=()=>resetChartView();
+  }else if(state.panel==='warren'){renderWarrenPanel(panel);
   }else if(state.panel==='strat'){renderStratPanel(panel);
   }else if(state.panel==='stratcfg'){renderStratCfgPanel(panel);
   }else if(state.panel==='ind'){renderIndPanel(panel);

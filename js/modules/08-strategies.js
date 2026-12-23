@@ -455,6 +455,8 @@ function syncHead(){
     let dot=sb.querySelector('.armed-dot');
     if(armed&&!dot){dot=document.createElement('span');dot.className='armed-dot';sb.prepend(dot);}
     if(!armed&&dot)dot.remove();}
+  const wb=$('warrenTopBtn');if(wb){wb.classList.toggle('on',state.panel==='warren');
+    wb.setAttribute('aria-expanded',String(state.panel==='warren'));}
   const cb=$('candleBtn');if(cb){cb.innerHTML=icon('candle');cb.classList.toggle('on',state.candleStyle==='hollow');}
   const ab=$('alertBtn');if(ab&&!ab.innerHTML)ab.innerHTML=icon('bell');
   const mb=$('maxBtn');if(mb&&!mb.innerHTML)mb.innerHTML=icon('max');

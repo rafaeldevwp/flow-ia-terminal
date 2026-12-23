@@ -3,6 +3,7 @@
    Ranking e filtros vêm de js/radar-core.js — a mesma regra da
    tela cheia radar.html, sem duplicação divergente. */
 const RP_MODULES=[
+  {id:'warren',label:'✨ Warren IA',desc:'Assistente analista do gráfico atual'},
   {id:'radar',label:'📡 Radar',desc:'Melhores para compra no dia, no bloco direito'},
   {id:'ordens',label:'Posição / Ordens',desc:'Boleta e posição (sem ordem real)'},
   {id:'book',label:'Book',desc:'Book de ofertas (indisponível sem cotação ao vivo)'},
@@ -58,6 +59,7 @@ function openAddMenu(){
     closeAddMenu();
     const id=b.dataset.module;
     if(id==='papel'){$('search').focus();search($('search').value);return;}
+    if(id==='warren'){if(state.panel!=='warren')openWarren();return;}
     if(id==='radar'){setRightModule('radar');return;}
     state.rpTab=id==='ordens'?'posicao':id;
     setRightModule('ordens');renderRightPanel();
@@ -163,6 +165,8 @@ function bindMesa(){
     $('componentsBtn').setAttribute('aria-pressed',String(!off));resize();};
   document.querySelectorAll('[data-mobile-tab]').forEach(b=>b.onclick=()=>{
     const t=b.dataset.mobileTab;
+    if(t==='warren'){document.body.dataset.mobile='grafico';syncMobileTabs();
+      b.classList.add('on');if(state.panel!=='warren')openWarren();return;}
     if(t==='radar'||t==='boleta'){setRightModule(t==='radar'?'radar':'ordens');return;}
     document.body.dataset.mobile=t;syncMobileTabs();
     if(t==='lista')renderWatchlist();
@@ -170,6 +174,7 @@ function bindMesa(){
   $('eyeBtn').onclick=()=>toggleHideDrawings();
   $('indTopBtn').onclick=e=>{e.stopPropagation();togglePanel('ind');};
   $('stratTopBtn').onclick=e=>{e.stopPropagation();togglePanel('strat');};
+  const wtb=$('warrenTopBtn');if(wtb)wtb.onclick=e=>{e.stopPropagation();openWarren();};
   $('candleBtn').onclick=()=>{state.candleStyle=state.candleStyle==='hollow'?'solid':'hollow';syncHead();draw();};
   $('alertBtn').onclick=()=>{state.panel='settings';buildControls();
     const p=$('sidePanel');if(p){const sub=p.querySelector('.sub');

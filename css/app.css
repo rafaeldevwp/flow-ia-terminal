@@ -634,3 +634,66 @@ footer#status b{color:var(--txt)}
 #volumeTooltip .vt-row b{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;text-align:right}
 #volumeTooltip .vt-note{margin-top:7px;color:#8A94A8;font-size:11px;line-height:1.45}
 @media(max-width:640px){#volumeTooltip{font-size:13px;padding:11px 12px}#volumeTooltip .vt-row{white-space:normal}}
+
+/* ---------- Warren IA (assistente analista) ---------- */
+#warrenTopBtn{flex:0 0 auto;min-height:34px;padding:0 12px;border-radius:8px;border:1px solid #7C5CFF;background:linear-gradient(135deg,#1B1440,#131E36);color:#E9E4FF;font:700 13px Inter,sans-serif;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+#warrenTopBtn:hover{border-color:#A78BFA}
+#warrenTopBtn.on{color:#fff;border-color:#A78BFA;box-shadow:0 0 0 1px #7C5CFF66}
+#sidePanel.warren-panel{width:min(430px,calc(100vw - 16px))}
+#sidePanel.warren-panel .panel-scroll{display:flex;flex-direction:column;overflow:hidden;height:min(780px,calc(100dvh - 24px));max-height:calc(100dvh - 24px)}
+.warren-ctx{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.warren-chip{border:1px solid var(--line);background:var(--panel2);color:var(--mut);border-radius:999px;padding:5px 10px;font-size:11px;font-weight:700}
+.warren-chip b{color:var(--txt)}
+.warren-chip.buy{color:#7CF2C0;border-color:#14532D;background:#0B2B1D}
+.warren-chip.sell{color:#FDA4AF;border-color:#5B1220;background:#2B0B14}
+.warren-chip.flat{color:#FDE68A;border-color:#5B4A12;background:#2B230B}
+.warren-actions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.warren-actions .pbtn{flex:1 1 auto;min-height:40px;padding:8px 10px;font-size:12px}
+.warren-msgs{flex:1;min-height:120px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:10px;padding:2px 2px 10px;scrollbar-width:thin}
+.warren-msg{max-width:94%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card);line-height:1.55;font-size:13px;overflow-wrap:anywhere}
+.warren-msg p{margin:0 0 7px}.warren-msg p:last-child{margin-bottom:0}
+.warren-msg.assistant{align-self:flex-start;border-color:#3B2E6E;background:#141033}
+.warren-msg.user{align-self:flex-end;background:#12365E;border-color:#1D4E7E}
+.warren-who{font:800 11px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#C4B5FD;margin-bottom:5px}
+.warren-msg.user .warren-who{color:#7DD3FC;text-align:right}
+.warren-who span{color:var(--mut);font-weight:600;text-transform:none;letter-spacing:0}
+.warren-quick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.warren-q{min-height:40px;padding:8px 12px;border-radius:999px;border:1px solid #3B2E6E;background:#171040;color:#E9E4FF;font:600 12px Inter,sans-serif;cursor:pointer}
+.warren-q:hover,.warren-q:focus-visible{border-color:#A78BFA}
+.warren-form{display:flex;gap:8px;align-items:stretch}
+.warren-form input{flex:1;min-width:0;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);padding:0 12px;font-size:16px;font-family:inherit}
+.warren-form button{flex:0 0 auto;min-height:48px;padding:0 18px;border-radius:10px;border:1px solid #7C5CFF;background:#3B2E6E;color:#fff;font:700 14px Inter,sans-serif;cursor:pointer}
+.warren-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.warren-foot{color:var(--mut);font-size:11px;line-height:1.5;margin-top:8px}
+@media(max-width:900px){
+  #warrenTopBtn{order:4;flex:1 1 30%;min-height:44px;justify-content:center;font-size:13px;padding:0 8px}
+  #sidePanel.warren-panel{width:auto}
+  #sidePanel.warren-panel .panel-scroll{height:calc(86dvh - 24px);max-height:calc(86dvh - 24px);padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+  .warren-msg{max-width:100%;font-size:14px}
+  .warren-q{min-height:44px}
+  .warren-actions .pbtn{min-height:44px}
+}
+@media(max-width:900px) and (orientation:landscape){
+  #sidePanel.warren-panel .panel-scroll{height:calc(92dvh - 24px);max-height:calc(92dvh - 24px)}
+}
+/* Warren IA: chat sempre com input visível (ações/quick em faixa rolável) */
+#sidePanel.warren-panel .panel-scroll{height:min(780px,calc(100dvh - 150px));max-height:calc(100dvh - 16px)}
+.warren-actions{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.warren-actions::-webkit-scrollbar{display:none}
+.warren-actions .pbtn{flex:0 0 auto}
+.warren-quick{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.warren-quick::-webkit-scrollbar{display:none}
+.warren-q{flex:0 0 auto}
+.warren-msgs{min-height:60px}
+@media(max-width:900px){
+  #sidePanel.warren-panel .panel-scroll{height:calc(86dvh - 24px)}
+  #sidePanel.warren-panel .sub{font-size:12px;margin-bottom:6px}
+  .warren-foot{display:none}
+  .warren-ctx{margin-bottom:6px}
+  .warren-actions,.warren-quick{margin-bottom:6px}
+}
+/* Warren IA: altura no painel (flex esticava o scroll além da tela) */
+#sidePanel.warren-panel{height:min(780px,calc(100dvh - 150px))}
+#sidePanel.warren-panel .panel-scroll{height:auto;max-height:none;flex:1;min-height:0}
+@media(max-width:900px){#sidePanel.warren-panel{height:86dvh}}
+@media(max-width:900px) and (orientation:landscape){#sidePanel.warren-panel{height:92dvh}}

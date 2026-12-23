@@ -143,3 +143,26 @@ intradiário e o papel-base no diário; renomeados resolvem para o código
 novo com aviso na tela (ex.: ELET3 → AXIA3). Papel sem histórico
 intradiário abre com fallback diário declarado. Falha de rede mostra o
 erro e botão **Tentar novamente** — nenhum dado é inventado.
+
+## Warren IA (assistente analista)
+
+Botão **✨ Warren IA** ao lado de Estratégias (também no menu
+**+ Adicionar** e na aba **Warren** do celular): assistente próprio do
+Flow.IA Terminal, em formato de chat, que analisa o papel/TF atuais a
+partir dos candles reais já carregados (Yahoo, delay ~15 min), do padrão
+detectado pelo motor da casa e das estratégias ativas/armadas. Entrega
+resumo executivo com viés e confiança qualitativa (concordância das
+evidências, nunca probabilidade inventada), tendência/estrutura
+(EMAs 8/21/80 e VWAP), momentum (RSI/MACD/ADX), volume/fluxo
+(relativo, OBV, MFI e score Flow.IA), suporte/resistência de pivôs com
+distância %, padrão com gatilho/invalidação/alvo geométrico, cenários
+condicionados, plano geométrico de estudo/paper com stop/alvo/R e
+riscos. Perguntas rápidas e campo livre respondem por intenção com o
+contexto real; fundamento, notícia, valuation e preço-alvo de analista
+**não** estão conectados e o assistente declara isso em vez de
+inventar. Comparação multi-TF (15m/30m/60m/1D/1S) usa os candles
+carregados/importáveis e declara TF indisponível. Ações no painel:
+atualizar análise, copiar resumo, aplicar indicadores sugeridos e
+destacar suporte/resistência/padrão como linhas editáveis no gráfico.
+Conversa persiste por papel no aparelho (localStorage) e pode ser
+limpa. Sem ordem real.
