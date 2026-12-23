@@ -18,7 +18,7 @@ const UpdateCore=(()=>{
 })();
 /*UPDATE-CORE-END*/
 
-const APP_VERSION='v26';
+const APP_VERSION='v27';
 window.__flowAppVersion=APP_VERSION;
 let __swReg=null,__updateApplied=false,__bannerShownFor='';
 function showUpdateBanner(newVersion){

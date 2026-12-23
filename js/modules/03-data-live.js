@@ -362,15 +362,25 @@ async function fetchYahooViaProxies(ticker,tf,gen,opts){
     async function raceOnce(){
       const ctrls=routes.map(()=>new AbortController());
       const timers=[];
+      /* Cancelar precisa encerrar TODAS as tentativas, inclusive as
+         rotas ainda esperando o escalonamento: antes o abort só
+         limpava os timers e essas promessas nunca resolviam nem
+         rejeitavam — a busca ficava pendurada, inFlight travado e
+         aquele TF parava de receber candles novos. */
+      const pendingRejects=new Set();
       if(!opts.background)liveAbort={abort:()=>{timers.forEach(clearTimeout);
-        ctrls.forEach(c=>c.abort());}};
+        ctrls.forEach(c=>c.abort());
+        pendingRejects.forEach(r=>r(new Error('cancelado')));
+        pendingRejects.clear();}};
       const errs=[];
       const attempts=routes.map((route,i)=>new Promise((resolve,reject)=>{
         /* escalonado: 1ª rota já, demais só se ela demorar (não martela) */
-        const delay=[0,1500,4000,8000][i]||8000;
-        const start=()=>{if(ctrls[i].signal.aborted){reject(new Error('cancelado'));return;}
+        const delay=[0,1200,3000,6000][i]||6000;
+        if(delay)pendingRejects.add(reject);
+        const start=()=>{pendingRejects.delete(reject);
+        if(ctrls[i].signal.aborted){reject(new Error('cancelado'));return;}
         if(opts.onProgress)opts.onProgress(route.name);
-        const killer=setTimeout(()=>ctrls[i].abort(),20000);timers.push(killer);
+        const killer=setTimeout(()=>ctrls[i].abort(),15000);timers.push(killer);
         fetch(route.url,{signal:ctrls[i].signal,cache:'no-store'})
           .then(async r=>{
             if(!r.ok)throw new Error('HTTP '+r.status);
@@ -382,7 +392,7 @@ async function fetchYahooViaProxies(ticker,tf,gen,opts){
             resolve({parsed,proxy:route.name,sourceSymbol:symbol});
           })
           .catch(e=>{
-            const msg=e&&e.name==='AbortError'?'timeout 20s':String(e&&e.message||e);
+            const msg=e&&e.name==='AbortError'?'timeout 15s':String(e&&e.message||e);
             const retryable=e&&e.name==='AbortError'||/HTTP 5\d\d|Failed to fetch|NetworkError|Load failed/i.test(msg);
             errs.push({txt:route.name+': '+msg,retryable});reject(e);
           })
@@ -393,7 +403,7 @@ async function fetchYahooViaProxies(ticker,tf,gen,opts){
         const winner=await Promise.race([Promise.any(attempts),
           new Promise((_,rej)=>timers.push(setTimeout(()=>{
             ctrls.forEach(c=>c.abort());
-            const er=new Error('tempo total esgotado (30s)');er.retryable=true;rej(er);},30000)))]);
+            const er=new Error('tempo total esgotado (20s)');er.retryable=true;rej(er);},20000)))]);
         timers.forEach(clearTimeout);ctrls.forEach(c=>c.abort());
         return winner;
       }catch(e){
@@ -473,10 +483,12 @@ async function refreshLive(reason){
   const L=state.live;
   if(!state.data)return;
   const key=liveKey();
-  if(L.inFlight&&L.key===key)return; /* uma requisição por vez */
+  /* uma requisição por vez — mas busca pendurada há mais de 50s não
+     pode travar o TF para sempre: ela é cancelada e refeita. */
+  if(L.inFlight&&L.key===key&&Date.now()-(L.startedAt||0)<50000)return;
   const gen=++liveGen;
   if(L.inFlight&&liveAbort)liveAbort.abort(); /* trocou papel/TF: cancela a anterior */
-  L.inFlight=true;L.key=key;syncLiveUi();
+  L.inFlight=true;L.key=key;L.startedAt=Date.now();syncLiveUi();
   const ticker=state.ticker,tf=state.tf;
   const wide=!state.bars.length||!inSnapshot(ticker);
   try{
@@ -487,14 +499,17 @@ async function refreshLive(reason){
     }catch(e){
       if(gen!==liveGen)throw e;
       /* fallback diário declarado: papel ilíquido sem intradiário
-         ainda abre com candles 1D reais em vez de tela vazia */
-      if(tf==='1d'||tf==='1wk')throw e;
+         ainda abre com candles 1D reais em vez de tela vazia.
+         Só sem nenhum candle: com série intradiária na tela, uma
+         falha transitória não pode misturar candle diário nela. */
+      if(tf==='1d'||tf==='1wk'||state.bars.length)throw e;
       result=await fetchYahooViaProxies(ticker,'1d',gen,{wide:true});
       result.fallback='1d';
     }
     if(gen!==liveGen||liveKey()!==key)return;
     acceptLiveBars(ticker,tf,result.parsed,result.proxy,result.sourceSymbol,result.fallback);
     if(!inSnapshot(ticker))importAllTfs(ticker);
+    else refreshOtherTfs(ticker);
   }catch(e){
     if(gen!==liveGen)return;
     L.mode=state.bars.length?'snapshot':'snapshot';L.error=String(e&&e.message||e);
@@ -503,6 +518,37 @@ async function refreshLive(reason){
   }finally{
     if(gen===liveGen){L.inFlight=false;scheduleLive();}
   }
+}
+/* Os TFs fora da tela também recebem candles novos: depois que o TF
+   aberto atualiza, os demais são buscados em segundo plano (no
+   máximo a cada 4 min por papel). Antes só o TF aberto atualizava e
+   os outros ficavam no snapshot antigo até serem abertos — era o
+   "novos candles pararam de aparecer em alguns TFs". */
+const otherTfsAt={};let otherTfsBusy=false;
+async function refreshOtherTfs(ticker){
+  ticker=normalizeTicker(ticker);
+  if(!ticker||otherTfsBusy||document.hidden)return;
+  if(Date.now()-(otherTfsAt[ticker]||0)<4*60000)return;
+  otherTfsAt[ticker]=Date.now();otherTfsBusy=true;
+  try{
+    for(const tf of['15m','30m','60m','1d']){
+      if(ticker===state.ticker&&tf===state.tf)continue;
+      try{
+        const r=await fetchYahooViaProxies(ticker,tf,null,{wide:false,background:true});
+        /* base da mescla: cache ao vivo ou snapshot do papel */
+        if(!state.liveCache[ticker+'|'+tf]&&state.data&&state.ticker===ticker){
+          const rows=state.data.series[tf]||[];
+          if(rows.length)state.liveCache[ticker+'|'+tf]=rows.map(x=>{
+            const b={t:x[0],o:x[1],h:x[2],l:x[3],c:x[4],v:x[5]||0};
+            if(isFinite(x[6]))b.n=x[6];return b;});
+        }
+        acceptLiveBars(ticker,tf,r.parsed,r.proxy,r.sourceSymbol,'');
+      }catch(e){/* TF em segundo plano falhou: tenta no próximo ciclo */}
+    }
+    const daily=state.liveCache[ticker+'|1d'];
+    if(daily&&daily.length)
+      state.liveCache[ticker+'|1wk']=toWeekly(daily.map(b=>[b.t,b.o,b.h,b.l,b.c,b.v]));
+  }finally{otherTfsBusy=false;}
 }
 /* importa os demais TFs em segundo plano (sequencial, sem travar a
    tela) para trocar de TF sem esperar nova busca. */
@@ -558,6 +604,10 @@ function bindLiveUi(){
     }
   });
   setInterval(()=>{if(state.live.nextAt&&!state.live.inFlight)syncLiveUi();},1000);
+  /* watchdog: busca pendurada não pode matar o polling */
+  setInterval(()=>{const L=state.live;
+    if(L.inFlight&&Date.now()-(L.startedAt||0)>=50000&&!document.hidden)
+      refreshLive('watchdog');},15000);
   syncLiveUi();
 }
 
