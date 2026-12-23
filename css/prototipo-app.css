@@ -1,0 +1,311 @@
+/* ============================================================
+   Protótipo da casca do app — moldura moderna ao redor do gráfico.
+   Só apresentação: gráfico, módulos, dados e estado são os da v24.
+   Um sistema visual: superfícies em camadas, raio 16–18px,
+   espaçamento em grade de 4px, gráfico como herói.
+   ============================================================ */
+body.app-proto{
+  --app-bg:#070B14;--app-surface:#0C1322;--app-surface2:#111B30;
+  --app-line:#1B2947;--app-radius:18px;
+  background:
+    radial-gradient(1100px 520px at 18% -10%,#10264A55,transparent 60%),
+    radial-gradient(900px 480px at 105% 0%,#0B3B4D44,transparent 55%),
+    var(--app-bg);
+  padding:12px;gap:10px;
+}
+body.app-proto button{transition:background .15s,color .15s,border-color .15s}
+
+/* ---------- faixa 1: marca · busca · preço · delay ---------- */
+body.app-proto header#topbar{
+  min-height:58px;padding:0 14px;gap:12px;
+  background:linear-gradient(180deg,#0E1729,#0B1220);
+  border:1px solid var(--app-line);border-radius:var(--app-radius);
+  box-shadow:0 12px 32px #0006;
+}
+#protoBrand{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+.proto-mark{
+  width:34px;height:34px;border-radius:10px;display:flex;align-items:center;
+  justify-content:center;font-size:20px;font-weight:800;color:#04121F;
+  background:linear-gradient(135deg,#38BDF8,#0EA5FF 55%,#2563EB);
+  box-shadow:0 6px 16px #0EA5FF44;
+}
+.proto-name{font:800 16px Inter,sans-serif;letter-spacing:-.02em}
+.proto-chip{
+  font:700 10px Inter,sans-serif;letter-spacing:.07em;text-transform:uppercase;
+  color:#7DD3FC;border:1px solid #155E86;border-radius:999px;padding:3px 8px;
+}
+body.app-proto a.back,
+body.app-proto #workspaceBtn,
+body.app-proto #componentsBtn{display:none}
+body.app-proto #addBtn{
+  min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--app-line);
+  background:var(--app-surface2);color:var(--txt);font-weight:700;
+}
+body.app-proto #addBtn:hover{border-color:var(--acc);color:var(--acc);text-decoration:none}
+body.app-proto .top-center{justify-content:flex-start}
+body.app-proto .search{flex:0 1 320px}
+body.app-proto .search input{
+  height:40px;border:1px solid var(--app-line);border-radius:999px;
+  background:#0A1120;padding:0 38px 0 36px;
+}
+body.app-proto .search input:focus{border-color:var(--acc)}
+body.app-proto #quote{
+  margin-left:auto;padding:6px 12px;border:1px solid var(--app-line);
+  border-radius:999px;background:#0A1120;gap:9px;
+}
+body.app-proto #quote .qt{font-size:13px;color:var(--mut)}
+body.app-proto #quote .qp{font-size:15px}
+body.app-proto .badge{
+  border:1px solid #14532D;border-radius:999px;padding:5px 10px;
+  background:#052E16;color:#6EE7B7;font-size:10.5px;
+}
+body.app-proto .badge.snap{border-color:#7A4A00;background:#2A1D05;color:#FCD34D}
+#protoOfficial{
+  flex:0 0 auto;color:var(--mut);font:600 12.5px Inter,sans-serif;
+  text-decoration:none;padding:8px 4px;white-space:nowrap;
+}
+#protoOfficial:hover{color:var(--acc)}
+body.app-proto .iconbtn{width:38px;height:38px;border-radius:11px}
+body.app-proto .iconbtn:hover{background:var(--app-surface2)}
+
+/* ---------- palco: gráfico + módulo como cartões do app ---------- */
+body.app-proto #main{gap:12px;padding:0;background:transparent}
+body.app-proto #chartcol,
+body.app-proto #rightPanel{
+  border:1px solid var(--app-line);border-radius:var(--app-radius);
+  background:var(--app-surface);box-shadow:0 16px 40px #0007;overflow:hidden;
+}
+body.app-proto #rightPanel{
+  flex-basis:348px;min-width:320px;max-width:400px;background:linear-gradient(180deg,#0D1626,#0A1120);
+}
+body.app-proto.news-full #rightPanel{max-width:none;min-width:0}
+body.app-proto.module-hidden #rightPanel{display:none}
+
+/* ---------- faixa 2: barra única do gráfico ---------- */
+body.app-proto #chartHead{
+  background:transparent;padding:8px 12px;border-bottom:1px solid #14213C;
+}
+body.app-proto #chartHead .row1{display:none}
+body.app-proto #chartHead .row2{
+  min-height:44px;gap:6px;overflow-x:auto;scrollbar-width:none;
+}
+/* recentes saem da barra: busca + Lista + preço no topo já identificam
+   e trocam o papel, sem faixa cortada disputando com os TFs */
+body.app-proto #assetTabs,body.app-proto #tabAdd{display:none}
+body.app-proto .atab{
+  min-height:32px;padding:3px 11px;border-radius:999px;font-size:12.5px;
+}
+body.app-proto .atab.on{background:#12325A;box-shadow:none;color:var(--txt)}
+body.app-proto #tabAdd{width:32px;height:32px;border-radius:50%;flex:0 0 auto}
+body.app-proto .tfs{
+  gap:2px;padding:3px;background:#0A1120;
+  border:1px solid var(--app-line);border-radius:999px;flex:0 0 auto;
+}
+body.app-proto .tfs button{min-width:42px;height:32px;border-radius:999px}
+body.app-proto .tfs button.on{background:#12325A;color:#7DD3FC;box-shadow:none}
+body.app-proto #indTopBtn,
+body.app-proto #stratTopBtn,
+body.app-proto #warrenTopBtn,
+body.app-proto #moreBtn{
+  min-height:38px;padding:0 13px;border:1px solid var(--app-line);
+  border-radius:999px;background:var(--app-surface2);color:var(--txt);
+  font-size:12.5px;font-weight:700;
+}
+body.app-proto #indTopBtn:hover,
+body.app-proto #stratTopBtn:hover,
+body.app-proto #warrenTopBtn:hover,
+body.app-proto #moreBtn:hover{border-color:var(--acc);color:#7DD3FC}
+body.app-proto #indTopBtn.on,
+body.app-proto #stratTopBtn.on,
+body.app-proto #warrenTopBtn.on{
+  background:#12325A;border-color:var(--acc);color:#7DD3FC;box-shadow:none;
+}
+/* secundário mora no ⋯ Mais (o menu já lista o que está escondido) */
+body.app-proto #radarTopBtn,
+body.app-proto #newsTopBtn,
+body.app-proto #candleBtn,
+body.app-proto #alertBtn,
+body.app-proto #eyeBtn,
+body.app-proto #compareBtn,
+body.app-proto #chartTypeBtn,
+body.app-proto #snapshotBtn,
+body.app-proto #appearanceBtn,
+body.app-proto #maxBtn,
+body.app-proto #liveInterval,
+body.app-proto #liveStatus{display:none}
+body.app-proto #candleClock{
+  border:1px solid #7A4A00;background:#2A1D05;color:#FCD34D;
+  border-radius:999px;padding:5px 10px;font-size:11px;
+}
+body.app-proto #moduleToggleBtn{border:1px solid var(--app-line);background:var(--app-surface2)}
+body.app-proto #listBtn{border:1px solid var(--app-line);background:var(--app-surface2)}
+
+/* trilho de ferramentas como dock do app */
+body.app-proto #toolrail{
+  flex-basis:50px;padding:10px 6px;gap:3px;background:transparent;
+  border-right:1px solid #14213C;
+}
+body.app-proto .toolbtn{width:37px;height:37px;min-height:37px;border-radius:11px}
+body.app-proto .toolbtn svg{width:18px;height:18px}
+body.app-proto .toolbtn:hover{background:var(--app-surface2)}
+body.app-proto .toolbtn.on{background:#12325A;color:#7DD3FC;box-shadow:none}
+body.app-proto #toolrail .sep{width:22px;background:var(--app-line)}
+
+/* legenda compacta e discreta */
+body.app-proto #legend{
+  top:12px;left:12px;max-width:min(340px,calc(100% - 110px));
+  max-height:56px;overflow:hidden;padding:7px 10px 7px 20px;
+  border-radius:12px;background:#0A1120D9;backdrop-filter:blur(6px);
+  font-size:10.5px;line-height:1.5;
+}
+body.app-proto.legend-open #legend{max-height:none}
+body.app-proto #legend b{font-size:12px}
+
+/* período/replay dentro do cartão, status de uma linha */
+body.app-proto #rangeBar{
+  min-height:44px;padding:4px 10px;background:transparent;
+  border-top:1px solid #14213C;gap:3px;
+}
+body.app-proto #rangeBar button{height:34px;border-radius:999px;min-width:44px}
+body.app-proto #rangeBar button.on{background:#12325A;color:#7DD3FC}
+body.app-proto footer#status{
+  min-height:28px;padding:5px 14px;background:transparent;border:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;
+}
+
+/* ---------- módulo direito respirável ---------- */
+body.app-proto .rp-body{padding:14px 16px 18px}
+body.app-proto .rp-tabs{padding:8px 12px 0 44px;gap:4px;border-bottom:1px solid #14213C}
+body.app-proto .rp-tabs button{
+  min-height:38px;border-radius:10px 10px 0 0;font-size:12px;
+}
+body.app-proto .rp-tabs button.on{background:#0A1120}
+body.app-proto #rpToggle{top:10px;left:8px;width:32px;height:38px;border-radius:10px}
+body.app-proto .radar-head{min-height:40px;gap:4px;margin-bottom:8px}
+body.app-proto .radar-head .ttl{
+  font:800 16px Inter,sans-serif;letter-spacing:-.01em;text-transform:none;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+body.app-proto #newsCalBtn,
+body.app-proto #newsRefresh,
+body.app-proto #newsFull,
+body.app-proto #radarFull{
+  width:38px;min-height:38px;border:1px solid var(--app-line);
+  border-radius:11px;background:var(--app-surface2);color:var(--mut);
+  display:inline-flex;align-items:center;justify-content:center;padding:0;
+}
+body.app-proto #radarFull{width:auto;padding:0 11px;font-size:12px}
+body.app-proto .news-scope-filters,
+body.app-proto .radar-tabs{
+  gap:3px;padding:3px;background:#0A1120;border:1px solid var(--app-line);
+  border-radius:13px;margin-bottom:10px;
+}
+body.app-proto .news-scope-filters button,
+body.app-proto .radar-tabs button{
+  min-height:40px;border-radius:10px;border-bottom:0;font-size:12.5px;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+}
+body.app-proto .news-scope-filters button.on,
+body.app-proto .radar-tabs button.on{background:#12325A;color:#7DD3FC}
+body.app-proto .news-datebar{
+  gap:2px;padding:4px;background:#0A1120;border:1px solid var(--app-line);
+  border-radius:15px;margin-bottom:10px;
+}
+body.app-proto .news-week-arrow{flex-basis:30px;min-height:56px;border-radius:10px}
+body.app-proto .news-day{flex-basis:44px;min-height:56px;border-radius:11px}
+body.app-proto .news-today-btn{min-height:44px;padding:0 9px}
+body.app-proto .news-day-head{font-size:17px;margin:2px 0 3px}
+body.app-proto .news-day-note{font-size:12.5px}
+body.app-proto #rpNoticias #newsSearch,
+body.app-proto #radarSearch{
+  height:44px;border:1px solid var(--app-line);border-radius:12px;
+  background:#0A1120;padding:0 13px;margin:6px 0 8px;width:100%;
+}
+body.app-proto .rp-more{min-height:38px;border-radius:999px;padding:0 12px}
+body.app-proto .rp-more:hover{background:var(--app-surface2)}
+body.app-proto #rpNoticias .news-row{padding:12px 4px;border-radius:12px}
+body.app-proto .radar-row{padding:11px 8px;border-radius:12px}
+body.app-proto .news-detail-box{margin-left:70px}
+body.app-proto .rp-note{font-size:11px;line-height:1.6}
+body.app-proto #moduleShowTab{
+  right:12px;border-radius:999px;padding:12px 9px;background:var(--app-surface2);
+}
+
+/* popovers/painéis na mesma linguagem */
+body.app-proto .popover,
+body.app-proto #sidePanel,
+body.app-proto #results,
+body.app-proto #watchlist{
+  background:#0D1626;border:1px solid var(--app-line);border-radius:16px;
+  box-shadow:0 22px 54px #000B;
+}
+body.app-proto .popover{top:74px}
+body.app-proto #addMenu{left:auto;right:120px;min-width:280px}
+body.app-proto .popover .menu-item{min-height:46px;border-radius:11px}
+body.app-proto .popover .menu-item:hover{background:#12325A;color:var(--txt)}
+
+/* ---------- celular: mesmo app, abas inferiores flutuantes ---------- */
+@media(max-width:900px){
+  body.app-proto{padding:8px;gap:8px}
+  body.app-proto header#topbar{min-height:56px;padding:0 10px;gap:8px}
+  .proto-name{display:none}
+  .proto-chip{display:none}
+  body.app-proto #addBtn{padding:0 11px;min-height:40px}
+  body.app-proto .search{flex:1 1 auto;min-width:0}
+  body.app-proto #quote{display:none}
+  body.app-proto .badge{display:none}
+  #protoOfficial{display:none}
+  body.app-proto #main{gap:8px}
+  body.app-proto #rightPanel{min-width:0;max-width:none;flex-basis:auto}
+  body.app-proto #chartHead{padding:6px 8px}
+  body.app-proto #assetTabs{max-width:170px}
+  body.app-proto #indTopBtn .btn-txt,
+  body.app-proto #stratTopBtn .btn-txt,
+  body.app-proto #warrenTopBtn .btn-txt,
+  body.app-proto #moreBtn .btn-txt{display:none}
+  body.app-proto #indTopBtn,
+  body.app-proto #stratTopBtn,
+  body.app-proto #warrenTopBtn,
+  body.app-proto #moreBtn{min-height:44px;padding:0 12px}
+  body.app-proto .tfs button{min-width:44px;height:38px}
+  body.app-proto #toolrail{flex-basis:44px;padding:8px 4px}
+  body.app-proto .toolbtn{width:36px;height:36px;min-height:36px}
+  body.app-proto #legend{max-width:calc(100% - 92px);max-height:50px}
+  body.app-proto footer#status{display:none}
+  body.app-proto #mobileTabs{
+    margin:0;padding:5px;border:1px solid var(--app-line);
+    border-radius:16px;background:#0C1322F2;box-shadow:0 14px 34px #0008;
+    padding-bottom:calc(5px + env(safe-area-inset-bottom));
+  }
+  body.app-proto #mobileTabs button{
+    min-height:48px;border-radius:12px;border-top:0;font-size:11.5px;
+  }
+  body.app-proto #mobileTabs button.on{background:#12325A;color:#7DD3FC}
+  body.app-proto .rp-body{padding:12px 14px calc(16px + env(safe-area-inset-bottom))}
+  body.app-proto .radar-head{padding-left:46px;min-height:48px}
+  body.app-proto #rpToggle{width:44px;height:44px;top:6px;left:6px}
+  body.app-proto .news-scope-filters button{min-height:48px}
+  body.app-proto #newsCalBtn,
+  body.app-proto #newsRefresh,
+  body.app-proto #newsFull{width:44px;min-height:44px}
+  body.app-proto .news-day{flex-basis:42px;min-height:58px}
+  body.app-proto .news-week-arrow{flex-basis:28px}
+  body.app-proto .news-today-btn{padding:0 6px}
+  body.app-proto #rpNoticias #newsSearch{height:50px;font-size:16px}
+  body.app-proto .rp-more{min-height:44px}
+}
+/* paisagem baixa: gráfico manda, moldura encolhe */
+@media(max-height:500px) and (max-width:1024px){
+  body.app-proto{padding:6px;gap:6px}
+  body.app-proto header#topbar{min-height:46px}
+  .proto-mark{width:30px;height:30px}
+  body.app-proto #chartHead{padding:4px 8px}
+  body.app-proto #chartHead .row2{min-height:40px}
+  body.app-proto #rangeBar{min-height:38px}
+  body.app-proto #rangeBar button{height:32px}
+  body.app-proto footer#status{display:none}
+  body.app-proto #mobileTabs button{min-height:42px}
+}
+@media(prefers-reduced-motion:reduce){
+  body.app-proto button{transition:none}
+}

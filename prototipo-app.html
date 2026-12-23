@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0F1A">
+<title>Flow.IA — Protótipo do app</title>
+<link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Flow.IA">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/prototipo-app.css">
+</head>
+<body data-mobile="grafico" class="app-proto">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="flagClip"><rect width="24" height="16" rx="2"/></clipPath></defs></svg>
+<header id="topbar">
+  <a class="back" href="./" title="Flow.IA Terminal" aria-label="Flow.IA Terminal">←</a>
+  <button class="pill" id="workspaceBtn" aria-haspopup="true" aria-expanded="false" title="Trocar a lista de papéis"><span id="workspaceLabel">Mercado</span> ▾</button>
+  <button class="pill add" id="addBtn" aria-haspopup="true" aria-expanded="false" title="Adicionar módulo ao bloco direito">+ Adicionar</button>
+  <div class="top-center">
+    <button id="componentsBtn" aria-pressed="true" title="Mostrar ou ocultar lista e boleta">Componentes</button>
+    <div class="search">
+      <svg class="sicon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Buscar papel (ex.: PETR4)" autocomplete="off" aria-label="Buscar papel" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
+      <button id="clearSearch" aria-label="Limpar busca">✕</button>
+      <div id="results" hidden role="listbox" aria-label="Resultados da busca"></div>
+    </div>
+  </div>
+  <span class="badge snap" id="delayBadge" title="Dados reais do Yahoo Finance com delay de ~15 minutos. Não é tempo real.">SNAPSHOT · DELAY ~15 MIN</span>
+  <button class="pill install" id="installBtn" hidden title="Instalar o Flow.IA Terminal neste aparelho" aria-label="Instalar app">⬇ <span class="install-txt">Instalar app</span></button>
+  <div class="popover" id="installPop" hidden>
+    <h3>Instalar o Flow.IA Terminal</h3>
+    <p><b>Android (Chrome):</b> toque no menu <b>⋮</b> do navegador → <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>) → <b>Instalar</b>.</p>
+    <p><b>iPhone (Safari):</b> toque em <b>Compartilhar</b> → <b>Adicionar à Tela de Início</b> → <b>Adicionar</b>.</p>
+    <p>Se a opção não aparecer, recarregue a página e aguarde alguns segundos nela antes de abrir o menu.</p>
+  </div>
+  <button class="iconbtn" id="helpBtn" aria-haspopup="true" aria-expanded="false" title="Ajuda" aria-label="Ajuda">?</button>
+  <div class="popover" id="workspaceMenu" hidden></div>
+  <div class="popover" id="addMenu" hidden role="menu" aria-label="Adicionar módulo"></div>
+  <div class="popover" id="helpPop" hidden>
+    <h3>Gráfico Pro — protótipo de estudo</h3>
+    <p>Candles <b>reais</b> do Yahoo Finance com <b>delay ~15 min</b>: o gráfico atualiza sozinho no intervalo escolhido (botão ↻ ao lado de Estratégias); se a busca falhar, mantém o snapshot gravado e o selo mostra SNAPSHOT. <b>Não há ordem real</b> nesta tela.</p>
+    <p>No celular: arraste para navegar, pinça para zoom e <b>toque longo</b> para o crosshair de inspeção. No computador: arraste o gráfico para navegar (tempo e preço), roda do mouse ou pinça para zoom. <b>Arraste a escala de preços</b> (direita) para zoom vertical, <b>o eixo de tempo</b> para espaçar os candles, duplo clique reseta. Painéis de indicadores embaixo (RSI, MACD, estocástico, ADX): arraste a alça “⠿ arraste” para cima para expandir e para baixo para reduzir, duplo clique/toque expande/restaura; botões −/+ ajustam a altura, ⛶ maximiza o painel, a barra “Indicadores ⤢ Expandir” expande o conjunto (o gráfico encolhe) e ↺ Padrão restaura as alturas. Se os painéis não couberem, a pilha rola por dentro (roda/arrasto sobre eles ou barra lateral) sem comprimir os níveis. Título reordena, escala própria arrasta. Legenda, painéis, lista e boleta são movíveis/redimensionáveis. Desenhos e etiquetas arrastam pelo corpo e pelas alças.</p>
+    <p>O contador <b>⏱</b> no cabeçalho e sob a tag do último preço mostra o tempo para fechar o candle do TF atual pelo relógio do pregão B3 (10h–17h, São Paulo; fora do pregão, tempo para abrir). É contagem do relógio — o dado continua com delay de ~15 min. Feriados são uma lista simplificada (nacionais + 24 e 31/12 sem pregão; Quarta de Cinzas abre 13h), então pregões especiais podem variar.</p>
+    <p><b>Radar de Notícias</b> (botão 📰 ou + Adicionar): calendário econômico do Brasil (IBGE/BCB oficiais) e do mundo, com o movimento observado do Ibovespa +15 min, +60 min e no fechamento depois de cada divulgação — movimento observado, não prova causal.</p>
+    <p><b>Warren IA</b> (botão ✨ ao lado de Estratégias): assistente próprio do terminal que analisa os candles reais carregados, padrão e estratégias e desenha a análise no gráfico (níveis, tendência, padrão, Fibonacci, entrada/stop/alvos editáveis) — sem fundamento/notícia e sem ordem real.</p>
+    <p><b>Posições</b> (+ Adicionar, aba Posições no celular ou resumo na boleta): cadastre manualmente uma compra/venda já feita e acompanhe resultado aberto em R$ e %, stop/alvo e linhas no gráfico. Fica só neste aparelho; preço Yahoo com delay ~15 min, sem ordem real.</p>
+    <p>Versão do app: <b id="appVersion">v24</b>. Se algo parecer desatualizado, Ajustes do gráfico (⚙) → <b>Forçar atualização</b> limpa o cache do app sem apagar desenhos, posições nem layouts.</p>
+    <p>Atalhos: <b>Ctrl+K</b> busca, <b>Ctrl+\</b> mostra/esconde a área do módulo (Radar, Notícias, Posições, boleta), <b>Ctrl+Z</b> desfaz desenho, <b>Delete/Backspace</b> apaga o elemento selecionado (desenho, indicador, estratégia, padrão ou comparação), ou use a lixeira que aparece na tela, <b>Esc</b> fecha painéis.</p>
+  </div>
+</header>
+<nav id="mobileTabs" aria-label="Painéis" role="tablist">
+  <button role="tab" aria-selected="true" data-mobile-tab="grafico" class="on">Gráfico</button>
+  <button role="tab" aria-selected="false" data-mobile-tab="lista">Lista</button>
+  <button role="tab" aria-selected="false" data-mobile-tab="boleta">Boleta</button>
+  <button role="tab" aria-selected="false" data-mobile-tab="posicoes">Posições</button>
+  <button role="tab" aria-selected="false" data-mobile-tab="radar">Radar</button>
+  <button role="tab" aria-selected="false" data-mobile-tab="noticias">Notícias</button>
+  <button role="tab" aria-selected="false" data-mobile-tab="warren">Warren</button>
+</nav>
+<div id="main">
+  <aside id="watchlist" aria-label="Lista de papéis">
+    <div class="wl-head">
+      <div class="wl-title"><span id="wlTitle">Mais líquidos</span><span style="display:flex;align-items:center;gap:4px"><span id="wlCount" style="color:var(--mut);font-size:11px;font-weight:600"></span><button id="wlClose" aria-label="Fechar lista">✕</button></span></div>
+      <div class="wl-sub">Mais líquidos da B3 por setor: volume financeiro médio 20d ≥ R$ 1 mi/dia, top 15 por setor (Radar). Preço/variação do snapshot real (delay ~15 min).</div>
+      <select id="wlSelect" aria-label="Trocar lista de papéis"></select>
+    </div>
+    <div id="wlCards"></div><div id="wlResize" title="Arraste para redimensionar a lista"></div>
+  </aside>
+  <section id="chartcol" aria-label="Gráfico">
+    <div id="chartHead">
+      <div class="row1">
+        <div id="assetTabs" aria-label="Papéis recentes"></div>
+        <button id="tabAdd" title="Buscar outro papel" aria-label="Buscar outro papel">+</button>
+        <div id="quote" aria-live="polite"></div>
+      </div>
+      <div class="row2">
+        <button class="iconbtn" id="listBtn" title="Lista de papéis" aria-label="Abrir lista de papéis" aria-pressed="false">☰</button>
+        <nav class="tfs" id="tfs" aria-label="Tempo gráfico"></nav>
+        <span class="spacer"></span>
+        <button class="iconbtn" id="candleBtn" title="Tipo de candle: sólido ou vazado" aria-label="Alternar tipo de candle"></button>
+        <button class="iconbtn" id="alertBtn" title="Alertas" aria-label="Alertas"></button>
+        <button class="iconbtn" id="eyeBtn" title="Ocultar ou mostrar desenhos" aria-label="Ocultar ou mostrar desenhos" aria-pressed="false"></button>
+        <button class="iconbtn" id="compareBtn" title="Comparar com outro papel" aria-label="Comparar com outro papel">+</button>
+        <span id="compareTag"></span>
+        <button class="iconbtn" id="chartTypeBtn" title="Tipo de gráfico" aria-label="Tipo de gráfico" aria-haspopup="true"></button>
+        <button class="iconbtn" id="snapshotBtn" title="Baixar imagem do gráfico (PNG)" aria-label="Baixar imagem do gráfico"></button>
+        <button id="indTopBtn" aria-haspopup="true" aria-expanded="false" title="Indicadores" aria-label="Indicadores">ƒ+ <span class="btn-txt">Indicadores</span></button>
+        <button id="radarTopBtn" aria-pressed="false" title="Radar B3 no bloco direito — melhores para compra no dia" aria-label="Radar B3">📡 <span class="btn-txt">Radar</span></button>
+        <button id="newsTopBtn" aria-pressed="false" title="Radar de Notícias — calendário econômico Brasil e mundo, com impacto observado no Ibovespa" aria-label="Radar de Notícias">📰 <span class="btn-txt">Notícias</span></button>
+        <button id="warrenTopBtn" aria-haspopup="true" aria-expanded="false" title="Warren IA — assistente analista do Flow.IA Terminal" aria-label="Warren IA">✨ <span class="btn-txt">Warren IA</span></button>
+        <button id="stratTopBtn" aria-haspopup="true" aria-expanded="false" title="Estratégias — coloração ou execução paper armada" aria-label="Estratégias">⚡ <span class="btn-txt">Estratégias</span><span class="strat-badge" id="stratBadge" hidden></span></button>
+        <button class="iconbtn" id="liveRefreshBtn" title="Atualizar agora (Yahoo, delay ~15 min)" aria-label="Atualizar dados agora"></button>
+        <select id="liveInterval" aria-label="Intervalo de atualização automática" title="Atualização automática">
+          <option value="30">30s</option><option value="60" selected>1min</option>
+          <option value="300">5min</option><option value="0">desligado</option>
+        </select>
+        <span id="liveStatus" role="status" aria-live="polite">snapshot</span>
+        <span id="candleClock" title="Contador do relógio do candle (pregão B3 10h–17h, horário de São Paulo). O dado tem delay de ~15 min: é a contagem do relógio, não do dado.">⏱ —</span>
+        <button class="iconbtn" id="moduleToggleBtn" title="Esconder a área do módulo (Ctrl+\)" aria-label="Esconder ou mostrar a área do módulo" aria-expanded="true">◧</button>
+        <button class="iconbtn" id="appearanceBtn" title="Aparência — cores dos candles e fundo do gráfico" aria-label="Aparência: cores dos candles e fundo do gráfico">🎨</button>
+        <button class="iconbtn" id="maxBtn" title="Maximizar gráfico" aria-label="Maximizar gráfico" aria-pressed="false"></button>
+        <button id="moreBtn" aria-haspopup="true" aria-expanded="false" title="Mais ações do gráfico" aria-label="Mais ações do gráfico">⋯ <span class="btn-txt">Mais</span></button>
+      </div>
+    </div>
+    <div id="chartBody">
+      <aside id="toolrail" aria-label="Ferramentas de estudo gráfico" tabindex="0"></aside>
+      <button id="toolrailHint" hidden aria-label="Rolar para ver mais ferramentas" title="Mais ferramentas abaixo">⌄</button>
+      <div id="wrap">
+        <canvas id="chart" tabindex="0" role="img" aria-label="Gráfico de candles. Arraste para navegar, pinça ou roda do mouse para zoom."></canvas>
+        <div id="candleClockTag" hidden title="Tempo para fechar o candle (relógio do pregão; dado com delay ~15 min)"></div>
+        <div id="volumeTooltip" role="tooltip" hidden></div>
+        <div id="legend" title="Arraste para mover a legenda · clique num item para selecionar · duplo clique volta ao canto"></div><button id="legendToggle" hidden aria-expanded="false" aria-label="Expandir legenda completa" title="Legenda completa">⤢</button><div id="subControls"></div><div id="toolHint" hidden></div>
+        <button id="selTrash" hidden title="Excluir elemento selecionado (Delete)" aria-label="Excluir elemento selecionado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg><span id="selTrashTxt">Excluir</span></button>
+        <div id="dataNotice" role="status" hidden></div>
+        <div id="msg"></div>
+      </div>
+    </div>
+    <div id="rangeBar" aria-label="Período e replay"></div>
+  </section>
+  <aside id="rightPanel" aria-label="Posição e boleta (sem ordem real)"><div id="rpResize" title="Arraste para redimensionar o bloco · duplo clique restaura"></div>
+    <button id="rpToggle" title="Esconder a área do módulo (Ctrl+\)" aria-label="Esconder a área do módulo" aria-expanded="true">›</button>
+    <div class="rp-tabs" id="rpTabs" role="tablist" aria-label="Painel direito">
+      <button role="tab" aria-selected="true" data-rp-tab="posicao" class="on">Posição</button>
+      <button role="tab" aria-selected="false" data-rp-tab="book">Book</button>
+      <button role="tab" aria-selected="false" data-rp-tab="negocios">Negócios</button>
+      <button role="tab" aria-selected="false" data-rp-tab="ordens">Ordens</button>
+    </div>
+    <div class="rp-body">
+     <div id="rpRadar" hidden>
+      <div class="radar-head"><span class="ttl">📡 Radar B3</span><span class="sp"></span><a id="radarFull" href="radar.html" title="Abrir o Radar em tela cheia">⛶ Tela cheia</a></div>
+      <div class="radar-meta" id="radarMeta">Carregando universo da B3…</div>
+      <div class="radar-tabs" role="tablist" aria-label="Radar">
+        <button role="tab" aria-selected="true" data-radar-tab="radar" class="on">Radar do dia</button>
+        <button role="tab" aria-selected="false" data-radar-tab="sub">Segmentadas baratas</button>
+        <button role="tab" aria-selected="false" data-radar-tab="all">Universo</button>
+      </div>
+      <input id="radarSearch" type="search" placeholder="Buscar papel no Radar…" autocomplete="off" aria-label="Buscar papel no Radar">
+      <button class="rp-more" id="radarCtlToggle" aria-expanded="false" aria-controls="radarCtl">⋯ Filtros</button>
+      <div class="radar-ctl rp-secondary" id="radarCtl">
+        <label>Liquidez mín./dia<select id="radarLiq" aria-label="Liquidez mínima por dia">
+          <option value="0">Sem mínimo</option><option value="100000">R$ 100 mil</option>
+          <option value="500000" selected>R$ 500 mil</option><option value="2000000">R$ 2 milhões</option>
+          <option value="10000000">R$ 10 milhões</option></select></label>
+        <label id="radarPriceBox" hidden>Preço máx. (R$)<input id="radarMaxPrice" type="number" min="0.1" step="0.5" value="20" aria-label="Preço máximo das baratas"></label>
+      </div>
+      <div id="radarList"><div class="radar-empty">Carregando dados reais…</div></div>
+      <div class="rp-note">Triagem, não recomendação: score por tendência, momentum, volume, rompimento, Flow.IA e liquidez. “Barata” é preço nominal baixo, não valuation. Toque num papel para abrir no gráfico sem sair da tela.</div>
+     </div>
+     <div id="rpNoticias" hidden>
+      <div class="radar-head"><span class="ttl">📰 Radar de Notícias</span><span class="sp"></span><button id="newsCalBtn" title="Abrir calendário do mês" aria-label="Abrir calendário do mês">📅</button><button id="newsRefresh" title="Atualizar agenda e impacto" aria-label="Atualizar agenda e impacto">↻</button><button id="newsFull" title="Expandir o módulo" aria-label="Expandir o módulo">⛶</button></div>
+      <div class="news-filters news-scope-filters" role="tablist" aria-label="Escopo">
+        <button role="tab" aria-selected="true" data-news-scope="todos" class="on"><span class="news-scope-icons"><svg class="flag-icon" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><g clip-path="url(#flagClip)"><rect width="24" height="16" fill="#009739"/><polygon points="12,1.6 22.2,8 12,14.4 1.8,8" fill="#FEDD00"/><circle cx="12" cy="8" r="3.4" fill="#012169"/><path d="M8.9 6.7 Q12.4 9.6 15.3 8.9" stroke="#fff" stroke-width="0.85" fill="none"/></g></svg><svg class="globe-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2" fill="#0B4F8A"/><g fill="none" stroke="#BFE3FF" stroke-width="1.25"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4.4" ry="9.2"/><path d="M2.8 12h18.4M4.6 6.2h14.8M4.6 17.8h14.8"/></g></svg></span><span>Brasil + Mundo</span></button>
+        <button role="tab" aria-selected="false" data-news-scope="brasil"><span class="news-scope-icons"><svg class="flag-icon" viewBox="0 0 24 16" aria-hidden="true" focusable="false"><g clip-path="url(#flagClip)"><rect width="24" height="16" fill="#009739"/><polygon points="12,1.6 22.2,8 12,14.4 1.8,8" fill="#FEDD00"/><circle cx="12" cy="8" r="3.4" fill="#012169"/><path d="M8.9 6.7 Q12.4 9.6 15.3 8.9" stroke="#fff" stroke-width="0.85" fill="none"/></g></svg></span><span>Brasil</span></button>
+        <button role="tab" aria-selected="false" data-news-scope="mundo"><span class="news-scope-icons"><svg class="globe-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2" fill="#0B4F8A"/><g fill="none" stroke="#BFE3FF" stroke-width="1.25"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4.4" ry="9.2"/><path d="M2.8 12h18.4M4.6 6.2h14.8M4.6 17.8h14.8"/></g></svg></span><span>Mundo</span></button>
+      </div>
+      <div class="news-datebar">
+        <button class="news-week-arrow" id="newsPrevWeek" aria-label="Semana anterior">‹</button>
+        <div class="news-daystrip" id="newsDaystrip" role="listbox" aria-label="Escolher o dia"></div>
+        <button class="news-week-arrow" id="newsNextWeek" aria-label="Próxima semana">›</button>
+        <button class="news-today-btn" id="newsTodayBtn">Hoje</button>
+      </div>
+      <div id="newsSummary"></div>
+      <input id="newsSearch" type="search" placeholder="Buscar evento, país ou moeda…" autocomplete="off" aria-label="Buscar evento econômico">
+      <button class="rp-more" id="newsCtlToggle" aria-expanded="false">⋯ Impacto, período e alertas</button>
+      <div class="news-filters news-view-filters news-secondary" role="tablist" aria-label="Período">
+        <button role="tab" aria-selected="true" data-news-view="dia" class="on">Dia</button>
+        <button role="tab" aria-selected="false" data-news-view="semana">Semana</button>
+        <button role="tab" aria-selected="false" data-news-view="todos">Todos</button>
+      </div>
+      <div class="radar-ctl news-secondary">
+        <label>Impacto esperado<select id="newsImpact" aria-label="Impacto esperado">
+          <option value="todos" selected>Todos</option>
+          <option value="alto">Alto</option>
+          <option value="alto-medio">Alto + médio</option>
+          <option value="medio">Médio</option>
+          <option value="baixo">Baixo</option>
+          <option value="feriado">Feriados</option></select></label>
+      </div>
+      <div class="news-alerts news-secondary">
+        <button id="newsAlertBtn" title="Alertar evento de alto impacto próximo ou divulgado">🔕 Alertas</button>
+        <button id="newsSoundBtn" title="Tocar som no alerta">🔇 Som</button>
+      </div>
+      <div id="newsToast" role="status" aria-live="polite" hidden></div>
+      <div id="newsList"><div class="radar-empty">Carregando agenda real…</div></div>
+      <div class="radar-meta" id="newsMeta">Carregando calendário econômico…</div>
+      <div class="rp-note">Depois de cada agenda: variação observada do Ibovespa +15 min, +60 min e no fechamento, vs último candle de 15m fechado antes da divulgação (fora do pregão: abertura seguinte vs fechamento anterior). É movimento observado, não prova de que o evento causou sozinho. Fontes: IBGE e BCB oficiais (Brasil), feed semanal público ForexFactory (mundo; sem resultado na fonte), Yahoo delay ~15 min (Ibovespa/dólar). Horários em São Paulo.</div>
+      <div class="news-cal" id="newsCal" role="dialog" aria-modal="true" aria-label="Calendário do mês" hidden>
+        <div class="news-cal-back" id="newsCalBack"></div>
+        <div class="news-cal-sheet">
+          <div class="news-cal-head">
+            <span class="news-cal-title" id="newsCalTitle"></span>
+            <span class="news-cal-nav">
+              <button id="newsCalPrev" aria-label="Mês anterior">‹</button>
+              <button id="newsCalNext" aria-label="Próximo mês">›</button>
+            </span>
+          </div>
+          <div class="news-cal-grid" id="newsCalGrid"></div>
+          <div class="news-cal-foot">
+            <button class="news-cal-today" id="newsCalToday">Ir para hoje</button>
+            <button class="news-cal-close" id="newsCalClose">Fechar</button>
+          </div>
+        </div>
+      </div>
+     </div>
+
+     <div id="rpPosicoes" hidden>
+      <div class="radar-head"><span class="ttl">💼 Posições</span><span class="sp"></span><button id="posRefresh" title="Atualizar preços das posições">↻ Atualizar</button></div>
+      <div class="radar-meta" id="posMeta">Posição manual salva só neste aparelho · Yahoo delay ~15 min (não é tempo real)</div>
+      <div id="posSummary"></div>
+      <div class="pos-actions">
+        <button id="posNew" class="pos-primary">＋ Nova posição</button>
+        <button id="posToggleLines" aria-pressed="true" title="Mostrar ou ocultar linhas das posições no gráfico">👁 Linhas</button>
+      </div>
+      <form id="posForm" class="pos-form" hidden novalidate>
+        <div class="pos-form-title" id="posFormTitle">Nova posição</div>
+        <input type="hidden" id="posId">
+        <label class="pos-field pos-field-wide"><span>Ativo</span>
+          <input id="posTicker" list="posTickerList" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ex.: PETR4" required>
+          <datalist id="posTickerList"></datalist>
+        </label>
+        <div class="pos-side" role="group" aria-label="Lado da posição">
+          <button type="button" data-pos-side="long" class="on">Comprado</button>
+          <button type="button" data-pos-side="short">Vendido</button>
+        </div>
+        <label class="pos-field"><span>Quantidade</span><input id="posQty" type="number" inputmode="numeric" min="1" step="1" placeholder="100" required></label>
+        <label class="pos-field"><span>Preço médio (R$)</span><input id="posAvg" type="text" inputmode="decimal" placeholder="0,00" required></label>
+        <label class="pos-field pos-field-wide"><span>Data/hora da entrada (opcional)</span><input id="posOpenedAt" type="datetime-local"></label>
+        <label class="pos-field"><span>Stop (R$, opcional)</span><input id="posStop" type="text" inputmode="decimal" placeholder="Opcional"></label>
+        <label class="pos-field"><span>Alvo (R$, opcional)</span><input id="posTarget" type="text" inputmode="decimal" placeholder="35,00"></label>
+        <label class="pos-field pos-field-wide"><span>Custos/taxas totais (R$, opcional)</span><input id="posCosts" type="text" inputmode="decimal" placeholder="0,00"></label>
+        <div class="pos-error" id="posFormError" role="alert" hidden></div>
+        <div class="pos-form-actions">
+          <button type="submit" class="pos-primary" id="posSave">Salvar posição</button>
+          <button type="button" id="posCancel">Cancelar</button>
+        </div>
+        <div class="rp-note">Nada é enviado à corretora. O cadastro fica no localStorage deste aparelho e não entra no repositório público.</div>
+      </form>
+      <div id="posList"></div>
+      <div class="rp-note">Resultado aberto = (preço atual − preço médio) × quantidade para comprado; invertido para vendido, menos custos informados. Preço Yahoo com delay ~15 min; se a busca falhar, mantém o último preço com horário e erro por ativo.</div>
+     </div>
+     <div id="rpOrdens">
+      <div id="rpTabContent"></div>
+      <div class="rp-card">
+        <div class="ttl">Resumo do último candle</div>
+        <div id="rpQuote"></div>
+      </div>
+      <div class="rp-card">
+        <span class="sim-tag">SIMULAÇÃO · SEM ORDEM</span>
+        <div class="ttl">Quantidade</div>
+        <div class="qty-row">
+          <button id="qtyMinus" aria-label="Diminuir quantidade">−</button>
+          <input id="qtyInput" type="number" min="1" step="100" value="100" aria-label="Quantidade">
+          <button id="qtyPlus" aria-label="Aumentar quantidade">+</button>
+        </div>
+        <div class="qty-chips" id="qtyChips">
+          <button data-qty="100" class="on">100</button>
+          <button data-qty="200">200</button>
+          <button data-qty="300">300</button>
+        </div>
+        <div class="kv" style="margin-top:8px"><span class="k">Total estimado</span><span class="v" id="qtyTotal">—</span></div>
+        <div class="order-btns" style="margin-top:8px">
+          <button id="btnCM" aria-disabled="true" title="Sem ordem real neste protótipo">CM</button>
+          <button id="btnVM" aria-disabled="true" title="Sem ordem real neste protótipo">VM</button>
+          <button id="btnZerar" aria-disabled="true" title="Sem ordem real neste protótipo">Zerar</button>
+          <button id="btnCancelar" aria-disabled="true" title="Sem ordem real neste protótipo">Cancelar</button>
+        </div>
+        <div id="orderWarn" hidden>Sem ordem real neste protótipo: os botões são só o desenho da boleta. Nada é enviado, executado ou simulado como operação.</div>
+      </div>
+      <div class="rp-card" id="posBoletaCard">
+        <div class="ttl">Resultado das posições</div>
+        <div id="posBoletaSummary"><p>Nenhuma posição manual cadastrada.</p></div>
+        <button class="pos-open-btn" id="posOpenFromBoleta" type="button">💼 Abrir Posições</button>
+      </div>
+      <div class="rp-note">Estudo gráfico com dados reais atrasados (~15 min). Book, negócios e ordens exigiriam cotação ao vivo e corretora — fora deste protótipo.</div>
+     </div>
+    </div>
+  </aside>
+  <button id="moduleShowTab" hidden title="Mostrar a área do módulo (Ctrl+\)" aria-label="Mostrar a área do módulo">‹ Módulo</button>
+</div>
+<footer id="status">Carregando dados reais…</footer>
+<div id="stratToast" role="status" aria-live="polite" hidden></div>
+<script src="js/prototipo-app.js"></script>
+<script src="js/vendor/indicators.js"></script>
+<script src="js/vendor/strategies.js"></script>
+<script src="js/vendor/engine.js"></script>
+<script src="js/vendor/radar-core.js"></script>
+<script src="js/modules/01-core.js"></script>
+<script src="js/modules/02-indicators.js"></script>
+<script src="js/modules/03-data-live.js"></script>
+<script src="js/modules/04-drawings-render.js"></script>
+<script src="js/modules/05-interaction.js"></script>
+<script src="js/modules/06-controls-patterns.js"></script>
+<script src="js/modules/07-patterns-panel.js"></script>
+<script src="js/modules/08-strategies.js"></script>
+<script src="js/modules/09-panels.js"></script>
+<script src="js/modules/10-investing.js"></script>
+<script src="js/modules/11-search-desk.js"></script>
+<script src="js/modules/13-warren.js"></script>
+<script src="js/modules/14-noticias.js"></script>
+<script src="js/modules/15-posicoes.js"></script>
+<script src="js/modules/16-appearance.js"></script>
+<script src="js/modules/17-update.js"></script>
+<script src="js/modules/12-radar-boot.js"></script>
+</body>
+</html>
