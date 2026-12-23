@@ -64,26 +64,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.search'))hideResult
   if(!e.target.closest('#helpBtn')&&!e.target.closest('#helpPop')){$('helpPop').hidden=true;$('helpBtn').setAttribute('aria-expanded','false');}
   if(!e.target.closest('#addBtn')&&!e.target.closest('#addMenu'))closeAddMenu();});
 new ResizeObserver(resize).observe($('wrap'));
-if('serviceWorker' in navigator&&!window.__flowSwRegistered){
-  window.__flowSwRegistered=true;
-  let swReloaded=false;
-  const hadController=!!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{
-    if(!hadController||swReloaded)return; /* 1ª visita: sem reload */
-    swReloaded=true;location.reload();});
-  navigator.serviceWorker.register('sw.js').then(reg=>{
-    reg.update().catch(()=>{});
-    setInterval(()=>{if(!document.hidden)reg.update().catch(()=>{});},30*60*1000);
-    document.addEventListener('visibilitychange',()=>{
-      if(!document.hidden)reg.update().catch(()=>{});});
-    reg.addEventListener('updatefound',()=>{
-      const nw=reg.installing;if(!nw)return;
-      nw.addEventListener('statechange',()=>{
-        if(nw.state==='installed'&&navigator.serviceWorker.controller)
-          nw.postMessage({type:'SKIP_WAITING'});});
-    });
-  }).catch(()=>{});
-}
+/* registro/atualização do SW: js/modules/17-update.js */
 
 
 /* ---------- PWA: instalar no celular ---------- */

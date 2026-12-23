@@ -230,7 +230,7 @@ document.querySelectorAll('[data-w]').forEach(inp=>inp.oninput=()=>{
     $('content').innerHTML='<p class="mut">Não foi possível carregar o snapshot do Radar ('+esc(friendlyErr(e))+'). <button onclick="location.reload()" style="min-height:44px;padding:8px 14px">Tentar novamente</button></p>';
   }
 })();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||done)return;done=true;location.reload();});navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{if(r.waiting&&navigator.serviceWorker.controller)r.waiting.postMessage({type:'SKIP_WAITING'});r.update().catch(()=>{});}).catch(()=>{});}
 </script>
 </body>
 </html>

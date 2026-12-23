@@ -372,6 +372,10 @@ function renderPanel(){
       '<div class="group">Backup local (desenhos, layouts, indicadores, posições)</div>'+
       '<div class="panel-actions"><button class="pbtn" id="backupExport">Exportar backup (.json)</button>'+
       '<label class="pbtn" style="display:inline-flex;align-items:center;cursor:pointer">Importar backup<input type="file" id="backupImport" accept="application/json" hidden></label></div>'+
+      '<div class="group">Aplicativo</div>'+
+      '<div class="sub">Versão atual: <b>'+(window.__flowAppVersion||'v23')+'</b>. Forçar atualização limpa só o cache do app — desenhos, posições, layouts e tema ficam.</div>'+
+      '<div class="panel-actions"><button class="pbtn" id="checkUpdate">Verificar atualização</button>'+
+      '<button class="pbtn" id="forceUpdate">🔄 Forçar atualização / limpar cache do app</button></div>'+
       '<div class="panel-actions"><button class="pbtn" id="resetView">Resetar escala / voltar ao fim</button></div>';
     panel.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{
       const k=b.dataset.set;
@@ -398,6 +402,8 @@ function renderPanel(){
     panel.querySelectorAll('[data-dellayout]').forEach(b=>b.onclick=()=>{
       const all=loadLayouts();delete all[b.dataset.dellayout];saveLayouts(all);buildControls();});
     $('resetView').onclick=()=>resetChartView();
+    const cu=$('checkUpdate');if(cu)cu.onclick=()=>window.flowCheckUpdate&&flowCheckUpdate(true);
+    const fu=$('forceUpdate');if(fu)fu.onclick=()=>{showToast('Limpando o cache do app e recarregando…');window.flowForceUpdate&&flowForceUpdate();};
     const be=$('backupExport');if(be)be.onclick=()=>{
       const out={app:'flow-ia-terminal',version:2,exportedAt:new Date().toISOString(),data:{}};
       Object.keys(localStorage).forEach(k=>{

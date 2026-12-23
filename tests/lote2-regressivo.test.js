@@ -43,7 +43,7 @@ test('lote2: ticker plausível só importa código B3', () => {
 });
 test('lote2: SW offline query, sem addAll, SKIP_WAITING, teto, erro não cacheia', () => {
   const sw=read('sw.js');
-  assert.match(sw,/flow-ia-terminal-v22/);
+  assert.match(sw,/flow-ia-terminal-v23/);
   assert.ok(!sw.includes('.addAll('),'sem addAll frágil');
   for(const s of ['ignoreSearch','SKIP_WAITING','RUNTIME_MAX','resp.ok',
     "cache.match('index.html'"])assert.ok(sw.includes(s),'sw: '+s);
@@ -53,8 +53,9 @@ test('lote2: busca foco/Enter/voltar, replay janela, RSI 0-100, badge armadas', 
   const search=read('js/modules/11-search-desk.js');
   assert.ok(search.includes('e.target.select()'),'foco seleciona texto');
   assert.ok(search.includes("curResults.find(x=>x.t===q)"),'Enter exato');
-  assert.ok(search.includes('hadController'),'sem reload 1ª visita');
-  assert.ok(search.includes('30*60*1000'),'update SW periódico');
+  const upd=read('js/modules/17-update.js');
+  assert.ok(upd.includes('hadController'),'sem reload 1ª visita');
+  assert.ok(upd.includes('5*60*1000'),'update SW periódico');
   assert.ok(live.includes('importBackBtn'),'erro com voltar');
   assert.ok(live.includes('IMPORT_CACHE_TTL_MS')&&live.includes('IMPORT_CACHE_MAX_ENTRIES'),'TTL/LRU import');
   assert.ok(live.includes('retryable'),'retry só rede');

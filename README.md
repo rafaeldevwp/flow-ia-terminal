@@ -94,8 +94,10 @@ O gráfico não busca dado — recebe candles prontos.
 - **PWA instalável no celular**: manifest standalone + ícones PNG reais
   192×192, 512×512 e maskable 512 (Chrome Android exige PNG com tamanho
   declarado; só SVG `sizes:"any"` não oferecia instalação) + apple-touch-icon
-  180 para iOS; service worker (HTML rede-primeiro; shell/dados em cache com
-  atualização em segundo plano); botão **⬇ Instalar app** na topbar usa o
+  180 para iOS; service worker v23 (código HTML/JS/CSS rede-primeiro com revalidação —
+  online sempre roda a versão publicada; dados em cache com atualização
+  em segundo plano; banner de nova versão e Ajustes → Forçar atualização
+  limpa só o cache do app, sem apagar desenhos/posições/layouts); botão **⬇ Instalar app** na topbar usa o
   `beforeinstallprompt` quando o navegador oferece e, sem prompt, abre as
   instruções manuais (Android Chrome: menu ⋮ → Instalar app; iOS Safari:
   Compartilhar → Adicionar à Tela de Início).

@@ -1324,3 +1324,89 @@ body.maximized #moduleShowTab,body.no-panels #moduleShowTab{display:none}
   #rpToggle{width:40px;height:40px}
   .rp-tabs button{min-height:40px}
 }
+
+/* banner de nova versão (v23) */
+#updateBanner{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(54px + env(safe-area-inset-bottom));z-index:120;display:flex;align-items:center;gap:10px;max-width:min(520px,calc(100vw - 24px));background:#0B2A4A;border:1px solid #0EA5FF;color:#E7F5FF;border-radius:12px;padding:10px 12px;box-shadow:0 18px 48px #000c;font-size:13px;line-height:1.4}
+#updateBanner[hidden]{display:none}
+#updateBanner button{min-height:40px;border-radius:8px;border:1px solid #0EA5FF;background:#0EA5FF;color:#04121F;font-weight:700;padding:0 14px;cursor:pointer}
+#updateBanner #updateLaterBtn{background:transparent;color:#BFE7FF;padding:0 10px}
+@media (min-width:901px){#updateBanner{bottom:44px}}
+
+/* ===== v23: minimalismo agressivo — topo, menus e módulos planos =====
+   Uma linguagem só: sem cartões, sem sombras, sem fundos pesados;
+   fio divisório e sublinhado marcam o ativo. Toque ≥40–44px no celular. */
+header#topbar{min-height:42px;gap:4px;padding:0 8px;background:var(--bg)}
+.pill,#componentsBtn{min-height:34px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--mut);font-weight:600}
+.pill:hover,#componentsBtn:hover{color:var(--txt);background:transparent;text-decoration:underline;text-underline-offset:4px}
+.search input{height:34px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding-left:26px}
+.search input:focus{border-bottom-color:var(--acc);outline:none}
+.badge{background:transparent;color:var(--orange);padding:2px 4px;border-radius:0;font-size:10px}
+.badge.live{background:transparent;color:#34D399}.badge.snap{background:transparent;color:#FBBF24}
+.iconbtn{width:34px;height:34px;border-radius:6px;border:0}
+.iconbtn:hover{background:transparent;color:var(--txt)}
+.iconbtn.on{background:transparent;border:0;color:var(--acc);box-shadow:inset 0 -2px 0 var(--acc);border-radius:0}
+.iconbtn svg{width:17px;height:17px}
+#main{gap:0;padding:0;background:var(--bg)}
+#chartcol{border:0;border-radius:0}
+#rightPanel{border:0;border-left:1px solid var(--line);border-radius:0;background:var(--bg)}
+#chartHead{background:var(--bg);padding:0 6px}
+#chartHead .row1{min-height:34px;gap:2px}
+#chartHead .row2{min-height:34px;border-top:0;gap:2px}
+.atab{min-height:30px;padding:3px 8px;border:0;border-radius:0;background:transparent;box-shadow:none}
+.atab.on{background:transparent;border:0;box-shadow:inset 0 -2px 0 var(--acc)}
+#tabAdd{width:30px;height:30px;border:0;border-radius:6px}
+.tfs button{min-width:40px;height:32px;border-radius:0}
+.tfs button:hover{background:transparent;color:var(--txt)}
+.tfs button.on{background:transparent;box-shadow:inset 0 -2px 0 var(--acc)}
+#indTopBtn,#stratTopBtn,#radarTopBtn,#newsTopBtn,#warrenTopBtn,#moreBtn{flex:0 0 auto;min-height:32px;padding:0 7px;border:0;border-radius:0;background:transparent;color:var(--mut);font:600 12.5px Inter,sans-serif;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
+#indTopBtn:hover,#stratTopBtn:hover,#radarTopBtn:hover,#newsTopBtn:hover,#warrenTopBtn:hover,#moreBtn:hover{color:var(--txt);border:0}
+#indTopBtn.on,#stratTopBtn.on,#radarTopBtn.on,#newsTopBtn.on,#warrenTopBtn.on{color:var(--acc);border:0;box-shadow:inset 0 -2px 0 var(--acc)}
+#stratTopBtn.armed{border:0;color:#6EE7B7;box-shadow:inset 0 -2px 0 #16C784}
+.strat-badge{background:transparent;color:var(--acc);min-width:0;padding:0}
+#liveInterval{height:32px;border:0;border-radius:0;background:transparent;color:var(--mut);font-size:11.5px}
+#candleClock{background:transparent;border:0;color:#FFD9A8;padding:2px 4px}
+#candleClock.closed{background:transparent;border:0}
+#toolrail{flex-basis:34px;padding:4px 2px;background:var(--bg);border-right:1px solid var(--line)}
+.toolbtn{width:30px;height:30px;min-height:30px;border-radius:6px;border:0}
+.toolbtn svg{width:16px;height:16px}
+.toolbtn:hover{background:transparent;color:var(--txt)}
+.toolbtn.on{background:transparent;border:0;color:var(--acc);box-shadow:inset 2px 0 0 var(--acc);border-radius:0}
+#toolrail .sep{width:18px;margin:4px 0}
+.popover,#sidePanel,#results,#watchlist{background:#0C1424;border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 28px #0009;backdrop-filter:none}
+.popover .menu-item{border-radius:0;min-height:40px}
+.popover .menu-item:hover,#results button.sel,#results button:hover{background:transparent;color:var(--acc)}
+.wl-card{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 4px;min-height:50px}
+.wl-card.on{background:transparent;border:0;border-bottom:1px solid var(--line);box-shadow:inset 2px 0 0 var(--acc)}
+#wlSelect{height:34px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+#wlCards{gap:0;padding:2px 8px}
+#sidePanel h2{font-size:13px}
+#sidePanel .group{margin:10px 0 4px}
+.ind-item,.pbtn,.mini{border-radius:6px}
+#sidePanel .ind-item{border:0;background:transparent;border-bottom:1px solid #14213C;border-radius:0}
+#sidePanel .ind-item:hover{background:transparent;color:var(--acc)}
+.pbtn{border:0;background:transparent;color:var(--mut);box-shadow:none}
+.pbtn:hover{color:var(--txt);background:transparent;text-decoration:underline;text-underline-offset:4px}
+.warn-box,.log-row{background:transparent;border:0;border-left:2px solid var(--line);border-radius:0}
+footer#status{background:var(--bg);padding:3px 8px calc(3px + env(safe-area-inset-bottom));font-size:10.5px}
+#mobileTabs{background:var(--bg)}
+#mobileTabs button{min-height:44px;font-size:12px}
+#legend{border-radius:6px;box-shadow:none}
+.mode-chip,.strat-badge{border:0;background:transparent}
+.mode-chip.exec,.mode-chip.armed{background:transparent;border:0}
+#stratToast,#updateBanner{border-radius:8px;box-shadow:0 10px 28px #0009}
+.rp-tabs button,.radar-tabs button,.news-filters button{border-radius:0}
+input,select{border-radius:6px}
+.rp-body input,.rp-body select,#sidePanel input,#sidePanel select{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+.rp-body input:focus,#sidePanel input:focus{border-bottom-color:var(--acc);outline:none}
+@media(max-width:900px){
+  header#topbar{min-height:44px}
+  .iconbtn{width:40px;height:40px}
+  #indTopBtn,#stratTopBtn,#radarTopBtn,#newsTopBtn,#warrenTopBtn,#moreBtn{min-height:40px;padding:0 6px}
+  .tfs button{min-width:42px;height:40px}
+  #chartHead .row1,#chartHead .row2{min-height:40px}
+  .atab{min-height:36px}
+  .toolbtn{width:34px;height:34px;min-height:34px}
+  #toolrail{flex-basis:38px}
+  .popover .menu-item{min-height:44px}
+  #results button{min-height:48px}
+}
