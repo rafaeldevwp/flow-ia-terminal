@@ -65,7 +65,8 @@ function hitDrawing(pos,tol){
   if(pos.x>geom.plotW||pos.y>geom.priceH)return null;
   tol=Math.max(12,tol||12);
   const anchorTol=tol+6;
-  const order=state.drawings.map((_,i)=>i).sort((a,b)=>(b===state.selDraw)-(a===state.selDraw)||b-a);
+  const order=state.drawings.map((_,i)=>i).filter(i=>!state.drawings[i].warrenHidden)
+    .sort((a,b)=>(b===state.selDraw)-(a===state.selDraw)||b-a);
   for(const di of order){const d=state.drawings[di];
     for(const pi of anchorPts(d)){const q=anchorXY(d,d.pts[pi]);
       if(Math.hypot(q.x-pos.x,q.y-pos.y)<=anchorTol)return{index:di,part:'anchor',pt:pi};}}
@@ -83,7 +84,10 @@ function hitDrawing(pos,tol){
       if(d.type==='rect'||d.type==='pat_rect'){
         const x1=Math.min(P[0].x,P[1].x),x2=Math.max(P[0].x,P[1].x),
           y1=Math.min(P[0].y,P[1].y),y2=Math.max(P[0].y,P[1].y);
-        if(pos.x>=x1-tol&&pos.x<=x2+tol&&pos.y>=y1-tol&&pos.y<=y2+tol)dist=0;
+        /* zona do Warren é grande: só a borda captura, o interior
+           continua livre para pan/crosshair/selecionar outras coisas */
+        const warrenZone=(d.origin==='warren'||d.warren===true);
+        if(!warrenZone&&pos.x>=x1-tol&&pos.x<=x2+tol&&pos.y>=y1-tol&&pos.y<=y2+tol)dist=0;
       }else if(d.type==='ellipse'){
         const cx=(P[0].x+P[1].x)/2,cy=(P[0].y+P[1].y)/2,
           rx=Math.max(4,Math.abs(P[1].x-P[0].x)/2),ry=Math.max(4,Math.abs(P[1].y-P[0].y)/2);

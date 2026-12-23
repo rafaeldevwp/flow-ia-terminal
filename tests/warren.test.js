@@ -125,7 +125,8 @@ test('Warren UI: botão, módulo, aba mobile, chat e ações', () => {
   assert.ok(panels.includes("state.panel==='warren'"), 'render no sidePanel');
   for (const m of ['WARREN_QUICK','Analise este gráfico','Vale comprar agora?',
                    'Compare os tempos gráficos','warrenInput','warrenRefresh',
-                   'warrenCopy','warrenInd','warrenLevels','warrenClear',
+                   'warrenCopy','warrenInd','warrenDraw','warrenToggleDraw','warrenClearDraw',
+                   'warrenFixDraw','warrenDensity','warrenClear',
                    'flowia:warren:msgs','assistente do Flow.IA Terminal',
                    'Sem base fundamentalista'])
     assert.ok(src.includes(m), 'faltando: ' + m);
@@ -133,6 +134,6 @@ test('Warren UI: botão, módulo, aba mobile, chat e ações', () => {
                    '.warren-q{min-height:44px}','86dvh'])
     assert.ok(css.includes(m), 'css faltando: ' + m);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v11/);
+  assert.match(sw, /flow-ia-terminal-v12/);
   assert.ok(sw.includes('js/modules/13-warren.js'), 'sw shell warren');
 });

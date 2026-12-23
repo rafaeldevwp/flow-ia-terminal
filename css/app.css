@@ -831,3 +831,8 @@ body.news-full #rightPanel{flex:1 1 auto}
   #subScrollbar{width:16px}
 }
 @media(max-width:900px){.sub-head button[data-sub-cfg]{display:none}}
+/* Warren IA: desenhos da análise no gráfico */
+.warren-density{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;color:var(--mut);font:700 12px Inter,sans-serif;background:var(--panel2)}
+.warren-density select{min-height:36px;border-radius:7px;border:1px solid #3B2E6E;background:#171040;color:#E9E4FF;font:700 13px Inter,sans-serif;padding:0 6px}
+.warren-actions .pbtn:disabled{opacity:.45;cursor:not-allowed}
+#warrenDraw{border-color:#7C5CFF;color:#E9E4FF}

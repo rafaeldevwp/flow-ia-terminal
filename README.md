@@ -172,9 +172,27 @@ riscos. Perguntas rápidas e campo livre respondem por intenção com o
 contexto real; fundamento, notícia, valuation e preço-alvo de analista
 **não** estão conectados e o assistente declara isso em vez de
 inventar. Comparação multi-TF (15m/30m/60m/1D/1S) usa os candles
-carregados/importáveis e declara TF indisponível. Ações no painel:
-atualizar análise, copiar resumo, aplicar indicadores sugeridos e
-destacar suporte/resistência/padrão como linhas editáveis no gráfico.
+carregados/importáveis e declara TF indisponível. Ao analisar (abrir o Warren, atualizar, perguntar "Analise este
+gráfico"/"Monte um plano paper" ou trocar papel/TF com ele ativo), ele
+**desenha a análise no gráfico** com as ferramentas do terminal:
+zonas/linhas de suporte e resistência com preço e distância %,
+tendência/canal ancorados em pivôs reais, padrão identificado com
+formação e projeção futura, Fibonacci de retração (e extensão na
+densidade completa) da perna relevante e plano paper com
+entrada/gatilho, stop, alvo 1 (1R), alvo 2 (2R), zonas sombreadas de
+risco/recompensa, marcador, invalidação e cenário alternativo —
+preços idênticos aos citados no texto. Viés neutro não força entrada:
+desenha só cenários condicionais tracejados de rompimento. Os desenhos
+são objetos reais agrupados como "Warren IA" (papel+TF+horário da
+análise): selecionáveis, arrastáveis pelas alças, com etiqueta
+anti-colisão arrastável, deletáveis um a um e com desfazer. Botões no
+painel: **Desenhar no gráfico** (reaplica), **Ocultar/mostrar**,
+**Limpar desenhos do Warren** (nunca apaga desenho manual),
+**Fixar como meus desenhos** (reanálise não substitui) e densidade
+simples/completa. Grupo persiste por papel+TF no aparelho; voltar ao
+TF restaura o grupo salvo do mesmo contexto ou recalcula se o candle
+mudou. Ações no painel: atualizar análise, copiar resumo e aplicar
+indicadores sugeridos.
 Conversa persiste por papel no aparelho (localStorage) e pode ser
 limpa. Sem ordem real.
 

@@ -95,6 +95,99 @@ const WarrenCore=(()=>{
       resistances:clusters.filter(c=>c.price>price*1.001).map(mk)
         .sort((a,b)=>a.price-b.price).slice(0,3)};
   }
+  /* pivôs fractais confirmados (K=3), base da linha de tendência/canal
+     e da perna de Fibonacci: só extremos reais dos candles carregados */
+  function pivots(bars,window){
+    const n=bars.length,start=Math.max(0,n-(window||160)),K=3,out=[];
+    for(let i=start+K;i<n-K;i++){const b=bars[i];let hi=true,lo=true;
+      for(let j=i-K;j<=i+K;j++){if(j===i)continue;
+        if(bars[j].h>b.h)hi=false;if(bars[j].l<b.l)lo=false;}
+      if(hi&&!lo)out.push({i,t:b.t,p:b.h,kind:'H'});
+      else if(lo&&!hi)out.push({i,t:b.t,p:b.l,kind:'L'});}
+    return out;
+  }
+  function trendContext(bars,bias,atrV){
+    const piv=pivots(bars,170),n=bars.length;
+    const pick=(kind,dir)=>{
+      const arr=piv.filter(q=>q.kind===kind);
+      for(let j=arr.length-1;j>=0;j--)for(let i=j-1;i>=0;i--){
+        const a=arr[i],b=arr[j];
+        if(b.i-a.i<8)continue;
+        if(dir>0&&b.p>a.p+(atrV||0)*0.25)return{a,b};
+        if(dir<0&&b.p<a.p-(atrV||0)*0.25)return{a,b};
+      }
+      return null;
+    };
+    let dir=bias==='comprador'?1:bias==='vendedor'?-1:0,line=null;
+    if(dir>0)line=pick('L',1);
+    else if(dir<0)line=pick('H',-1);
+    else{ /* neutro: só desenha se houver estrutura clara de um lado */
+      const up=pick('L',1),down=pick('H',-1);
+      const scoreL=l=>l?Math.abs(l.b.p-l.a.p)/Math.max(1,l.b.i-l.a.i):0;
+      if(up||down){line=scoreL(up)>=scoreL(down)?up:down;
+        dir=line===up?1:-1;}
+    }
+    if(!line&&dir!==0){
+      /* fallback: extremos reais de trechos (tendência limpa sem pivô
+         fractal clássico) — âncoras continuam sendo candles reais */
+      const seg=Math.floor(Math.min(150,n)/3),base=n-seg*3;
+      const extreme=(from,to,kind)=>{
+        let best=from;
+        for(let i=from;i<to;i++){
+          if(kind==='L'&&bars[i].l<bars[best].l)best=i;
+          if(kind==='H'&&bars[i].h>bars[best].h)best=i;}
+        return{i:best,t:bars[best].t,p:kind==='L'?bars[best].l:bars[best].h,kind};
+      };
+      const kind=dir>0?'L':'H';
+      const a=extreme(base,base+seg,kind),b=extreme(base+seg*2,n,kind);
+      if(b.i-a.i>=8&&(dir>0?b.p>a.p:b.p<a.p))line={a,b};
+    }
+    if(!line)return null;
+    const {a,b}=line;
+    const lineAt=i=>a.p+(b.p-a.p)*(i-a.i)/Math.max(1,b.i-a.i);
+    /* canal: paralela pela pivô oposta mais recente que respeita a linha */
+    const oppKind=dir>0?'H':'L';
+    let opp=piv.filter(q=>q.kind===oppKind&&q.i>a.i&&
+      (dir>0?q.p>lineAt(q.i):q.p<lineAt(q.i)))
+      .sort((x,y)=>Math.abs(y.p-lineAt(y.i))-Math.abs(x.p-lineAt(x.i)))[0]||null;
+    if(!opp){ /* extremo real do trecho como borda oposta do canal */
+      let best=-1;
+      for(let i=a.i+4;i<n;i++){
+        const v=dir>0?bars[i].h:bars[i].l;
+        if(dir>0?v>lineAt(i):v<lineAt(i)){
+          if(best<0||Math.abs(v-lineAt(i))>
+             Math.abs((dir>0?bars[best].h:bars[best].l)-lineAt(best)))best=i;
+        }
+      }
+      if(best>=0)opp={i:best,t:bars[best].t,
+        p:dir>0?bars[best].h:bars[best].l,kind:oppKind};
+    }
+    let channelC=null;
+    if(opp&&Math.abs(opp.p-lineAt(opp.i))>=(atrV||0)*0.8)
+      channelC={t:a.t,p:opp.p+(a.p-lineAt(opp.i)),i:a.i};
+    return{dir,a:{t:a.t,p:a.p,i:a.i},b:{t:b.t,p:b.p,i:b.i},
+      opp:opp?{t:opp.t,p:opp.p,i:opp.i}:null,channelC,
+      projected:lineAt(n-1)};
+  }
+  function swingContext(bars,bias,atrV){
+    const n=bars.length,start=Math.max(0,n-140);
+    let hiI=start,loI=start;
+    for(let i=start;i<n;i++){
+      if(bars[i].h>bars[hiI].h)hiI=i;
+      if(bars[i].l<bars[loI].l)loI=i;
+    }
+    const amp=Math.abs(bars[hiI].h-bars[loI].l);
+    if(!(amp>=(atrV||0)*2.2)||Math.abs(hiI-loI)<8)return null;
+    const upLeg=loI<hiI;
+    const a=upLeg?{i:loI,t:bars[loI].t,p:bars[loI].l}
+                 :{i:hiI,t:bars[hiI].t,p:bars[hiI].h};
+    const b=upLeg?{i:hiI,t:bars[hiI].t,p:bars[hiI].h}
+                 :{i:loI,t:bars[loI].t,p:bars[loI].l};
+    /* só usa a perna se ela conversa com o viés (ou viés neutro) */
+    if(bias==='comprador'&&!upLeg)return null;
+    if(bias==='vendedor'&&upLeg)return null;
+    return{dir:upLeg?1:-1,a,b,amp};
+  }
   function analyze(bars,opts){
     opts=opts||{};
     const ticker=opts.ticker||'—',tfLabel=opts.tfLabel||opts.tf||'—';
@@ -173,39 +266,67 @@ const WarrenCore=(()=>{
       (sup?', suporte em R$ '+f2(sup.price)+' ('+pct(sup.distPct)+')':'')+
       (res?', resistência em R$ '+f2(res.price)+' ('+pct(res.distPct)+')':'')+
       '. Leitura técnica dos candles reais carregados (delay ~15 min), não recomendação.';
-    /* plano geométrico paper */
+    /* plano geométrico paper: os MESMOS preços vão para o texto e
+       para os desenhos no gráfico (entrada/stop/alvo 1/alvo 2R) */
     let plan=null;
     const atrUse=fin(atrV)&&atrV>0?atrV:price*0.01;
+    const horizon=pat&&pat.projection&&pat.status!=='invalidado'
+      ?Math.max(8,Math.min(60,pat.projection.horizon||20)):20;
+    const mkPlan=(dir,trigger,stop,note)=>{
+      const risk=Math.abs(trigger-stop);
+      const target1=trigger+dir*risk,target=trigger+dir*2*risk;
+      return{side:dir>0?'compra (paper)':'venda (paper)',dir,trigger,stop,
+        target1,target,risk,riskPct:trigger?risk/trigger*100:null,
+        triggerDistPct:(trigger/price-1)*100,
+        stopDistPct:(stop/price-1)*100,
+        target1DistPct:(target1/price-1)*100,
+        targetDistPct:(target/price-1)*100,
+        rr:risk>0?2:null,horizon,invalidation:stop,note};
+    };
     if(bias==='comprador'){
       const trigger=res?res.price:price+0.5*atrUse;
       let stop=sup?sup.price-0.25*atrUse:price-1.5*atrUse;
-      if(stop>=trigger-0.3*atrUse)stop=trigger-1.5*atrUse;
-      const risk=trigger-stop,target=trigger+2*risk;
-      plan={side:'compra (paper)',trigger,stop,target,risk,
-        rr:risk>0?(target-trigger)/risk:null,
-        note:'Gatilho no fechamento acima da resistência; stop abaixo do suporte. '+
-          'Estudo geométrico — sem ordem real e sem garantia.'};
+      /* suporte longe demais não vira risco gigante: teto de 2,2×ATR */
+      stop=Math.max(stop,trigger-2.2*atrUse);
+      if(stop>=trigger-0.7*atrUse)stop=trigger-1.5*atrUse;
+      plan=mkPlan(1,trigger,stop,
+        'Gatilho no fechamento acima da resistência; stop abaixo do suporte '+
+        '(estrutura + 0,25×ATR). Estudo geométrico — sem ordem real e sem garantia.');
+      plan.altTrigger=sup?sup.price:null;
+      plan.altTarget=sup2?sup2.price:(sup?sup.price-atrUse:null);
     }else if(bias==='vendedor'){
       const trigger=sup?sup.price:price-0.5*atrUse;
       let stop=res?res.price+0.25*atrUse:price+1.5*atrUse;
-      if(stop<=trigger+0.3*atrUse)stop=trigger+1.5*atrUse;
-      const risk=stop-trigger,target=trigger-2*risk;
-      plan={side:'venda (paper)',trigger,stop,target,risk,
-        rr:risk>0?(trigger-target)/risk:null,
-        note:'Gatilho no fechamento abaixo do suporte; stop acima da resistência. '+
-          'Estudo geométrico — sem ordem real e sem garantia.'};
+      stop=Math.min(stop,trigger+2.2*atrUse);
+      if(stop<=trigger+0.7*atrUse)stop=trigger+1.5*atrUse;
+      plan=mkPlan(-1,trigger,stop,
+        'Gatilho no fechamento abaixo do suporte; stop acima da resistência '+
+        '(estrutura + 0,25×ATR). Estudo geométrico — sem ordem real e sem garantia.');
+      plan.altTrigger=res?res.price:null;
+      plan.altTarget=res2?res2.price:(res?res.price+atrUse:null);
     }else{
-      plan={side:'aguardar (paper)',trigger:res?res.price:null,stop:sup?sup.price:null,
-        target:null,risk:null,rr:null,
-        note:'Viés neutro: plano só nasce com fechamento fora da faixa '+
+      const longTrig=res?res.price:price+0.75*atrUse;
+      const shortTrig=sup?sup.price:price-0.75*atrUse;
+      const longStop=Math.min(price-0.25*atrUse,longTrig-1.25*atrUse);
+      const shortStop=Math.max(price+0.25*atrUse,shortTrig+1.25*atrUse);
+      plan={side:'aguardar (paper)',dir:0,trigger:null,stop:null,target1:null,
+        target:null,risk:null,riskPct:null,rr:null,horizon,
+        invalidation:null,
+        conditionalLong:mkPlan(1,longTrig,longStop,''),
+        conditionalShort:mkPlan(-1,shortTrig,shortStop,''),
+        note:'Viés neutro: nenhum plano forçado dentro da faixa '+
           (sup&&res?'R$ '+f2(sup.price)+'–R$ '+f2(res.price):'atual')+
-          '. Dentro da faixa, o risco/retorno geométrico é ruim.'};
+          '. Desenhei só os cenários condicionais de rompimento (compra acima '+
+          'de R$ '+f2(longTrig)+' / venda abaixo de R$ '+f2(shortTrig)+').'};
     }
-    if(pat&&pat.projection&&pat.status!=='invalidado'&&plan&&plan.target!=null){
+    if(pat&&pat.projection&&pat.status!=='invalidado'&&plan){
       plan.patternTarget=pat.projection.target;
       plan.patternTrigger=pat.projection.trigger;
       plan.patternInvalidation=pat.projection.invalidation;
+      if(plan.dir)plan.invalidation=pat.projection.invalidation;
     }
+    const trendLine=trendContext(bars,bias,atrUse);
+    const swing=swingContext(bars,bias,atrUse);
     const scenarios=[
       {name:'Otimista',txt:res
         ?'Fechamento acima de R$ '+f2(res.price)+' ('+pct(res.distPct)+') abre caminho para '+
@@ -283,14 +404,29 @@ const WarrenCore=(()=>{
     sections.push({id:'cenarios',title:'Cenários condicionados',lines:
       scenarios.map(s=>s.name+': '+s.txt)});
     sections.push({id:'plano',title:'Plano geométrico (estudo/paper)',lines:plan?[
-      'Lado: '+plan.side+'.',
-      plan.trigger!=null?'Gatilho: R$ '+f2(plan.trigger)+'.':'',
+      'Lado: '+plan.side+' · horizonte geométrico ≈ '+plan.horizon+' candles.',
+      plan.trigger!=null?'Entrada/gatilho: R$ '+f2(plan.trigger)+
+        ' ('+pct(plan.triggerDistPct)+' do preço atual).':'',
       plan.stop!=null?'Stop geométrico: R$ '+f2(plan.stop)+
-        (fin(plan.risk)?' (risco de R$ '+f2(plan.risk)+' por papel)':'')+'.':'',
-      plan.target!=null?'Alvo: R$ '+f2(plan.target)+
-        (fin(plan.rr)?' ('+f2(plan.rr)+'R)':'')+'.':'',
+        (fin(plan.risk)?' (risco de R$ '+f2(plan.risk)+' por papel, '+
+          f2(plan.riskPct)+'% da entrada)':'')+'.':'',
+      plan.target1!=null?'Alvo 1 (1R): R$ '+f2(plan.target1)+
+        ' ('+pct(plan.target1DistPct)+').':'',
+      plan.target!=null?'Alvo 2 (2R): R$ '+f2(plan.target)+
+        ' ('+pct(plan.targetDistPct)+').':'',
+      plan.conditionalLong?'Condicional comprador: gatilho R$ '+
+        f2(plan.conditionalLong.trigger)+' · stop R$ '+f2(plan.conditionalLong.stop)+
+        ' · alvo 1 R$ '+f2(plan.conditionalLong.target1)+
+        ' · alvo 2 R$ '+f2(plan.conditionalLong.target)+'.':'',
+      plan.conditionalShort?'Condicional vendedor: gatilho R$ '+
+        f2(plan.conditionalShort.trigger)+' · stop R$ '+f2(plan.conditionalShort.stop)+
+        ' · alvo 1 R$ '+f2(plan.conditionalShort.target1)+
+        ' · alvo 2 R$ '+f2(plan.conditionalShort.target)+'.':'',
+      plan.invalidation!=null&&plan.invalidation!==plan.stop
+        ?'Invalidação da leitura/padrão: R$ '+f2(plan.invalidation)+'.':'',
       plan.patternTarget!=null?'Alvo do padrão: R$ '+f2(plan.patternTarget)+
         ' com invalidação em R$ '+f2(plan.patternInvalidation)+'.':'',
+      'Esses preços estão desenhados no gráfico como objetos editáveis do Warren IA.',
       plan.note]:['Sem plano: dados insuficientes.']});
     sections.push({id:'riscos',title:'Riscos e invalidação',lines:[
       ...risks,
@@ -302,7 +438,8 @@ const WarrenCore=(()=>{
       metrics:{ema8:v8,ema21:v21,ema80:v80,rsi:rsiV,macdHist:hist,adx:adxV,
         diPlus:diP,diMinus:diM,atr:atrV,vwap:vwapV,mfi:mfiV,relVol,chg20,
         flowScore:fin(opts.flowScore)?opts.flowScore:null},
-      pattern:pat,lastTime:lastBar.t,bars:n};
+      pattern:pat,trendLine,swing,lastTime:lastBar.t,bars:n,
+      contextKey:[ticker,opts.tf||tfLabel,lastBar.t,n].join('|')};
   }
   const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   function intentOf(q){
@@ -362,7 +499,211 @@ const WarrenCore=(()=>{
           (a.levels.resistances[0]?' · resistência R$ '+f2(a.levels.resistances[0].price):'')+'.'};
     });
   }
-  return{analyze,answer,intentOf,multiTf,levels,_ema:ema,_rsi:rsi};
+
+  /* ---------- desenhos da análise (objetos reais do gráfico) ----------
+     Gera desenhos compatíveis com as ferramentas existentes (hline,
+     rect, trend/channel, padrão, fib, path, setas), agrupados por
+     origem Warren IA. Preços são EXATAMENTE os citados no texto. */
+  const WARREN_COLORS={entry:'#22D3EE',stop:'#FF3B5C',target:'#16C784',
+    target1:'#6EE7B7',support:'#38BDF8',resistance:'#F59E0B',
+    trend:'#A78BFA',pattern:'#FF7A00',fib:'#FACC15',alt:'#94A3B8',
+    invalidation:'#C084FC'};
+  const isWarrenDrawing=d=>!!d&&(d.origin==='warren'||d.warren===true);
+  function buildDrawings(a,bars,opts){
+    opts=opts||{};
+    if(!a||!a.ok||!bars||bars.length<2)return[];
+    const density=opts.density==='completa'?'completa':'simples';
+    const createdAt=opts.createdAt||Date.now();
+    const group=opts.group||('warren:'+a.contextKey);
+    const n=bars.length,last=bars[n-1],price=a.price;
+    const dts=[];for(let i=Math.max(1,n-12);i<n;i++)dts.push(bars[i].t-bars[i-1].t);
+    dts.sort((x,y)=>x-y);
+    const dt=dts.length?dts[Math.floor(dts.length/2)]:3600;
+    const horizon=a.plan&&a.plan.horizon?a.plan.horizon:20;
+    const tAt=i=>i<n?bars[Math.max(0,i)].t:last.t+(i-(n-1))*dt;
+    const futureT=tAt(n-1+horizon);
+    const atrUse=a.metrics&&fin(a.metrics.atr)&&a.metrics.atr>0
+      ?a.metrics.atr:price*0.01;
+    const out=[];
+    const add=(role,type,pts,label,color,extra)=>{
+      const d={id:group+':'+role,type,pts:pts.map(q=>({t:q.t,p:q.p})),
+        origin:'warren',warren:true,warrenGroup:group,
+        warrenRole:role,warrenLabel:label,warrenTicker:a.ticker,
+        warrenTf:a.tf||a.tfLabel,warrenAt:createdAt,
+        warrenAnalysisKey:a.contextKey,warrenHorizon:horizon,
+        color:color||WARREN_COLORS.alt,labelOffset:{x:0,y:0},...(extra||{})};
+      out.push(d);return d;
+    };
+    const distPct=v=>(v/price-1)*100;
+    /* suporte/resistência: zona (rect) no nível principal + linha
+       tracejada no segundo nível na densidade completa */
+    const zone=(lvl,kind,idx)=>{
+      if(!lvl)return;
+      const band=Math.max(atrUse*0.18,price*0.0015);
+      const startT=bars[Math.max(0,Math.min(n-1,lvl.idx||n-60))].t;
+      const label=(kind==='support'?'Suporte':'Resistência')+
+        (idx?' '+(idx+1):'')+' R$ '+f2(lvl.price)+' ('+pct(lvl.distPct)+')';
+      if(idx===0){
+        add(kind+'-zone','rect',
+          [{t:startT,p:lvl.price+band},{t:futureT,p:lvl.price-band}],
+          label,WARREN_COLORS[kind],
+          {fill:kind==='support'?'rgba(56,189,248,0.10)':'rgba(245,158,11,0.10)',
+           dash:[6,4],labelAt:'left'});
+        add(kind+'-line','hline',[{t:last.t,p:lvl.price}],label,
+          WARREN_COLORS[kind],{dash:[2,4],labelAt:'left',warrenNoLabel:true});
+      }else if(density==='completa'){
+        add(kind+'2-line','hline',[{t:last.t,p:lvl.price}],label,
+          WARREN_COLORS[kind],{dash:[2,5],labelAt:'left'});
+      }
+    };
+    zone(a.levels.supports[0],'support',0);
+    zone(a.levels.resistances[0],'resistance',0);
+    if(density==='completa'){
+      zone(a.levels.supports[1],'support',1);
+      zone(a.levels.resistances[1],'resistance',1);
+    }
+    /* tendência/canal ancorados em pivôs reais */
+    if(a.trendLine){
+      const tl=a.trendLine;
+      const label=(tl.channelC?'Canal':'Tendência')+' '+
+        (tl.dir>0?'de alta':'de baixa')+' (pivôs reais)';
+      if(tl.channelC&&density==='completa')
+        add('trend-channel','channel',
+          [{t:tl.a.t,p:tl.a.p},{t:tl.b.t,p:tl.b.p},
+           {t:tl.channelC.t,p:tl.channelC.p}],
+          label,WARREN_COLORS.trend,{labelAt:'mid'});
+      else
+        add('trend-line','ray',[{t:tl.a.t,p:tl.a.p},{t:tl.b.t,p:tl.b.p}],
+          label,WARREN_COLORS.trend,{labelAt:'mid'});
+    }
+    /* Fibonacci da perna relevante, níveis enxutos p/ não poluir */
+    if(a.swing){
+      const sw=a.swing;
+      const fibLevels=(vals)=>vals.map((v,i)=>({v,on:true,
+        color:['#F43F5E','#FF7A00','#FACC15','#16C784','#38BDF8'][i%5]}));
+      add('fib-retracement','fib',
+        [{t:sw.a.t,p:sw.a.p},{t:sw.b.t,p:sw.b.p}],
+        'Fib retração da perna',WARREN_COLORS.fib,
+        {config:{levels:fibLevels([0.382,0.5,0.618]),
+          showPrice:true,showPct:true,extend:true},labelAt:'start'});
+      if(density==='completa')
+        add('fib-extension','fib_ext',
+          [{t:sw.a.t,p:sw.a.p},{t:sw.b.t,p:sw.b.p}],
+          'Fib extensão da perna',WARREN_COLORS.fib,
+          {config:{levels:fibLevels([1,1.272,1.618]),
+            showPrice:true,showPct:true,extend:true},labelAt:'end'});
+    }
+    /* padrão identificado: formação editável + projeção futura */
+    const pat=a.pattern;
+    if(pat&&pat.projection&&pat.status!=='invalidado'){
+      const pr=pat.projection;
+      if(pat.type&&pat.pts&&pat.pts.length>=2)
+        add('pattern',pat.type,pat.pts,
+          'Padrão: '+pat.name+' ('+pat.status+')',WARREN_COLORS.pattern,
+          {labelAt:'start',detected:{score:pat.score,status:pat.status,
+            ticker:a.ticker,tf:a.tf}});
+      const pathPts=(pr.confirmPath||[]).map(q=>({t:tAt(q.i),p:q.p}));
+      if(pathPts.length>=2)
+        add('pattern-projection','path',pathPts,
+          'Projeção do padrão → R$ '+f2(pr.target),WARREN_COLORS.pattern,
+          {dash:[7,5],labelAt:'end',warrenNoLabel:density!=='completa'});
+      const band=Math.max(pr.targetBand||atrUse*0.35,price*0.002);
+      add('pattern-target-zone','rect',
+        [{t:tAt(Math.max(n-1,pr.trigIdx||n-1)),p:pr.target+band},
+         {t:tAt(pr.endIdx||n-1+horizon),p:pr.target-band}],
+        'Zona do alvo do padrão R$ '+f2(pr.target),
+        pr.dir>0?WARREN_COLORS.target:WARREN_COLORS.stop,
+        {fill:pr.dir>0?'rgba(22,199,132,0.10)':'rgba(255,59,92,0.10)',
+         dash:[6,4],labelAt:'right',warrenNoLabel:true});
+      if(density==='completa'&&pr.failPath&&pr.failPath.length>=2)
+        add('pattern-fail-path','path',
+          pr.failPath.map(q=>({t:tAt(q.i),p:q.p})),
+          'Cenário de falha → R$ '+f2(pr.failEnd),WARREN_COLORS.alt,
+          {dash:[5,5],labelAt:'end'});
+    }
+    /* plano paper: zonas risco/recompensa + linhas + marcador */
+    const planDraw=(pl,prefix,conditional)=>{
+      if(!pl||pl.trigger==null||pl.stop==null)return;
+      const dir=pl.dir>0?1:-1;
+      const dash=conditional?[7,5]:null;
+      const tag=conditional?(dir>0?'Condicional compra':'Condicional venda')
+        :(dir>0?'Entrada':'Entrada venda');
+      add(prefix+'risk-zone','rect',
+        [{t:last.t,p:pl.trigger},{t:futureT,p:pl.stop}],
+        'Risco '+f2(pl.riskPct)+'% · R$ '+f2(pl.risk),
+        WARREN_COLORS.stop,
+        {fill:'rgba(255,59,92,0.13)',dash:[6,4],labelAt:'right',
+         warrenNoLabel:conditional||density!=='completa'});
+      add(prefix+'reward-zone','rect',
+        [{t:last.t,p:pl.trigger},{t:futureT,p:pl.target}],
+        'Recompensa 2R · '+pct(pl.targetDistPct),
+        WARREN_COLORS.target,
+        {fill:'rgba(22,199,132,0.11)',dash:[6,4],labelAt:'right',
+         warrenNoLabel:conditional||density!=='completa'});
+      add(prefix+'entry','hline',[{t:last.t,p:pl.trigger}],
+        tag+' R$ '+f2(pl.trigger)+' ('+pct(pl.triggerDistPct)+')',
+        WARREN_COLORS.entry,{dash,labelAt:'right',lineWidth:2.2});
+      add(prefix+'stop','hline',[{t:last.t,p:pl.stop}],
+        'Stop R$ '+f2(pl.stop)+' ('+pct(pl.stopDistPct)+' · -1R)',
+        WARREN_COLORS.stop,{dash,labelAt:'right',lineWidth:2});
+      add(prefix+'target1','hline',[{t:last.t,p:pl.target1}],
+        'Alvo 1 R$ '+f2(pl.target1)+' ('+pct(pl.target1DistPct)+' · 1R)',
+        WARREN_COLORS.target1,{dash:[8,4],labelAt:'right'});
+      add(prefix+'target2','hline',[{t:last.t,p:pl.target}],
+        'Alvo 2 R$ '+f2(pl.target)+' ('+pct(pl.targetDistPct)+' · 2R)',
+        WARREN_COLORS.target,{dash,labelAt:'right',lineWidth:2.2});
+      add(prefix+'marker',dir>0?'arrow_up':'arrow_down',
+        [{t:tAt(n-1+Math.max(2,Math.round(horizon*0.25))),p:pl.trigger}],
+        tag+' R$ '+f2(pl.trigger),WARREN_COLORS.entry,
+        {warrenNoLabel:true});
+    };
+    if(a.plan&&a.plan.dir)planDraw(a.plan,'plan-',false);
+    else if(a.plan){
+      planDraw(a.plan.conditionalLong,'cond-long-',true);
+      planDraw(a.plan.conditionalShort,'cond-short-',true);
+    }
+    /* invalidação distinta do stop + cenário alternativo */
+    if(a.plan&&a.plan.dir&&fin(a.plan.invalidation)&&
+       Math.abs(a.plan.invalidation-a.plan.stop)>price*0.0005)
+      add('invalidation','hline',[{t:last.t,p:a.plan.invalidation}],
+        'Invalidação R$ '+f2(a.plan.invalidation)+
+          ' ('+pct(distPct(a.plan.invalidation))+')',
+        WARREN_COLORS.invalidation,{dash:[3,4],labelAt:'left'});
+    if(a.plan&&a.plan.dir&&fin(a.plan.altTrigger)&&fin(a.plan.altTarget)&&
+       density==='completa')
+      add('alt-scenario','path',
+        [{t:last.t,p:price},
+         {t:tAt(n-1+Math.max(3,Math.round(horizon*0.4))),p:a.plan.altTrigger},
+         {t:futureT,p:a.plan.altTarget}],
+        'Cenário alternativo → R$ '+f2(a.plan.altTarget),
+        WARREN_COLORS.alt,{dash:[5,5],labelAt:'end'});
+    return out;
+  }
+  /* grupo Warren: substituir/limpar/ocultar/fixar sem tocar no manual */
+  function replaceWarrenGroup(drawings,newDrawings){
+    return[...(drawings||[]).filter(d=>!isWarrenDrawing(d)),
+      ...(newDrawings||[])];
+  }
+  function clearWarrenGroup(drawings){
+    return(drawings||[]).filter(d=>!isWarrenDrawing(d));
+  }
+  function toggleWarrenGroup(drawings){
+    const group=(drawings||[]).filter(isWarrenDrawing);
+    const hide=group.length&&!group.every(d=>d.warrenHidden);
+    return(drawings||[]).map(d=>isWarrenDrawing(d)
+      ?{...d,warrenHidden:!!hide}:d);
+  }
+  function fixWarrenGroup(drawings){
+    return(drawings||[]).map(d=>{
+      if(!isWarrenDrawing(d))return d;
+      const out={...d,fixedFromWarren:true};
+      delete out.origin;delete out.warren;delete out.warrenGroup;
+      delete out.warrenHidden;delete out.warrenAnalysisKey;
+      return out;
+    });
+  }
+
+  return{analyze,answer,intentOf,multiTf,levels,buildDrawings,isWarrenDrawing,replaceWarrenGroup,clearWarrenGroup,toggleWarrenGroup,fixWarrenGroup,WARREN_COLORS,_ema:ema,_rsi:rsi};
 })();
 /*WARREN-CORE-END*/
 
@@ -370,7 +711,8 @@ const WarrenCore=(()=>{
 const WARREN_QUICK=['Analise este gráfico','Está em tendência?',
   'Onde estão suporte e resistência?','Qual o padrão?','Vale comprar agora?',
   'Monte um plano paper','Compare os tempos gráficos'];
-const warrenState={msgs:{},key:'',analysis:null,draft:'',busy:false,loaded:false};
+const warrenState={msgs:{},key:'',analysis:null,draft:'',busy:false,loaded:false,
+  density:'simples',clearedKey:'',drawPrefsLoaded:false};
 function warrenLoadMsgs(){
   if(warrenState.loaded)return;warrenState.loaded=true;
   try{const o=JSON.parse(localStorage.getItem('flowia:warren:msgs')||'{}');
@@ -423,6 +765,114 @@ function warrenAnalyze(){
   warrenState.analysis=a;warrenState.key=warrenCtxKey();
   return a;
 }
+function warrenLoadDrawPrefs(){
+  if(warrenState.drawPrefsLoaded)return;warrenState.drawPrefsLoaded=true;
+  try{const o=JSON.parse(localStorage.getItem('flowia:warren:drawprefs')||'{}');
+    if(o.density==='completa'||o.density==='simples')warrenState.density=o.density;
+    if(o.clearedKey)warrenState.clearedKey=o.clearedKey;}catch(e){}
+}
+function warrenSaveDrawPrefs(){
+  try{localStorage.setItem('flowia:warren:drawprefs',JSON.stringify({
+    density:warrenState.density,clearedKey:warrenState.clearedKey}));}catch(e){}
+}
+function warrenGroupDrawings(){
+  return state.drawings.filter(d=>WarrenCore.isWarrenDrawing(d));
+}
+function warrenDrawSummary(drawings){
+  if(!drawings||!drawings.length)return'';
+  const roles=drawings.map(d=>d.warrenRole||'');
+  const parts=[];
+  if(roles.some(r=>/support|resistance/.test(r)))parts.push('suporte/resistência');
+  if(roles.some(r=>/trend/.test(r)))parts.push('tendência/canal');
+  if(roles.some(r=>/pattern/.test(r)))parts.push('padrão e projeção');
+  if(roles.some(r=>/fib/.test(r)))parts.push('Fibonacci');
+  if(roles.some(r=>/plan-entry|cond-.*-entry/.test(r)))
+    parts.push('entrada, stop, alvo 1 e alvo 2R com zonas de risco/recompensa');
+  return 'Desenhei no gráfico ('+drawings.length+' objetos editáveis do Warren IA): '+
+    parts.join(', ')+'. Clique/toque num desenho para selecionar, arraste pelas '+
+    'alças para ajustar e Delete apaga só ele; seus desenhos manuais não foram tocados.';
+}
+/* Aplica o grupo de desenhos da análise. Reanalisar substitui só o
+   grupo Warren anterior deste papel+TF; desenho manual nunca é apagado.
+   Mesmo contexto já desenhado = restaura como está (preserva edições). */
+function warrenApplyDrawings(a,opts){
+  opts=opts||{};warrenLoadDrawPrefs();
+  if(!a||!a.ok||!state.bars.length)return null;
+  const existing=warrenGroupDrawings();
+  const sameContext=existing.length&&existing.every(d=>
+    d.warrenAnalysisKey===a.contextKey);
+  if(sameContext&&!opts.force)
+    return{drawings:existing,restored:true,summary:warrenDrawSummary(existing)};
+  if(!opts.force&&warrenState.clearedKey===a.contextKey)
+    return{drawings:[],cleared:true,summary:''};
+  const fresh=WarrenCore.buildDrawings(a,state.bars,{
+    density:warrenState.density,createdAt:Date.now()});
+  if(!fresh.length)return null;
+  if(opts.undo!==false)pushUndo();
+  state.drawings=WarrenCore.replaceWarrenGroup(state.drawings,fresh);
+  state.hideDrawings=false;
+  warrenState.clearedKey='';warrenSaveDrawPrefs();
+  /* projeção do painel Padrões duplicaria a do grupo Warren */
+  if(fresh.some(d=>d.warrenRole==='pattern')&&state.patternSel>=0){
+    state.patternSel=-1;
+    if(state.selEl&&state.selEl.kind==='pattern')state.selEl=null;
+  }
+  if(state.selEl&&state.selEl.kind==='drawing'&&
+     !state.drawings[state.selEl.index]){state.selEl=null;state.selDraw=-1;}
+  saveDrawings();draw();
+  if(opts.select){
+    const idx=state.drawings.findIndex(d=>WarrenCore.isWarrenDrawing(d)&&
+      /^(plan|cond-long)-entry$/.test(d.warrenRole||''));
+    if(idx>=0)selectElement({kind:'drawing',index:idx},
+      {controls:false,draw:true});
+  }
+  return{drawings:fresh,restored:false,summary:warrenDrawSummary(fresh)};
+}
+function warrenSyncDrawButtons(){
+  const group=warrenGroupDrawings();
+  const hidden=group.length&&group.every(d=>d.warrenHidden);
+  const tg=$('warrenToggleDraw'),cl=$('warrenClearDraw'),fx=$('warrenFixDraw'),
+    chip=$('warrenDrawChip');
+  if(tg){tg.textContent=hidden?'Mostrar desenhos do Warren':'Ocultar desenhos do Warren';
+    tg.disabled=!group.length;}
+  if(cl)cl.disabled=!group.length;
+  if(fx)fx.disabled=!group.length;
+  if(chip)chip.textContent=group.length
+    ?group.length+' desenho(s) do Warren no gráfico'+(hidden?' (ocultos)':'')
+    :'sem desenhos do Warren neste gráfico';
+}
+function warrenToggleDrawings(){
+  const group=warrenGroupDrawings();if(!group.length)return;
+  pushUndo();
+  state.drawings=WarrenCore.toggleWarrenGroup(state.drawings);
+  saveDrawings();draw();warrenSyncDrawButtons();
+  const hidden=warrenGroupDrawings().every(d=>d.warrenHidden);
+  warrenPush('assistant','Desenhos do Warren',[hidden
+    ?'Ocultei o grupo do Warren IA. Seus desenhos manuais continuam visíveis.'
+    :'Mostrei o grupo do Warren IA de novo.']);
+}
+function warrenClearDrawings(){
+  const group=warrenGroupDrawings();if(!group.length)return;
+  pushUndo();
+  state.drawings=WarrenCore.clearWarrenGroup(state.drawings);
+  if(state.selEl&&state.selEl.kind==='drawing'){state.selEl=null;state.selDraw=-1;}
+  warrenState.clearedKey=warrenState.analysis?warrenState.analysis.contextKey:'';
+  warrenSaveDrawPrefs();saveDrawings();syncSelTrash();draw();
+  warrenSyncDrawButtons();
+  warrenPush('assistant','Desenhos do Warren',[
+    'Limpei só os '+group.length+' desenho(s) do Warren IA deste papel/TF. '+
+    'Desenhos manuais foram preservados. Ctrl+Z desfaz.']);
+}
+function warrenFixDrawings(){
+  const group=warrenGroupDrawings();if(!group.length)return;
+  pushUndo();
+  state.drawings=WarrenCore.fixWarrenGroup(state.drawings);
+  warrenState.clearedKey=warrenState.analysis?warrenState.analysis.contextKey:'';
+  warrenSaveDrawPrefs();saveDrawings();draw();warrenSyncDrawButtons();
+  warrenPush('assistant','Desenhos fixados',[
+    'Fixei os '+group.length+' desenho(s) como seus: reanalisar não vai '+
+    'substituí-los. Eles continuam selecionáveis, arrastáveis e apagáveis.']);
+}
 function warrenMsgHtml(m){
   const who=m.role==='user'?'Você':'Warren IA';
   const body=(m.lines||[m.text||'']).filter(Boolean)
@@ -452,7 +902,9 @@ function warrenEnsureAnalysis(force){
   const key=warrenCtxKey();
   if(force||warrenState.key!==key||!warrenState.analysis){
     const a=warrenAnalyze();
-    warrenPush('assistant','Análise atualizada',warrenAnalysisLines(a));
+    const drawn=warrenApplyDrawings(a,{force:!!force});
+    warrenPush('assistant','Análise atualizada',
+      [...warrenAnalysisLines(a),drawn?drawn.summary:''].filter(Boolean));
     return a;
   }
   return warrenState.analysis;
@@ -503,7 +955,13 @@ async function warrenAsk(q){
     const intent=WarrenCore.intentOf(q);
     if(intent==='multitf'){await warrenCompareTfs();return;}
     const ans=WarrenCore.answer(q,a);
-    warrenPush('assistant',ans.title,ans.lines);
+    let lines=ans.lines;
+    if(['analise','plano','comprar','niveis','padrao'].includes(intent)){
+      const drawn=warrenApplyDrawings(a,{force:intent==='analise'||intent==='plano'});
+      if(drawn&&drawn.summary)lines=[...lines,drawn.summary];
+      warrenSyncDrawButtons();
+    }
+    warrenPush('assistant',ans.title,lines);
   }finally{warrenState.busy=false;}
 }
 function warrenApplyIndicators(){
@@ -525,32 +983,13 @@ function warrenApplyIndicators(){
     :'EMA8/21/80, VWAP, RSI e MACD já estão no gráfico — nada duplicado.']);
 }
 function warrenHighlightLevels(){
-  const a=warrenState.analysis||warrenAnalyze();
-  if(!a.ok||!state.bars.length){
-    warrenPush('assistant','Destacar níveis',['Sem candles/níveis para destacar agora.']);return;}
-  pushUndo();
-  const t=state.bars[state.bars.length-1].t;
-  let n=0;
-  const add=(price,label)=>{
-    if(price==null||!isFinite(price))return;
-    if(state.drawings.some(d=>d.type==='hline'&&d.pts[0]&&
-       Math.abs(d.pts[0].p-price)<price*0.0005))return;
-    state.drawings.push({type:'hline',pts:[{t,p:price}],text:label,
-      warren:true});n++;};
-  if(a.levels.supports[0])add(a.levels.supports[0].price,'Suporte Warren IA');
-  if(a.levels.resistances[0])add(a.levels.resistances[0].price,'Resistência Warren IA');
-  if(a.pattern&&a.pattern.projection){
-    add(a.pattern.projection.trigger,'Gatilho do padrão');
-    add(a.pattern.projection.target,'Alvo geométrico');
-    add(a.pattern.projection.invalidation,'Invalidação');
-  }
-  if(n){saveDrawings();state.hideDrawings=false;draw();}
-  else state.undoStack.pop();
-  warrenPush('assistant','Níveis no gráfico',[n
-    ?'Destaquei '+n+' linha(s) horizontal(is) editável(is): suporte, resistência'+
-      (a.pattern?' e gatilho/alvo/invalidação do padrão':'')+
-      '. Clique numa linha e Delete apaga; Ctrl+Z desfaz.'
-    :'Esses níveis já estão desenhados no gráfico.']);
+  const a=warrenState.key===warrenCtxKey()&&warrenState.analysis
+    ?warrenState.analysis:warrenAnalyze();
+  const drawn=warrenApplyDrawings(a,{force:true,select:true});
+  warrenSyncDrawButtons();
+  warrenPush('assistant','Desenhos no gráfico',[drawn&&drawn.summary
+    ?drawn.summary
+    :'Sem candles/níveis suficientes para desenhar agora — nada foi inventado.']);
 }
 function openWarren(){
   closeMenus();
@@ -561,7 +1000,7 @@ function openWarren(){
 }
 function renderWarrenPanel(panel){
   panel.classList.add('warren-panel');
-  warrenLoadMsgs();
+  warrenLoadMsgs();warrenLoadDrawPrefs();
   const key=warrenCtxKey();
   const rendered=panel.dataset.warrenKey;
   /* mesmo contexto já renderizado: não reconstruir (preserva foco/draft) */
@@ -573,13 +1012,17 @@ function renderWarrenPanel(panel){
   const needAnalysis=!msgs.length||lastCtx!==state.ticker+' · '+tfLabelOf(state.tf)||
     warrenState.key!==key;
   panel.dataset.warrenKey=key;
+  /* abrir/trocar papel ou TF com Warren ativo: desenha a análise no
+     gráfico (grupo salvo do mesmo contexto é restaurado como está) */
+  const drawn=warrenApplyDrawings(a,{});
   const biasCls=a.bias==='comprador'?'buy':a.bias==='vendedor'?'sell':'flat';
   panel.innerHTML=
     '<button class="panel-close" id="panelClose" aria-label="Fechar Warren IA">✕</button>'+
     '<h2>✨ Warren IA</h2>'+
     '<div class="sub">assistente do Flow.IA Terminal — lê os candles reais carregados '+
-    '(Yahoo, delay ~15 min), o padrão detectado e suas estratégias. '+
-    'Sem base fundamentalista/notícias e sem ordem real.</div>'+
+    '(Yahoo, delay ~15 min), o padrão detectado e suas estratégias, e '+
+    '<b>desenha a análise no gráfico</b> (níveis, tendência, padrão, Fibonacci, '+
+    'entrada/stop/alvos editáveis). Sem base fundamentalista/notícias e sem ordem real.</div>'+
     '<div class="warren-ctx" role="status">'+
       '<span class="warren-chip"><b>'+escHtml(state.ticker)+'</b> · '+tfLabelOf(state.tf)+'</span>'+
       (a.ok?'<span class="warren-chip '+biasCls+'">Viés '+a.bias+' · confiança '+a.confidence+'</span>'+
@@ -587,12 +1030,21 @@ function renderWarrenPanel(panel){
         :'<span class="warren-chip flat">sem dados suficientes</span>')+
       '<span class="warren-chip">último candle '+
         (state.bars.length?fmtFull(state.bars[state.bars.length-1].t):'—')+'</span>'+
+      '<span class="warren-chip" id="warrenDrawChip"></span>'+
     '</div>'+
     '<div class="warren-actions">'+
       '<button class="pbtn" id="warrenRefresh">↻ Atualizar análise</button>'+
       '<button class="pbtn" id="warrenCopy">Copiar resumo</button>'+
       '<button class="pbtn" id="warrenInd">Aplicar indicadores</button>'+
-      '<button class="pbtn" id="warrenLevels">Destacar níveis</button>'+
+      '<button class="pbtn" id="warrenDraw">✏️ Desenhar no gráfico</button>'+
+      '<button class="pbtn" id="warrenToggleDraw">Ocultar desenhos do Warren</button>'+
+      '<button class="pbtn" id="warrenFixDraw">Fixar como meus desenhos</button>'+
+      '<button class="pbtn danger" id="warrenClearDraw">Limpar desenhos do Warren</button>'+
+      '<label class="warren-density">Densidade '+
+        '<select id="warrenDensity" aria-label="Densidade dos desenhos do Warren">'+
+        '<option value="simples"'+(warrenState.density==='simples'?' selected':'')+'>Simples</option>'+
+        '<option value="completa"'+(warrenState.density==='completa'?' selected':'')+'>Completa</option>'+
+        '</select></label>'+
       '<button class="pbtn danger" id="warrenClear">Limpar conversa</button>'+
     '</div>'+
     '<div id="warrenMsgs" class="warren-msgs" role="log" aria-live="polite" '+
@@ -615,8 +1067,9 @@ function renderWarrenPanel(panel){
   const box=$('warrenMsgs');
   if(needAnalysis){
     warrenPush('assistant','Análise de '+state.ticker+' · '+tfLabelOf(state.tf),
-      warrenAnalysisLines(a));
+      [...warrenAnalysisLines(a),drawn?drawn.summary:''].filter(Boolean));
   }else if(box)box.scrollTop=box.scrollHeight;
+  warrenSyncDrawButtons();
   panel.querySelectorAll('[data-warren-q]').forEach(b=>
     b.onclick=()=>warrenAsk(b.dataset.warrenQ));
   const form=$('warrenForm');
@@ -626,7 +1079,9 @@ function renderWarrenPanel(panel){
   const rf=$('warrenRefresh');
   if(rf)rf.onclick=()=>{warrenState.key='';delete panel.dataset.warrenKey;
     const na=warrenAnalyze();panel.dataset.warrenKey=warrenCtxKey();
-    warrenPush('assistant','Análise atualizada',warrenAnalysisLines(na));
+    const rd=warrenApplyDrawings(na,{force:true});
+    warrenPush('assistant','Análise atualizada',
+      [...warrenAnalysisLines(na),rd?rd.summary:''].filter(Boolean));
     buildControls();};
   const cp=$('warrenCopy');
   if(cp)cp.onclick=async()=>{
@@ -637,7 +1092,13 @@ function renderWarrenPanel(panel){
     catch(e){cp.textContent='Não foi possível copiar';}
     setTimeout(()=>{cp.textContent='Copiar resumo';},2200);};
   const wi=$('warrenInd');if(wi)wi.onclick=()=>warrenApplyIndicators();
-  const wl=$('warrenLevels');if(wl)wl.onclick=()=>warrenHighlightLevels();
+  const wd=$('warrenDraw');if(wd)wd.onclick=()=>warrenHighlightLevels();
+  const wt=$('warrenToggleDraw');if(wt)wt.onclick=()=>warrenToggleDrawings();
+  const wf=$('warrenFixDraw');if(wf)wf.onclick=()=>warrenFixDrawings();
+  const wcd=$('warrenClearDraw');if(wcd)wcd.onclick=()=>warrenClearDrawings();
+  const wden=$('warrenDensity');
+  if(wden)wden.onchange=()=>{warrenState.density=wden.value;
+    warrenSaveDrawPrefs();warrenHighlightLevels();};
   const wc=$('warrenClear');
   if(wc)wc.onclick=()=>{warrenState.msgs[state.ticker]=[];warrenSaveMsgs();
     delete panel.dataset.warrenKey;buildControls();};

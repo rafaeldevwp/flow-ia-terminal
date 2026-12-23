@@ -14,7 +14,7 @@ function isSel(kind,uid){return !!(state.selEl&&state.selEl.kind===kind&&
 function selectedLabel(){
   const sel=state.selEl;if(!sel)return'';
   if(sel.kind==='drawing'){const d=state.drawings[sel.index];
-    return d?(DRAW_LABEL[d.type]||d.type):'';}
+    return d?(d.warrenLabel||DRAW_LABEL[d.type]||d.type):'';}
   if(sel.kind==='indicator'){const inst=state.indInstances.find(x=>x.uid===sel.uid);
     return inst?indLabel(inst):'';}
   if(sel.kind==='strategy'){const inst=state.stratInstances.find(x=>x.uid===sel.uid);
@@ -174,10 +174,20 @@ function draw(){
   let lo=Infinity,hi=-Infinity,vmax=0;
   for(let i=start;i<end;i++){lo=Math.min(lo,bars[i].l);hi=Math.max(hi,bars[i].h);vmax=Math.max(vmax,bars[i].v);}
   const projPat=selectedPattern();
-  const futureSlots=projPat?Math.max(12,Math.min(projPat.projection.horizon+4,Math.round(n*0.38))):0;
+  const warrenVisible=state.hideDrawings?[]:state.drawings.filter(d=>
+    (d.origin==='warren'||d.warren===true)&&!d.warrenHidden);
+  const warrenHorizon=warrenVisible.reduce((m,d)=>
+    Math.max(m,d.warrenHorizon||0),0);
+  const futureSlots=Math.max(
+    projPat?Math.max(12,Math.min(projPat.projection.horizon+4,Math.round(n*0.38))):0,
+    warrenHorizon?Math.max(10,Math.min(warrenHorizon+4,Math.round(n*0.42))):0);
   if(projPat){const pr=projPat.projection;
     [pr.trigger,pr.target,pr.invalidation,pr.failEnd].forEach(v=>{
       if(isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}});}
+  /* stop/alvo/zonas do Warren precisam caber na escala para serem vistos */
+  warrenVisible.forEach(d=>{if(toolDef(d.type).fib)return;
+    (d.pts||[]).forEach(q=>{if(isFinite(q.p)){
+      lo=Math.min(lo,q.p);hi=Math.max(hi,q.p);}});});
   const pad=(hi-lo)*0.07||hi*0.01;lo-=pad;hi+=pad;
   const autoLo=lo,autoHi=hi;
   if(state.priceScale.zoom!==1||state.priceScale.center!=null){
@@ -1275,9 +1285,37 @@ function drawDrawings(){
   if(!geom)return;ctx.font='11px JetBrains Mono,monospace';
   ctx.save();ctx.beginPath();ctx.rect(0,0,geom.plotW,geom.priceH);ctx.clip();
   const all=state.pending?[...state.drawings,state.pending]:state.drawings;
+  const warrenLabels=[];
+  const queueWarrenLabel=(d,di,P)=>{
+    if(!d.warrenLabel||d.warrenNoLabel)return;
+    ctx.font='700 10.5px JetBrains Mono,monospace';
+    let text=d.warrenLabel;
+    const maxW=Math.max(90,geom.plotW-16);
+    while(text.length>8&&ctx.measureText(text).width+14>maxW)
+      text=text.slice(0,-2);
+    if(text!==d.warrenLabel)text=text.trimEnd()+'…';
+    const w=Math.min(maxW,ctx.measureText(text).width+14),h=21;
+    const ys=P.map(q=>q.y),xs=P.map(q=>q.x);
+    let x=8,y=(Math.min(...ys)+Math.max(...ys))/2-h/2;
+    if(d.labelAt==='right')x=geom.plotW-w-8;
+    else if(d.labelAt==='mid')x=(Math.min(...xs)+Math.max(...xs))/2-w/2;
+    else if(d.labelAt==='start')x=P[0].x+6;
+    else if(d.labelAt==='end')x=P[P.length-1].x-w-6;
+    if(d.type==='hline')y=P[0].y-h-4;
+    if(toolDef(d.type).pattern)y=Math.min(...ys)-h-8;
+    const off=d.labelOffset||{x:0,y:0};
+    const prio=/entry|stop|target/.test(d.warrenRole||'')?0:
+      /zone/.test(d.warrenRole||'')?1:
+      /support|resistance|invalidation/.test(d.warrenRole||'')?2:
+      /pattern/.test(d.warrenRole||'')?3:4;
+    warrenLabels.push({id:di,index:di,text,x:x+off.x,y:y+off.y,w,h,
+      color:d.color||'#E2E8F0',prio});
+  };
   all.forEach((d,di)=>{
+    if(d.warrenHidden)return;
     labelDrawCtx=di<state.drawings.length?{index:di}:null;
-    const sel=di===state.selDraw,width=sel?3:1.7;
+    const isWarren=d.origin==='warren'||d.warren===true;
+    const sel=di===state.selDraw,width=sel?3:(d.lineWidth||1.7);
     if(sel){ctx.save();ctx.shadowColor='#FF7A00';ctx.shadowBlur=7;}
     const P=d.pts.map(ptXY);
     if(toolDef(d.type).pattern){
@@ -1288,9 +1326,9 @@ function drawDrawings(){
       drawSegs(info.segs,width);
       P.forEach((q,i)=>{ctx.beginPath();ctx.arc(q.x,q.y,4,0,Math.PI*2);
         ctx.fillStyle='#0A1628';ctx.fill();ctx.strokeStyle='#FCD34D';ctx.stroke();
-        ctx.fillStyle='#FDE68A';ctx.textAlign='center';
-        ctx.fillText(String.fromCharCode(65+i),q.x,q.y-9);});
-      info.labels.forEach((l,i)=>{
+        if(!isWarren){ctx.fillStyle='#FDE68A';ctx.textAlign='center';
+          ctx.fillText(String.fromCharCode(65+i),q.x,q.y-9);}});
+      if(!d.warrenLabel)info.labels.forEach((l,i)=>{
         if(i===0)drawLabelBox(l.text,l.x,l.y-8,l.color,'#2A1D05E8');
         else{ctx.fillStyle=l.color;ctx.textAlign='left';ctx.fillText(l.text,l.x,l.y);}});
     }else if(toolDef(d.type).fib){
@@ -1298,7 +1336,7 @@ function drawDrawings(){
       geo.labels.forEach(l=>{ctx.fillStyle=l.color;
         ctx.textAlign=l.align||'left';ctx.fillText(l.text,l.x,l.y);});
       ctx.textAlign='left';
-      drawLabelBox(toolDef(d.type).label.replace('Fibonacci — ','Fib '),P[0].x+6,P[0].y-30,'#FFB067','#2A1D05E8');
+      if(!d.warrenLabel)drawLabelBox(toolDef(d.type).label.replace('Fibonacci — ','Fib '),P[0].x+6,P[0].y-30,'#FFB067','#2A1D05E8');
     }else if(d.type==='text'){
       const a=P[0];ctx.font='700 13px Inter,sans-serif';const txt=d.text||'Texto';
       const w=ctx.measureText(txt).width+16;
@@ -1322,7 +1360,7 @@ function drawDrawings(){
         drawSegs(drawingSegments(d).map(sg=>({...sg,color:'#FACC15'})),14);ctx.globalAlpha=1;}
       ctx.lineCap='butt';ctx.lineJoin='miter';
     }else if(d.type==='arrow_up'||d.type==='arrow_down'){
-      const up=d.type==='arrow_up',a=P[0],col=up?'#16C784':'#FF3B5C';
+      const up=d.type==='arrow_up',a=P[0],col=d.color||(up?'#16C784':'#FF3B5C');
       ctx.fillStyle=col;ctx.strokeStyle=col;ctx.lineWidth=width;
       ctx.beginPath();
       if(up){ctx.moveTo(a.x,a.y-18);ctx.lineTo(a.x-10,a.y-2);ctx.lineTo(a.x+10,a.y-2);}
@@ -1334,7 +1372,7 @@ function drawDrawings(){
         vline:'#A78BFA',cross:'#FCD34D',channel:'#38BDF8',angle:'#FCD34D',rect:'#A78BFA',
         ellipse:'#34D399',triangle:'#F472B6',path:'#F472B6',curve:'#F472B6',arrow:'#0EA5FF'};
       if(d.type==='rect'||d.type==='ellipse'||d.type==='triangle'){
-        ctx.fillStyle=(colors[d.type]||'#0EA5FF')+'1C';
+        ctx.fillStyle=d.fill||((d.color||colors[d.type]||'#0EA5FF')+'1C');
         if(d.type==='rect')ctx.fillRect(Math.min(P[0].x,P[1].x),Math.min(P[0].y,P[1].y),
           Math.abs(P[1].x-P[0].x),Math.abs(P[1].y-P[0].y));
         else if(d.type==='ellipse'){ctx.beginPath();
@@ -1343,8 +1381,10 @@ function drawDrawings(){
         else if(P.length>=3){ctx.beginPath();
           P.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();ctx.fill();}
       }
-      drawSegs(drawingSegments(d).map(sg=>({...sg,color:sg.color==='#0EA5FF'?(colors[d.type]||sg.color):sg.color})),width);
-      if(d.type==='hline'){ctx.fillStyle='#FF7A00';ctx.textAlign='left';
+      drawSegs(drawingSegments(d).map(sg=>({...sg,
+        color:d.color||(sg.color==='#0EA5FF'?(colors[d.type]||sg.color):sg.color),
+        dash:d.dash||sg.dash})),width);
+      if(d.type==='hline'&&!isWarren){ctx.fillStyle='#FF7A00';ctx.textAlign='left';
         ctx.fillText(fmt(d.pts[0].p),6,P[0].y-5);}
       if(d.type==='vline'||d.type==='cross'){ctx.fillStyle='#C4B5FD';ctx.textAlign='left';
         ctx.fillText(fmtDate(d.pts[0].t,state.tf),P[0].x+5,14);}
@@ -1358,14 +1398,31 @@ function drawDrawings(){
         ctx.lineTo(P[1].x-11*Math.cos(ang-.42),P[1].y-11*Math.sin(ang-.42));
         ctx.moveTo(P[1].x,P[1].y);
         ctx.lineTo(P[1].x-11*Math.cos(ang+.42),P[1].y-11*Math.sin(ang+.42));ctx.stroke();}
-      if(d.type==='path')P.forEach(q=>{ctx.beginPath();ctx.arc(q.x,q.y,3.5,0,Math.PI*2);
+      if(d.type==='path'&&!isWarren)P.forEach(q=>{ctx.beginPath();ctx.arc(q.x,q.y,3.5,0,Math.PI*2);
         ctx.fillStyle='#F472B6';ctx.fill();});
     }
+    if(d.warrenLabel&&di<state.drawings.length)queueWarrenLabel(d,di,P);
     if(sel)ctx.restore();
     labelDrawCtx=null;
   });
+  /* etiquetas do Warren juntas, com anti-colisão e arrastáveis */
+  if(warrenLabels.length){
+    const ordered=[...warrenLabels].sort((a,b)=>a.prio-b.prio||a.index-b.index);
+    const placed=DragCore.placeLabels(ordered,
+      {x:4,y:4,w:Math.max(40,geom.plotW-8),h:Math.max(40,geom.priceH-8)},5);
+    placed.forEach((r,i)=>{
+      const sp=ordered[i];
+      geom.labelHits.push({kind:'drawing',index:sp.index,x:r.x,y:r.y,w:r.w,h:r.h});
+      ctx.font='700 10.5px JetBrains Mono,monospace';
+      ctx.fillStyle='#0B1220E8';ctx.strokeStyle=sp.color;ctx.lineWidth=1.1;
+      ctx.beginPath();ctx.roundRect(r.x,r.y,r.w,r.h,6);ctx.fill();ctx.stroke();
+      ctx.fillStyle=sp.color;ctx.textAlign='left';
+      ctx.fillText(sp.text,r.x+7,r.y+14.5);
+    });
+    ctx.lineWidth=1;
+  }
   const sd=state.drawings[state.selDraw];
-  if(sd&&(state.tool==='cursor'||state.tool==='hand')){
+  if(sd&&!sd.warrenHidden&&(state.tool==='cursor'||state.tool==='hand')){
     anchorPts(sd).forEach(pi=>{const q=anchorXY(sd,sd.pts[pi]);
       ctx.beginPath();ctx.arc(q.x,q.y,7,0,Math.PI*2);
       ctx.fillStyle='#FF7A00';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#0A1628';ctx.stroke();

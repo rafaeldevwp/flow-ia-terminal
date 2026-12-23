@@ -347,6 +347,14 @@ const DragCore={
         cands.push({x:q.x,y:q.y+it.h+gap,cost:0});
         cands.push({x:q.x,y:q.y-it.h-gap,cost:0});
       });
+      /* grade por toda a área: com muitas etiquetas (grupo Warren +
+         fixados) o encaixe local não basta e sobrava sobreposição */
+      for(let gx=bounds.x;gx<=maxX-it.w+1;gx+=stepX)
+        for(let gy=bounds.y;gy<=maxY-it.h+1;gy+=stepY)
+          cands.push({x:gx,y:gy,cost:0});
+      cands.push({x:maxX-it.w,y:bounds.y,cost:0},
+        {x:bounds.x,y:maxY-it.h,cost:0},
+        {x:maxX-it.w,y:maxY-it.h,cost:0});
       let best=null;
       cands.forEach(c=>{
         const pos=clampPos(it,c.x,c.y);

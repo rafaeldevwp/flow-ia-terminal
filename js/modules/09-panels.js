@@ -386,10 +386,12 @@ function renderPanel(){
     panel.innerHTML='<button class="panel-close" id="panelClose" aria-label="Fechar desenhos">✕</button>'+
       '<h2>Meus desenhos</h2><div class="sub">'+state.ticker+' · '+tfLabel+' — '+(nd?nd+' desenho(s) neste papel e tempo gráfico. Toque num item para selecionar no gráfico.':'nenhum desenho aqui.')+'</div>'+
       (nd?state.drawings.map((d,i)=>{
-        const p=d.pts[0],meta=fmtDate(p.t,state.tf)+' · R$ '+fmt(p.p)+(d.pts[1]?' → R$ '+fmt(d.pts[1].p):'')+(d.pts.length>2?' · '+d.pts.length+' pontos':'');
+        const p=d.pts[0],meta=((d.origin==='warren'||d.warren===true)?'Warren IA · ':'')+
+          (d.fixedFromWarren?'fixado · ':'')+(d.warrenHidden?'oculto · ':'')+
+          fmtDate(p.t,state.tf)+' · R$ '+fmt(p.p)+(d.pts[1]?' → R$ '+fmt(d.pts[1].p):'')+(d.pts.length>2?' · '+d.pts.length+' pontos':'');
         return '<div class="draw-row'+(i===state.selDraw?' sel':'')+'" data-draw="'+i+'" role="button" tabindex="0" aria-pressed="'+(i===state.selDraw)+'">'+
-          '<span style="flex:1;min-width:0">'+(DRAW_LABEL[d.type]||d.type)+'<span class="meta">'+meta+'</span></span>'+
-          '<button class="draw-del" data-del="'+i+'" title="Apagar este desenho" aria-label="Apagar '+(DRAW_LABEL[d.type]||d.type)+'">'+icon('clear')+'</button></div>';
+          '<span style="flex:1;min-width:0">'+escHtml(d.warrenLabel||DRAW_LABEL[d.type]||d.type)+'<span class="meta">'+meta+'</span></span>'+
+          '<button class="draw-del" data-del="'+i+'" title="Apagar este desenho" aria-label="Apagar '+escHtml(d.warrenLabel||DRAW_LABEL[d.type]||d.type)+'">'+icon('clear')+'</button></div>';
       }).join('')
       :'<div class="empty">Nenhum desenho em '+state.ticker+' · '+tfLabel+'.<br>Escolha uma ferramenta na barra à esquerda e toque no gráfico.</div>')+
       ((state.drawings[state.selDraw]&&toolDef(state.drawings[state.selDraw].type).fib)
