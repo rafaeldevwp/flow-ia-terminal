@@ -7,6 +7,14 @@ Laboratório de Backtest) **continua no ar e intocado** até este estar melhor.
 Dados reais do Yahoo Finance com **delay ~15 min** — nunca tempo real, nunca
 simulação disfarçada de cotação. O selo de fonte/delay/erro fica sempre na tela.
 
+> **v26 — liquidez + zoom:** ferramenta de liquidez no menu lateral
+> (compra acima dos topos, venda abaixo dos fundos, padrão enxuto,
+> bloco maior translúcido, cinza já varrida; `prototipo-liquidez.html`
+> redireciona para cá) e zoom corrigido no motor (passo máximo
+> 24px/candle, piso 2px no gesto, preço 0,4x–3,5x, roda proporcional,
+> pinça no ponto médio, duplo clique/toque restaura). Código em
+> `js/modules/19-liquidez.js` + `DragCore` em `01-core.js`.
+>
 > **v25 — casca de app oficial:** a moldura aprovada no protótipo
 > (`prototipo-app.html`, que agora redireciona para cá) virou a tela
 > oficial: topo em duas faixas sem repetir preço, módulo largo com

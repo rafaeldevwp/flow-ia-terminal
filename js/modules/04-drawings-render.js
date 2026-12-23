@@ -140,8 +140,28 @@ function visible(){
   return{start:Math.max(0,Math.floor(startF)),end:Math.min(cap,Math.ceil(endF)),
     startF,endF,count,cap};
 }
+function normalizeChartView(){
+  /* vista antiga esticada (layout salvo, troca de largura): desfaz o
+     zoom exagerado preservando o centro; preço volta ao limite */
+  if(!state.bars.length||W<50)return;
+  const plotW=W-64,future=geom?(geom.futureSlots||0):0;
+  const minC=DragCore.zoomMinCount(plotW,future);
+  if(state.view.count<minC){
+    const center=state.view.end-state.view.count/2;
+    state.view.count=minC;
+    const cap=state.replay.on?Math.max(1,state.replay.idx+1):state.bars.length;
+    state.view.end=DragCore.clamp(center+minC/2,Math.min(minC,cap),cap+15);
+  }
+  if(state.priceScale&&state.priceScale.zoom)
+    state.priceScale.zoom=DragCore.clamp(state.priceScale.zoom,
+      DragCore.PRICE_ZOOM_MIN,DragCore.PRICE_ZOOM_MAX);
+  window.__zoomInfo={count:state.view.count,plotW:Math.round(plotW),
+    minCount:minC,maxStep:DragCore.ZOOM_MAX_STEP,
+    priceZoom:state.priceScale?state.priceScale.zoom:1};
+}
 function draw(){
   if(!state.theme)return; /* 16-appearance ainda não carregou (corrida do ResizeObserver) */
+  normalizeChartView();
   const TH=state.theme,TD=themeDerived();
   ctx.clearRect(0,0,W,H);ctx.fillStyle=TH.bg;ctx.fillRect(0,0,W,H);
   const bars=state.bars;if(!bars.length||W<50){$('legend').innerHTML='';
@@ -222,6 +242,8 @@ function draw(){
     priceAt:y=>inv(flo+(state.invertScale?y/priceH:1-y/priceH)*(fhi-flo)),
     idxAt:x=>Math.max(0,Math.min(vis.cap-1,Math.floor(vis.startF+x/step))),
     idxFloatAt:x=>vis.startF+x/step};
+  if(window.__zoomInfo){window.__zoomInfo.step=+step.toFixed(2);
+    window.__zoomInfo.bodyW=+bw.toFixed(2);}
   /* grade + eixo preço */
   ctx.font='11px JetBrains Mono,monospace';ctx.textAlign='left';
   for(let g=0;g<=5;g++){const p=lo+(hi-lo)*g/5,y=Y(p);
@@ -309,6 +331,7 @@ function draw(){
         ctx.lineWidth=1;}}}}
   drawCompare(start,end,X,priceH,plotW);drawStrategyMarks(start,end,X,Y,bw);
   drawOverlayIndicators();
+  if(typeof drawLiquidity==='function')drawLiquidity();
   /* último preço */
   const last=bars[bars.length-1],ly=Y(last.c);
   if(state.showLastPrice&&ly>0&&ly<priceH){ctx.strokeStyle=ChartTheme.alpha(last.c>=last.o?TH.up:TH.down,0.55);ctx.setLineDash([5,4]);

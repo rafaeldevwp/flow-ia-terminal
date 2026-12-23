@@ -1,5 +1,5 @@
 /* ---------- interação ---------- */
-const pointers=new Map();let drag=null,pinch=null,dragDraw=null,dragLabel=null,longPressTimer=null;
+const pointers=new Map();let drag=null,pinch=null,dragDraw=null,dragLabel=null,longPressTimer=null,lastTap=null;
 function clearLongPress(){if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=null;}}
 function evPos(e){const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
 function pointAt(pos){
@@ -267,7 +267,8 @@ cv.addEventListener('pointerdown',e=>{
     clearLongPress();
     const[a,b]=[...pointers.values()];
     pinch={d:Math.hypot(a.x-b.x,a.y-b.y),count:state.view.count,
-      midX:(a.x+b.x)/2,end:state.view.end};
+      midX:(a.x+b.x)/2,end:state.view.end,step:geom.step,
+      plotW:geom.plotW,future:geom.futureSlots||0};
     drag=null;dragLabel=null;finishDragDraw();
     if(state.freehand){state.freehand=null;state.pending=null;updateToolHint();}
     draw();return;
@@ -403,8 +404,12 @@ cv.addEventListener('pointermove',e=>{
     const d=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
     const midX=(a.x+b.x)/2;
     state.view.count=DragCore.zoomCount(pinch.count,pinch.d/d,8,
-      Math.max(20,state.bars.length*1.2));
-    state.view.end=clampViewEnd(pinch.end+(pinch.midX-midX)/geom.step);
+      Math.max(20,state.bars.length*1.2),pinch.plotW,pinch.future);
+    /* pinça ancorada no ponto médio dos dedos, com pan junto: o
+       candle sob o ponto médio inicial acompanha o ponto médio */
+    const idxUnder=(pinch.end-pinch.count)+pinch.midX/pinch.step;
+    const stepNew=pinch.plotW/(state.view.count+pinch.future);
+    state.view.end=clampViewEnd(idxUnder-midX/stepNew+state.view.count);
     draw();return;
   }
   if(state.freehand){
@@ -476,7 +481,8 @@ cv.addEventListener('pointermove',e=>{
       state.priceScale.zoom=r.zoom;state.priceScale.center=r.center;
     }else if(drag.mode==='timeAxis'){
       state.view.count=DragCore.zoomCount(drag.count,
-        Math.exp(-(pos.x-drag.x)/200),8,Math.max(20,state.bars.length*1.2));
+        Math.exp(-(pos.x-drag.x)/200),8,Math.max(20,state.bars.length*1.2),
+        geom.plotW,geom.futureSlots||0);
       state.view.end=clampViewEnd(state.view.end);
     }
     setCursor(pos);draw();return;
@@ -510,6 +516,17 @@ const endPointer=e=>{
     dragLabel=null;setCursor(null);draw();return;
   }
   if(dragDraw)finishDragDraw();
+  /* duplo toque restaura a vista (duplo clique já restaura) */
+  if(e.type==='pointerup'&&e.pointerType==='touch'&&drag&&!drag.moved&&
+     drag.mode==='pan'&&(state.tool==='cursor'||state.tool==='hand')&&geom&&
+     zoneAt(evPos(e))==='plot'){
+    const now=Date.now(),pos=evPos(e);
+    if(lastTap&&now-lastTap.t<350&&
+       Math.hypot(pos.x-lastTap.x,pos.y-lastTap.y)<44){
+      lastTap=null;drag=null;setCursor(null);resetChartView();return;
+    }
+    lastTap={t:now,x:pos.x,y:pos.y};
+  }
   if(drag&&!drag.moved&&drag.mode==='pan'&&
      (state.tool==='cursor'||state.tool==='hand')){
     if(drag.candidate)selectElement(drag.candidate);
@@ -536,15 +553,17 @@ cv.addEventListener('wheel',e=>{
   if(zone==='priceAxis'){
     const center=state.priceScale.center!=null?state.priceScale.center:(geom.lo+geom.hi)/2;
     const r=DragCore.priceZoom(state.priceScale.zoom,center,
-      geom.priceAt(pos.y),e.deltaY>0?0.9:1.12);
+      geom.priceAt(pos.y),
+      1/DragCore.wheelFactor(e.deltaY,e.deltaMode,e.ctrlKey||e.metaKey));
     state.priceScale.zoom=r.zoom;state.priceScale.center=r.center;
     draw();return;
   }
   /* zoom de tempo ancorado no candle sob o cursor */
   const idxUnder=geom.idxFloatAt(Math.min(pos.x,geom.plotW));
   const oldCount=state.view.count;
-  const newCount=DragCore.zoomCount(oldCount,e.deltaY>0?1.15:0.87,8,
-    Math.max(20,state.bars.length*1.2));
+  const newCount=DragCore.zoomCount(oldCount,
+    DragCore.wheelFactor(e.deltaY,e.deltaMode,e.ctrlKey||e.metaKey),8,
+    Math.max(20,state.bars.length*1.2),geom.plotW,geom.futureSlots||0);
   const future=geom.futureSlots||0;
   const stepNew=geom.plotW/(newCount+future);
   const startF=idxUnder-Math.min(pos.x,geom.plotW)/stepNew+0.5;

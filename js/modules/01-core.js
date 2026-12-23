@@ -45,6 +45,7 @@ path:'<circle cx="5" cy="19" r="1.8"/><circle cx="11" cy="9" r="1.8"/><circle cx
 curve:'<path d="M4 19C8 6 16 6 20 15"/><circle cx="4" cy="19" r="1.7"/><circle cx="12" cy="7" r="1.7"/><circle cx="20" cy="15" r="1.7"/>',
 triangle:'<path d="M12 5l8 14H4z"/>',
 patterns:'<path d="M3 17l4-6 4 4 4-8 3 5 3-3"/><path d="M3 20h18" stroke-dasharray="3 3"/>',
+liquidity:'<path d="M12 3.5c2.8 3.6 5.5 7.1 5.5 10.3a5.5 5.5 0 1 1-11 0C6.5 10.6 9.2 7.1 12 3.5z"/>',
 patHs:'<path d="M3 16l3-6 3 5 3-9 3 9 3-5 3 6"/><path d="M3 19h18" stroke-dasharray="3 3"/>',
 patIhs:'<path d="M3 8l3 6 3-5 3 9 3-9 3 5 3-6"/><path d="M3 5h18" stroke-dasharray="3 3"/>',
 patDoubleTop:'<path d="M3 18l4-11 4 8 4-8 6 11"/><path d="M3 15h18" stroke-dasharray="3 3"/>',
@@ -135,7 +136,8 @@ const state={ticker:'PETR4',tf:'60m',index:null,data:null,bars:[],view:{end:0,co
   chartType:'candles',logScale:false,invertScale:false,showCrosshair:true,showLastPrice:true,
   magnet:false,lockDrawings:false,compare:null,toolLast:{},freehand:null,replay:{on:false,idx:0,playing:false,timer:null},
   priceScale:{zoom:1,center:null},crossY:-1,liveCache:{},live:{mode:'snapshot',source:'snapshot',updatedAt:null,nextAt:null,intervalSec:60,inFlight:false,key:'',proxy:'',error:'',fallback:'',sourceSymbol:'',notice:''},legendPos:null,panelSize:null,patternLabelOffset:{x:0,y:0},patternLabelOffsets:{},volumeHover:null,
-  subArea:{expanded:false,maxUid:null,scroll:0,loaded:false}};
+  subArea:{expanded:false,maxUid:null,scroll:0,loaded:false},
+  liquidity:{on:false,density:'enxuta'}};
 const $=id=>document.getElementById(id);
 const cv=$('chart'),ctx=cv.getContext('2d');
 let W=0,H=0,geom=null;
@@ -269,10 +271,40 @@ const CandleClock=(()=>{
 const DragCore={
   clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),
   panEnd:(end,dxPx,step,minEnd,maxEnd)=>DragCore.clamp(end-dxPx/Math.max(step,0.01),minEnd,maxEnd),
-  zoomCount:(count,factor,min,max)=>DragCore.clamp(count*factor,min,max),
+  /* Zoom sem candle esticado (v26): teto de espaçamento por candle
+     (antes o zoom chegava a 8 candles na tela, >100px/candle no
+     desktop, corpo fino boiando e escala de preço esticada), piso
+     de espaçamento ao afastar com gesto e preço entre 0,4x e 3,5x. */
+  ZOOM_MAX_STEP:24,ZOOM_MIN_STEP:2,PRICE_ZOOM_MIN:0.4,PRICE_ZOOM_MAX:3.5,
+  zoomMinCount:(plotW,futureSlots)=>{
+    if(!plotW||plotW<80)return 12;
+    return Math.max(12,Math.ceil(plotW/DragCore.ZOOM_MAX_STEP-(futureSlots||0)));},
+  zoomMaxCount:plotW=>{
+    if(!plotW||plotW<80)return 400;
+    return Math.max(DragCore.zoomMinCount(plotW,0),
+      Math.floor(plotW/DragCore.ZOOM_MIN_STEP));},
+  /* gesto de zoom (roda/pinça/eixo tempo): factor<1 aproxima.
+     Já além do limite (período Máx, layout antigo), o retorno é
+     gradual — nunca salta de uma vez. */
+  zoomCount:(count,factor,min,max,plotW,futureSlots)=>{
+    let next=count*factor;
+    if(plotW){
+      if(factor<1)next=Math.max(next,
+        Math.min(count,DragCore.zoomMinCount(plotW,futureSlots)));
+      else if(factor>1)next=Math.min(next,
+        Math.max(count,DragCore.zoomMaxCount(plotW)));
+    }
+    return DragCore.clamp(next,min||8,max||Infinity);},
+  /* roda do mouse/trackpad proporcional ao delta: clique ~12%,
+     trackpad fino suave, ctrl+roda = pinça do trackpad */
+  wheelFactor:(deltaY,deltaMode,ctrlKey)=>{
+    let d=deltaMode===1?deltaY*33:deltaMode===2?deltaY*400:deltaY;
+    d=DragCore.clamp(d,-160,160);
+    return Math.exp(d*(ctrlKey?0.008:0.0011));},
   /* zoom vertical mantendo o preço-âncora na mesma altura da tela */
   priceZoom:(zoom,center,anchor,factor)=>{
-    const z=DragCore.clamp(zoom*factor,0.15,12);
+    const z=DragCore.clamp(zoom*factor,
+      DragCore.PRICE_ZOOM_MIN,DragCore.PRICE_ZOOM_MAX);
     const ratio=zoom/z; /* faixa nova / faixa antiga */
     return{zoom:z,center:anchor-(anchor-center)*ratio};
   },
