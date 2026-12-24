@@ -7,6 +7,16 @@ Laboratório de Backtest) **continua no ar e intocado** até este estar melhor.
 Dados reais do Yahoo Finance com **delay ~15 min** — nunca tempo real, nunca
 simulação disfarçada de cotação. O selo de fonte/delay/erro fica sempre na tela.
 
+> **v30 — agressão:** ferramenta ⚡ no menu lateral, abaixo da
+> estrutura (começa desligada, padrão enxuto 1 zona/lado, bloco
+> fino, etiqueta preço·saldo; compra ciano/venda laranja).
+> Sem arquivo, inferência OHLCV rotulada; importando o negócio a
+> negócio da B3 (Tick by tick, download manual, zip em fluxo),
+> negócios/preços/quantidades/saldo por corretora são reais e o
+> lado do agressor é estimado pela tick rule (leilão e diretos
+> fora do saldo). `prototipo-agressao.html` redireciona para cá.
+> Código em `js/modules/21-agressao.js`.
+>
 > **v29 — estrutura BOS/CHoCH:** ferramenta ⌁ no menu lateral, abaixo
 > da liquidez (BOS discreto a favor da tendência, CHoCH destacado
 > contra, verde para cima/rosa para baixo, sensibilidade
