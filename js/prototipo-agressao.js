@@ -148,15 +148,23 @@ const AggressionCore = (() => {
 if (typeof globalThis !== 'undefined')
   globalThis.AggressionCore = AggressionCore;
 
-/* ---------- tabela BDI “Negócio a negócio” (importação local) --
-   Caminho atual (desde 15/12/2025; página antiga desativada em
-   31/03/2026): arquivos.b3.com.br/bdi > data do pregão > Renda
-   variável > Resumo de ações > Negócio a negócio > exportar CSV.
-   O CSV exportado traz linhas de preâmbulo (descrição/glossário)
-   antes do cabeçalho ';' e números em pt-BR. Campos da tabela:
-   data, código do instrumento, preço, quantidade, hora e código
-   do participante comprador/vendedor. Compatível também com o
-   layout antigo NEGOCIOSAVISTA (.txt/.zip), se o usuário tiver.
+/* ---------- tabela BDI “Tick by tick” (importação local) -----
+   Caminho real verificado em 23/12/2026: menu superior do BDI
+   Equities > Summary of equities > campo Table = Tick by tick
+   (table=TickByTickVariableIncome) > digitar o ticker; o CSV sai
+   pelo link da data em “History of the last 20 business days”
+   (arquivos.b3.com.br/bdi/tabelas/tickercsv/<dd-mm-yyyy>).
+   URL direta da tabela (trocar a data dd-mm-yyyy; sem o parâmetro
+   classification o site cai na tela Download; confira o campo
+   Initial Date, pois o site pode avançar a data):
+   arquivos.b3.com.br/bdi/tabelas/<dd-mm-yyyy>?classification=
+   7b1adb82-a8be-4d9d-8fcf-335da462fc25&table=
+   TickByTickVariableIncome&lang=en-US
+   Colunas: Symbol, Trade Quantity, Price, Trade Identification,
+   Trade Date, Entry Time, Entry Buyer, Entry Seller. O CSV pode
+   trazer preâmbulo antes do cabeçalho ';'. Compatível também com
+   o cabeçalho em português e com o layout antigo NEGOCIOSAVISTA
+   (.txt/.zip), se o usuário tiver.
    O arquivo NÃO traz o lado do agressor. O lado é ESTIMADO pela
    tick rule (preço subiu vs negócio anterior = agressão de compra;
    caiu = venda; igual mantém o último lado). Negócios, preços,
@@ -168,7 +176,7 @@ const B3Core = (() => {
       'tradedate', 'datadopregao', 'data'],
     ticker: ['codigoinstrumento', 'codigodoinstrumento',
       'tickersymbol', 'tckrsymb', 'codigoif', 'papel', 'ativo',
-      'instrumento'],
+      'instrumento', 'symbol'],
     action: ['acaoatualizacao', 'updateaction'],
     price: ['preconegocio', 'precodonegocio', 'grosstradeamount',
       'preco', 'price'],
@@ -178,9 +186,9 @@ const B3Core = (() => {
       'entrytime', 'hora', 'horario'],
     session: ['tiposessaopregao', 'tradingsessionidentification'],
     buyer: ['codigoparticipantecomprador',
-      'participantecomprador', 'buyerparticipantcode'],
+      'participantecomprador', 'buyerparticipantcode', 'entrybuyer'],
     seller: ['codigoparticipantevendedor',
-      'participantevendedor', 'sellerparticipantcode']
+      'participantevendedor', 'sellerparticipantcode', 'entryseller']
   };
   const norm = s => String(s || '').trim().toLowerCase()
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -189,8 +197,13 @@ const B3Core = (() => {
     if (s == null) return NaN;
     let t = String(s).trim().replace(/\s/g, '');
     if (!t) return NaN;
-    if (t.includes(',') && t.includes('.'))
-      t = t.replace(/\./g, '').replace(',', '.');
+    if (t.includes(',') && t.includes('.')) {
+      /* decimal é o último separador: 1.234,56 (pt) ou 1,234.56 (en) */
+      if (t.lastIndexOf(',') > t.lastIndexOf('.'))
+        t = t.replace(/\./g, '').replace(',', '.');
+      else t = t.replace(/,/g, '');
+    } else if (/^\d{1,3}(,\d{3})+$/.test(t))
+      t = t.replace(/,/g, ''); /* milhar en-US: 1,000 = 1000 */
     else if (t.includes(',')) t = t.replace(',', '.');
     else if (/^\d{1,3}(\.\d{3})+$/.test(t))
       t = t.replace(/\./g, ''); /* milhar pt-BR: 2.000 = 2000 */
@@ -515,8 +528,16 @@ const B3Core = (() => {
     return agg.finish();
   }
 
+  /* URL direta da tabela Tick by tick para um pregão (ISO) */
+  function tableUrl(iso) {
+    const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const d = m ? m[3] + '-' + m[2] + '-' + m[1] : '';
+    return 'https://arquivos.b3.com.br/bdi/tabelas/' + d +
+      '?classification=7b1adb82-a8be-4d9d-8fcf-335da462fc25' +
+      '&table=TickByTickVariableIncome&lang=en-US';
+  }
   return { createAggregator, parseText, parseFile, unzipFirstText,
-    parseNumber, parseTime, headerMap, detectSep };
+    parseNumber, parseTime, headerMap, detectSep, tableUrl };
 })();
 if (typeof globalThis !== 'undefined') globalThis.B3Core = B3Core;
 
@@ -581,7 +602,7 @@ function loadAggressionPrefs() {
 
 /* ---------- importação B3: estado, rotina e desenho ---------- */
 let aggB3 = null, aggB3Busy = false;
-const B3_PORTAL = 'https://arquivos.b3.com.br/bdi';
+const b3PortalUrl = () => B3Core.tableUrl(b3ExpectedSession());
 function b3LastImport() {
   try {
     return JSON.parse(localStorage.getItem(
@@ -655,8 +676,9 @@ async function importB3File(file) {
     });
     if (!r.trades) {
       if (status) status.textContent = 'Não achei negócios de ' +
-        ticker + ' nesse arquivo. Confira se exportou a tabela ' +
-        '“Negócio a negócio” do pregão certo e se o papel aberto ' +
+        ticker + ' nesse arquivo. Confira se baixou o CSV da ' +
+        'tabela “Tick by tick” (Negócio a negócio) do pregão ' +
+        'certo, com esse ticker digitado, e se o papel aberto ' +
         'é o que você quer analisar.';
       return;
     }
@@ -671,10 +693,12 @@ async function importB3File(file) {
   } catch (e) {
     if (status) status.textContent = e && e.message === 'pdf'
       ? 'Esse é o PDF do Boletim Diário — ele não serve aqui. ' +
-        'No BDI, abra Renda variável > Resumo de ações > ' +
-        'Negócio a negócio e exporte essa tabela em CSV.'
-      : 'Não consegui ler esse arquivo. Exporte a tabela ' +
-        '“Negócio a negócio” em CSV no BDI da B3 e tente de novo.';
+        'No BDI, abra Equities > Summary of equities, campo ' +
+        'Table = Tick by tick, digite o ticker e baixe o CSV ' +
+        'pelo link da data em “History of the last 20 business ' +
+        'days”.'
+      : 'Não consegui ler esse arquivo. Baixe o CSV da tabela ' +
+        '“Tick by tick” no BDI da B3 e tente de novo.';
   } finally {
     aggB3Busy = false;
     if (bar) bar.hidden = true;
@@ -688,9 +712,9 @@ function b3RoutineHtml() {
   const expectedName = exp[2] + '-' + exp[1] + '-' + exp[0];
   const stale = last && b3IsStale(last.date);
   return '<div class="agg-row" style="margin-top:8px">' +
-    '<a class="agg-import-btn" href="' + B3_PORTAL +
+    '<a class="agg-import-btn" href="' + b3PortalUrl() +
     '" target="_blank" rel="noopener" ' +
-    'style="text-decoration:none">↗ Abrir BDI da B3 (' +
+    'style="text-decoration:none">↗ Abrir Tick by tick na B3 (' +
     expectedName + ')</a>' +
     '<label class="agg-import-btn">📥 Importar arquivo da B3' +
     '<input id="aggB3Import" type="file" ' +
@@ -709,15 +733,24 @@ function b3RoutineHtml() {
     '<p style="margin:8px 0 0;color:var(--mut)">O download é ' +
     'manual por regra da B3; o resto a aplicação faz sozinha.</p>' +
     '<ol class="agg-steps">' +
-    '<li>Toque em <b>Abrir BDI da B3</b>, escolha a data do ' +
-    'pregão (' + expectedName + ') e abra <b>Renda variável &gt; ' +
-    'Resumo de ações &gt; Negócio a negócio</b>.</li>' +
-    '<li>Nessa tabela, toque em <b>exportar CSV</b> (não é o ' +
-    'PDF do boletim). Volte aqui e toque em <b>Importar ' +
-    'arquivo da B3</b> (ou arraste o .csv para este painel). ' +
-    'Tudo é lido só neste aparelho.</li>' +
-    '<li>Confira as zonas ciano/laranja e o resumo acima. ' +
-    'Rotina: baixar → importar → conferir zonas.</li></ol>';
+    '<li>Toque em <b>Abrir Tick by tick na B3</b>: abre direto ' +
+    'na tabela do pregão ' + expectedName + '. Confira o campo ' +
+    '<b>Initial Date</b> (data inicial) — o site pode avançar ' +
+    'a data. Se cair na tela <b>Download</b>, volte e use o ' +
+    'menu superior: <b>Equities</b> (Renda variável) &gt; ' +
+    '<b>Summary of equities</b> (Resumo de ações), campo ' +
+    '<b>Table</b> (Tabela) = <b>Tick by tick</b> ' +
+    '(Negócio a negócio).</li>' +
+    '<li>Digite o ticker <b>' +
+    String(state.ticker || '').toUpperCase() + '</b> e, em ' +
+    '<b>History of the last 20 business days</b> (Histórico ' +
+    'dos últimos 20 dias úteis), toque no link da data do ' +
+    'pregão para baixar o <b>CSV</b> — não é o PDF do ' +
+    'boletim.</li>' +
+    '<li>Volte aqui e toque em <b>Importar arquivo da B3</b> ' +
+    '(ou arraste o .csv para este painel). Tudo é lido só ' +
+    'neste aparelho. Confira as zonas ciano/laranja e o ' +
+    'resumo acima. Rotina: baixar → importar → conferir zonas.</li></ol>';
 }
 function drawB3Zones(col, light, blockH, labels) {
   const cap = { enxuta: 2, normal: 3, completa: 4 }
@@ -930,7 +963,9 @@ function syncAggressionPanel(count) {
   const b3box = document.getElementById('aggB3Box');
   if (b3box && !aggB3Busy) {
     const key = (aggB3 ? aggB3.ticker + aggB3.trades : 'none') +
-      '|' + JSON.stringify(b3LastImport());
+      '|' + JSON.stringify(b3LastImport()) + '|' +
+      b3ExpectedSession() + '|' +
+      String(state.ticker || '').toUpperCase();
     if (b3box.dataset.key !== key) {
       b3box.dataset.key = key;
       b3box.innerHTML = b3RoutineHtml();

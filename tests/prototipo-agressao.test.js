@@ -248,14 +248,20 @@ test('B3: PDF do boletim é recusado com erro claro', async () => {
     core.parseFile({ name: 'BDI_00_20261222.pdf', size: 10 },
       'PETR4'), /pdf/);
   assert.match(js, /PDF do Boletim Diário — ele não serve/);
-  assert.match(js, /exporte essa tabela em CSV/);
+  assert.match(js, /History of the last 20 business/);
 });
 
 test('B3: importação local, rotina e selos no protótipo', () => {
   assert.match(js, /Importar arquivo da B3/);
-  assert.match(js, /Abrir BDI da B3/);
-  assert.match(js, /arquivos\.b3\.com\.br\/bdi/);
-  assert.match(js, /Renda variável &gt; ' \+\s*\n?\s*'Resumo de ações &gt; Negócio a negócio|Resumo de ações/);
+  assert.match(js, /Abrir Tick by tick na B3/);
+  assert.match(js, /arquivos\.b3\.com\.br\/bdi\/tabelas\//);
+  assert.match(js, /TickByTickVariableIncome/);
+  assert.match(js, /classification=7b1adb82-a8be-4d9d-8fcf-335da462fc25/);
+  assert.match(js, /Equities<\/b> \(Renda variável\)/);
+  assert.match(js, /Summary of equities<\/b> \(Resumo de ações\)/);
+  assert.match(js, /Table<\/b> \(Tabela\) = <b>Tick by tick<\/b>/);
+  assert.match(js, /History of the last 20 business days/);
+  assert.match(js, /Initial Date/);
   assert.doesNotMatch(js, /_NEGOCIOSAVISTA|Dados Públicos \//,
     'sem o caminho antigo como principal');
   assert.match(js, /download é ' \+\s*\n?\s*'manual por regra da B3|manual por regra da B3/);
@@ -268,4 +274,43 @@ test('B3: importação local, rotina e selos no protótipo', () => {
   assert.match(js, /confluent|confluência|◆/, 'confluência visual');
   assert.doesNotMatch(js, /arquivos\.b3\.com\.br\/api|rapinegocios/,
     'sem download automatizado da B3');
+});
+
+test('B3: CSV Tick by tick com cabeçalho em inglês', () => {
+  const core = loadB3();
+  /* fixture SINTÉTICA nas colunas reais da tabela Tick by tick:
+     Symbol, Trade Quantity, Price, Trade Identification,
+     Trade Date, Entry Time, Entry Buyer, Entry Seller */
+  const text = [
+    'Daily Bulletin',
+    'Tick by tick;table description',
+    'Symbol;Trade Quantity;Price;Trade Identification;' +
+      'Trade Date;Entry Time;Entry Buyer;Entry Seller',
+    'PETR4;1,000;40.00;1;22/12/2026;10:00:00;10;20',
+    'PETR4;2,000;40.10;2;22/12/2026;10:01:00;10;20',
+    'PETR4;3,000;40.00;3;22/12/2026;10:02:00;30;20',
+    'VALE3;9,999;55.00;4;22/12/2026;10:03:00;10;20'
+  ].join('\n');
+  const r = core.parseText(text, 'PETR4');
+  assert.equal(r.trades, 3, 'preâmbulo ignorado, só PETR4');
+  assert.equal(r.buyQty, 2000, 'milhar en-US 2,000 = 2000');
+  assert.equal(r.sellQty, 3000);
+  assert.equal(r.unknownQty, 1000);
+  assert.equal(r.date.iso, '2026-12-22');
+  assert.equal(r.topBuyer.code, '10');
+  assert.ok(r.topSeller.saldo < 0);
+  assert.equal(core.parseNumber('1,234.56'), 1234.56);
+  assert.equal(core.parseNumber('1.234,56'), 1234.56);
+});
+
+test('B3: URL direta da tabela Tick by tick', () => {
+  const core = loadB3();
+  assert.equal(core.tableUrl('2026-12-22'),
+    'https://arquivos.b3.com.br/bdi/tabelas/22-12-2026' +
+    '?classification=7b1adb82-a8be-4d9d-8fcf-335da462fc25' +
+    '&table=TickByTickVariableIncome&lang=en-US');
+  assert.match(js, /b3PortalUrl\(\)/,
+    'botão abre direto a tabela com a data do pregão esperado');
+  assert.match(js, /tickercsv\/<dd-mm-yyyy>/,
+    'padrão do CSV documentado no código');
 });
