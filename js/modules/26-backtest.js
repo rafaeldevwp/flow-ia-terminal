@@ -560,12 +560,28 @@
       btState.strategies[0];
   }
   function renderStrategyOptions() {
-    var sel = $('btStrategy'), groups = {};
-    btState.strategies.forEach(function (s) { (groups[s.group] = groups[s.group] || []).push(s); });
-    sel.innerHTML = Object.keys(groups).map(function (g) {
-      return '<optgroup label="' + esc(g) + '">' + groups[g].map(function (s) {
-        return '<option value="' + esc(s.id) + '">' + esc(s.name) +
-          ' (' + esc(s.status || '') + ')</option>';
+    var sel = $('btStrategy');
+    /* agrupado por veredito; reprovada marcada, clássicas separadas */
+    var ORDER = [
+      ['Aprovada nos testes', function (s) { return s.status === 'aprovada'; }],
+      ['Promissoras', function (s) { return s.status === 'promissora'; }],
+      ['Experimentais', function (s) {
+        return s.group !== 'Clássicas do Profit' &&
+          ['aprovada', 'promissora', 'reprovada'].indexOf(s.status) < 0; }],
+      ['Clássicas do Profit', function (s) { return s.group === 'Clássicas do Profit'; }],
+      ['Reprovada — só comparação', function (s) { return s.status === 'reprovada'; }]
+    ];
+    sel.innerHTML = ORDER.map(function (pair) {
+      var list = btState.strategies.filter(pair[1]);
+      if (!list.length) return '';
+      return '<optgroup label="' + esc(pair[0]) + '">' + list.map(function (s) {
+        var sub = (s.status || '') +
+          ((s.timeframes && s.timeframes.length)
+            ? ' · TF ' + s.timeframes.join('/') : '');
+        return '<option value="' + esc(s.id) + '" data-main="' + esc(s.name) +
+          '" data-sub="' + esc(sub) + '"' +
+          (s.status === 'reprovada' ? ' data-tone="reprovada"' : '') + '>' +
+          esc(s.name) + ' (' + esc(s.status || '') + ')</option>';
       }).join('') + '</optgroup>';
     }).join('');
     sel.value = 'trap';

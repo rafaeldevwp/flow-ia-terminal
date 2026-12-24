@@ -70,6 +70,7 @@ footer{color:var(--mut);font-size:12px;padding:18px 14px;max-width:1240px;margin
   .sectorTitle{font-size:17px}
 }
 </style>
+<link rel="stylesheet" href="css/selects.css">
 </head>
 <body>
 <header>
@@ -298,5 +299,6 @@ document.querySelectorAll('[data-w]').forEach(inp=>inp.oninput=()=>{
 })();
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||done)return;done=true;location.reload();});navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{if(r.waiting&&navigator.serviceWorker.controller)r.waiting.postMessage({type:'SKIP_WAITING'});r.update().catch(()=>{});}).catch(()=>{});}
 </script>
+<script src="js/modules/27-selects.js"></script>
 </body>
 </html>

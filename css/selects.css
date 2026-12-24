@@ -1,0 +1,68 @@
+/* v36 — seletor formatado do FlowGraph (substitui o popup nativo cru).
+   O <select> nativo continua no DOM como fonte de verdade (valor/eventos),
+   escondido; o botão + lista são desenhados no tema. */
+.fg-dd{position:relative;display:inline-flex;max-width:100%;vertical-align:middle}
+.fg-dd-native{position:absolute!important;width:1px!important;height:1px!important;
+  min-height:0!important;opacity:0!important;pointer-events:none!important;
+  border:0!important;padding:0!important;margin:0!important;overflow:hidden}
+.fg-dd-btn{display:inline-flex;align-items:center;gap:8px;width:100%;min-height:44px;
+  border:1px solid var(--line,#1C2A47);border-radius:8px;
+  background:var(--panel2,#131E36);color:var(--txt,#F2F5FA);
+  font:600 13px Inter,system-ui,sans-serif;padding:6px 10px;cursor:pointer;
+  text-align:left;min-width:0}
+.fg-dd-btn:hover{border-color:var(--acc,#0EA5FF)}
+.fg-dd-btn:focus-visible{outline:2px solid var(--acc,#0EA5FF);outline-offset:1px}
+.fg-dd-btn[disabled]{opacity:.5;cursor:not-allowed}
+.fg-dd-btn .fg-dd-val{flex:1 1 auto;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
+.fg-dd-btn .fg-dd-sub{display:block;font-size:11px;font-weight:600;
+  color:var(--mut,#8A94A8);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fg-dd-btn .fg-dd-chev{flex:0 0 auto;color:var(--mut,#8A94A8);font-size:11px;
+  transition:transform .15s}
+.fg-dd.open .fg-dd-chev{transform:rotate(180deg)}
+.fg-dd-list{position:fixed;z-index:9999;overflow-y:auto;overscroll-behavior:contain;
+  background:var(--panel,#0E1526);color:var(--txt,#F2F5FA);
+  border:1px solid var(--line,#1C2A47);border-radius:10px;padding:4px;
+  box-shadow:0 14px 40px rgba(0,0,0,.55);scrollbar-width:thin}
+.fg-dd-group{padding:8px 10px 3px;font:800 10.5px Inter,system-ui,sans-serif;
+  letter-spacing:.06em;text-transform:uppercase;color:var(--mut,#8A94A8)}
+.fg-dd-opt{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;
+  border:0;border-radius:7px;background:transparent;color:inherit;
+  font:600 13px Inter,system-ui,sans-serif;padding:7px 10px;cursor:pointer;
+  text-align:left;min-width:0}
+.fg-dd-opt .fg-dd-val{flex:1 1 auto;min-width:0;line-height:1.3}
+.fg-dd-opt .fg-dd-sub{display:block;font-size:11px;font-weight:600;
+  color:var(--mut,#8A94A8);line-height:1.3}
+.fg-dd-opt:hover,.fg-dd-opt.fg-dd-active{background:var(--panel2,#131E36)}
+.fg-dd-opt[aria-selected="true"]{background:rgba(14,165,255,.16);
+  box-shadow:inset 2px 0 0 var(--acc,#0EA5FF)}
+.fg-dd-opt[disabled]{opacity:.45;cursor:not-allowed}
+.fg-dd-opt .fg-dd-check{flex:0 0 auto;width:16px;text-align:center;
+  color:var(--acc,#0EA5FF);font-weight:800}
+.fg-dd-opt.fg-dd-reprovada .fg-dd-val{color:var(--dn,#FF3B5C)}
+/* contextos: o botão herda a largura que o select tinha */
+#btView .fld .fg-dd{display:flex;width:100%}
+#btView .fld .fg-dd-btn{min-height:48px;font-size:14px;background:var(--card2,#16223C)}
+.cfg-row .fg-dd{width:110px}
+.radar-ctl .fg-dd,.fg-radar-bar .fg-dd{display:flex;width:100%}
+#wlSelect+.fg-dd,#watchlist .fg-dd{display:flex;width:100%;margin-top:8px}
+.warren-density .fg-dd{flex:1;min-width:0}
+.warren-density .fg-dd-btn{min-height:44px;background:transparent;border:0}
+#liveInterval+.fg-dd .fg-dd-btn{min-height:36px;font-size:12px;padding:4px 8px}
+.pp-rp-row .fg-dd{flex:1;min-width:0}
+#sidePanel .fg-dd,.rp-body .fg-dd{flex:1;min-width:0}
+.controls .fg-dd{display:flex;width:100%;margin-top:4px}
+@media(max-width:900px){
+  .cfg-row .fg-dd{width:130px}
+  .fg-dd-btn{font-size:14px}
+}
+/* tema claro (preset claro/papel): lista clara legível */
+body.chart-light .fg-dd-btn{background:#FFFFFF;color:#0F172A;border-color:#CBD5E1}
+body.chart-light .fg-dd-btn .fg-dd-sub,body.chart-light .fg-dd-btn .fg-dd-chev{color:#64748B}
+body.chart-light .fg-dd-list{background:#FFFFFF;color:#0F172A;border-color:#CBD5E1;
+  box-shadow:0 14px 40px rgba(15,23,42,.25)}
+body.chart-light .fg-dd-group{color:#64748B}
+body.chart-light .fg-dd-opt:hover,body.chart-light .fg-dd-opt.fg-dd-active{background:#F1F5F9}
+body.chart-light .fg-dd-opt[aria-selected="true"]{background:#E0F2FE}
+body.chart-light .fg-dd-opt .fg-dd-sub{color:#64748B}
+body.chart-light #btView .fld .fg-dd-btn{background:#FFFFFF}

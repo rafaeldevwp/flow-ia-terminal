@@ -16,6 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/selects.css">
 </head>
 <body data-mobile="grafico" class="app-shell fg-workspace fg-p0">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="flagClip"><rect width="24" height="16" rx="2"/></clipPath></defs></svg>
@@ -58,7 +59,7 @@
     <p><b>Vínculo, workspaces, alertas e plano (v34):</b> vínculo global por ativo (chip 🔗 no topo; desvinculado mostra a divergência, nunca silenciosa), workspaces por contexto (Swing — análise, Posições, Revisão, Só gráfico, Gráfico + Radar) salvando papel, TF, módulo e indicadores por dispositivo, alertas criados do gráfico (toque longo/clique direito num preço ou botão 🔔 Alerta) com central única, plano paper com entrada/stop/alvo arrastáveis no gráfico (nenhuma ordem real é enviada) e carimbo de frescor com fonte, horário real do dado e atraso. Alertas só disparam com esta página aberta (notificação do navegador é opcional e pede permissão). Dado com mais de 45 min (intradiário) ou de pregão anterior (1D/1S) aparece esmaecido como velho.</p>
     <p><b>Replay de swing</b> (botão ⏪ Replay, no menu ⋯ no celular): reproduz candles fechados reais um a um com o futuro escondido — indicadores, Warren, liquidez, BOS/CHoCH e agressão inferida recalculam só até o cursor; Radar, Notícias, alertas reais e fundamentos ficam pausados. Controles: play/pause, ±1/±10 candles, 0,25–8 candles/s, progresso, ir para data, reiniciar e sair (Espaço, setas, Shift+setas, [ ] e Esc no notebook). Paper separado sem ordem real: mercado executa na abertura do próximo candle revelado, limite ao tocar, stop e alvo no mesmo candle = stop primeiro. Arrastar o progresso para frente marca a sessão como exploratória. Sem tick/book: a unidade é o candle fechado, e o histórico intradiário do Yahoo é curto (a faixa disponível aparece antes de iniciar).</p>
     <p><b>Backtest</b> (🧪 no trilho de módulos, aba Backtest no celular ou menu ⋯): as 19 estratégias do pool com parâmetros editáveis, papel/TF/período, capital, custos e slippage declarados e motor sem lookahead — sinal executa na abertura do candle seguinte, stop e alvo no mesmo candle resolve pelo stop (trade marcado ambíguo), gap preenche na abertura. Relatório com curva, drawdown, Sharpe/Sortino com fórmula aberta e trades clicáveis no gráfico; otimização com treino/teste 70/30, walk-forward e alerta de colapso no teste; salvar, comparar e exportar CSV/NTSL (não compilado). Abre vinculado ao papel e TF atuais do gráfico. Backtest não é prova: a validação é paper daqui para frente, regra congelada.</p>
-    <p>Versão do app: <b id="appVersion">v35</b>. Se algo parecer desatualizado, Ajustes do gráfico (⚙) → <b>Forçar atualização</b> limpa o cache do app sem apagar desenhos, posições nem layouts.</p>
+    <p>Versão do app: <b id="appVersion">v36</b>. Se algo parecer desatualizado, Ajustes do gráfico (⚙) → <b>Forçar atualização</b> limpa o cache do app sem apagar desenhos, posições nem layouts.</p>
     <p>Atalhos: <b>Ctrl+K</b> busca, <b>Ctrl+\</b> mostra/esconde a área do módulo (Radar, Notícias, Posições, boleta), <b>Ctrl+Z</b> desfaz desenho, <b>Delete/Backspace</b> apaga o elemento selecionado (desenho, indicador, estratégia, padrão ou comparação), ou use a lixeira que aparece na tela, <b>Esc</b> fecha painéis.</p>
   </div>
 </header>
@@ -340,5 +341,6 @@
 <script src="js/modules/24-workspace.js"></script>
 <script src="js/modules/25-profit-p0.js"></script>
 <script src="js/modules/26-backtest.js"></script>
+<script src="js/modules/27-selects.js"></script>
 </body>
 </html>

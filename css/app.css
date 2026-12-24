@@ -3021,9 +3021,16 @@ body.bt-open #moduleShowTab{display:none!important}
   body[data-mobile="backtest"] #rightPanel,
   body[data-mobile="backtest"] #watchlist{display:none!important}
 }
---txt:#F2F5FA;--mut:#8A94A8;--acc:#22D3EE;--good:#16C784;--bad:#F6465D;
---amber:#FFD166}
-font-family:Inter,system-ui,-apple-system,sans-serif;font-size:15px}
+#btView{--card:#101A30;--card2:#16223C;--line:#1C2A47;
+  --txt:#F2F5FA;--mut:#8A94A8;--acc:#22D3EE;--good:#16C784;--bad:#F6465D;
+  --amber:#FFD166;font-family:Inter,system-ui,-apple-system,sans-serif}
+/* v36: canvas do relatório no fluxo do card — a regra global
+   canvas{position:absolute;inset:0} fazia curva/gráfico cobrirem a tela */
+#btView canvas{position:relative;inset:auto;width:100%;display:block;
+  cursor:default;touch-action:pan-y;user-select:auto;-webkit-user-select:auto}
+body.chart-light #btView{--card:#FFFFFF;--card2:#F1F5F9;--line:#CBD5E1;
+  --txt:#0F172A;--mut:#64748B;background:#F8FAFC;color:#0F172A}
+body.chart-light #btView .info,body.chart-light #btView .premissas ul{color:#334155}
 #btView .top{padding:14px 16px 4px;max-width:1400px;margin:0 auto}
 #btView .top h1{font-size:22px;margin:0}
 #btView .badge{background:var(--amber);color:#111827;font-size:11px;font-weight:800;

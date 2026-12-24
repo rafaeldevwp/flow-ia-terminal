@@ -13,9 +13,9 @@
      decide é o cliente (banner "Nova versão — Atualizar" ou o
      cliente antigo, que já manda SKIP_WAITING ao detectar).
    - Activate apaga caches antigos e assume os clientes. */
-var APP_VERSION = 'v35';
-var CACHE = 'flow-ia-terminal-v35';
-var SHELL = [".", "index.html", "radar.html", "css/app.css", "manifest.json",
+var APP_VERSION = 'v36';
+var CACHE = 'flow-ia-terminal-v36';
+var SHELL = [".", "index.html", "radar.html", "css/app.css", "css/selects.css", "manifest.json",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png",
   "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",
   "js/vendor/indicators.js", "js/vendor/strategies.js", "js/vendor/engine.js",
@@ -38,6 +38,7 @@ var SHELL = [".", "index.html", "radar.html", "css/app.css", "manifest.json",
   "js/modules/24-workspace.js",
   "js/modules/25-profit-p0.js",
   "js/modules/26-backtest.js",
+  "js/modules/27-selects.js",
   "data-pro/index.json"];
 var RUNTIME_MAX = 220;
 

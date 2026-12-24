@@ -89,12 +89,12 @@ test('Agressão: teto por lado e sem look-ahead', () => {
     'poucos candles: nenhuma marca inventada');
 });
 
-test('Agressão: oficial v35, protótipo redireciona sem remendo', () => {
+test('Agressão: oficial v36, protótipo redireciona sem remendo', () => {
   assert.match(official, /js\/modules\/21-agressao\.js/,
     'oficial carrega o módulo de agressão');
   assert.match(sw, /21-agressao\.js/, 'módulo no precache do SW');
-  assert.match(sw, /flow-ia-terminal-v35/, 'cache bump v35');
-  assert.match(version, /"v35"/, 'oficial v35');
+  assert.match(sw, /flow-ia-terminal-v36/, 'cache bump v36');
+  assert.match(version, /"v36"/, 'oficial v36');
   assert.match(proto, /location\.replace\('\.\/'\+location\.search\)/,
     'protótipo redireciona preservando a query');
   assert.doesNotMatch(official, /prototipo-agressao/,
