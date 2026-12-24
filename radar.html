@@ -77,6 +77,7 @@ footer{color:var(--mut);font-size:12px;padding:18px 14px;max-width:1240px;margin
   <div class="sub" id="meta">Carregando universo da B3…</div>
   <nav>
     <button id="tabRadar" class="on">Radar do dia</button>
+    <button id="tabMov">Movimentação do dia</button>
     <button id="tabSub">Subradar: segmentadas e baratas</button>
     <button id="tabAll">Universo completo</button>
     <a href="index.html?module=radar">Gráfico (módulo Radar)</a>
@@ -90,6 +91,9 @@ footer{color:var(--mut);font-size:12px;padding:18px 14px;max-width:1240px;margin
     <div><label>Setor / segmento</label><select id="sector"><option value="">Todos os setores</option></select></div>
     <div><label>Liquidez mínima (R$/dia, média 20d)</label><select id="liq"><option value="0">Sem mínimo</option><option value="100000">R$ 100 mil</option><option value="500000" selected>R$ 500 mil</option><option value="2000000">R$ 2 milhões</option><option value="10000000">R$ 10 milhões</option></select></div>
     <div id="priceBox" hidden><label>Preço máximo “barata” (R$)</label><input id="maxPrice" type="number" min="0.1" step="0.5" value="20"></div>
+    <div id="movSortBox" hidden><label>Ordenar movimentação</label><select id="movSort"><option value="altas">Maiores altas</option><option value="baixas">Maiores baixas</option><option value="finvol">Volume financeiro</option><option value="relvol">Volume relativo</option></select></div>
+    <div id="movMinBox" hidden><label>Vol. financeiro mín. do dia</label><select id="movMin"><option value="1000000">R$ 1 milhão</option><option value="5000000" selected>R$ 5 milhões</option><option value="20000000">R$ 20 milhões</option></select></div>
+    <div id="movRefBox" hidden><label>Atualizar (auto 15 min)</label><button id="movRefresh" style="width:100%;min-height:44px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font-weight:700;cursor:pointer">↻ Agora</button></div>
     <div><label>Mostrar</label><select id="limit"><option>25</option><option selected>50</option><option>100</option><option>250</option></select></div>
     <div class="weights" id="weights"></div>
   </section>
@@ -103,19 +107,22 @@ footer{color:var(--mut);font-size:12px;padding:18px 14px;max-width:1240px;margin
 const $=id=>document.getElementById(id);
 const WEIGHT_DEFS=RadarCore.WEIGHT_DEFS;
 let DATA=null,tab='radar',sortKey='score',sortDir=-1;
+let MOV={rows:null,at:0,loading:false,error:'',anomalies:0,total:0};
 const weights=RadarCore.defaultWeights();
 /* filtros persistem no reload (mesmo aparelho) */
 const RADAR_PREFS_KEY='flowia:radar-full:filtros';
 function saveRadarPrefs(){
   try{localStorage.setItem(RADAR_PREFS_KEY,JSON.stringify({tab,sortKey,sortDir,
     q:$('q').value,type:$('type').value,sector:$('sector').value,
-    liq:$('liq').value,maxPrice:$('maxPrice').value,limit:$('limit').value,
+    liq:$('liq').value,maxPrice:$('maxPrice').value,limit:$('limit').value,movSort:$('movSort').value,movMin:$('movMin').value,
     weights}));}catch(e){}
 }
 function loadRadarPrefs(){
   try{const o=JSON.parse(localStorage.getItem(RADAR_PREFS_KEY)||'null');
     if(!o)return;
-    if(['radar','sub','all'].includes(o.tab))tab=o.tab;
+    if(['radar','mov','sub','all'].includes(o.tab))tab=o.tab;
+    if(['altas','baixas','finvol','relvol'].includes(o.movSort))$('movSort').value=o.movSort;
+    if(isFinite(+o.movMin)&&+o.movMin>0)$('movMin').value=String(o.movMin);
     if(typeof o.sortKey==='string')sortKey=o.sortKey;
     if(o.sortDir===1||o.sortDir===-1)sortDir=o.sortDir;
     if(typeof o.q==='string')$('q').value=o.q;
@@ -166,7 +173,60 @@ function tableHtml(rows){
   <th>Motivos</th><th>Gatilho / stop / alvo</th></tr></thead>
   <tbody>${rows.map(rowHtml).join('')||'<tr><td colspan="7" class="mut">Nenhum papel passa nos filtros atuais'+($('q').value.trim()?' para “'+esc($('q').value.trim())+'”':'')+'. Apague a busca, baixe a liquidez mínima ou troque tipo/setor.</td></tr>'}</tbody></table>`;
 }
+
+async function fetchMovers(){
+  if(MOV.loading)return;MOV.loading=true;if(tab==='mov')render();
+  try{
+    const pages=await Promise.all([1,2].map(pg=>
+      fetch('https://brapi.dev/api/quote/list?limit=2000&page='+pg)
+        .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})));
+    const stocks=pages.flatMap(d=>(d&&d.stocks)||[]);
+    if(!stocks.length)throw new Error('lista vazia da fonte');
+    const base={};
+    if(DATA)DATA.rows.forEach(r=>{if(r.metrics&&r.metrics.finVol20>0)base[r.ticker]=r.metrics.finVol20;});
+    const parsed=RadarCore.parseMovers(stocks,base);
+    MOV.rows=parsed.rows;MOV.anomalies=parsed.anomalies;MOV.total=parsed.total;
+    MOV.at=Date.now();MOV.error='';
+  }catch(e){MOV.error=friendlyErr(e);}
+  MOV.loading=false;if(tab==='mov')render();
+}
+function ensureMovers(force){
+  if(force||!MOV.rows||Date.now()-MOV.at>=15*60*1000)fetchMovers();
+}
+setInterval(()=>{if(tab==='mov'&&!document.hidden)ensureMovers(false);},60000);
+function movRowHtml(r,i){
+  const ch=r.changePct;
+  return `<tr class="row" data-t="${esc(r.ticker)}" title="Abrir no gráfico">
+  <td><span class="mut">${i+1}</span> <span class="tick">${esc(r.ticker)}</span><div class="name">${esc(r.name)} · ${esc(typeLabel(r))}${r.sector?' · '+esc(r.sector):''}</div></td>
+  <td><b>${fmtPrice(r.price)}</b><div class="${ch>=0?'up':'dn'}">${ch>=0?'+':''}${ch.toFixed(2)}%</div></td>
+  <td>≈ ${fmtMoney(r.finVol)}<div class="mut">${r.qty.toLocaleString('pt-BR')} papéis</div></td>
+  <td>${r.relVol!=null?r.relVol.toFixed(1)+'x':'—'}<div class="mut">vs média 20d do snapshot</div></td></tr>`;
+}
+function renderMov(){
+  const limit=+$('limit').value;
+  if(!MOV.rows){
+    $('kpis').innerHTML='';
+    $('content').innerHTML='<p class="mut">'+(MOV.loading?'Buscando movimentação do dia (brapi, delay ~15 min)…':
+      'Não foi possível buscar a movimentação ('+esc(MOV.error||'sem rede')+'). <button onclick="ensureMovers(true)" style="min-height:44px;padding:8px 14px">Tentar novamente</button>')+'</p>';
+    return;
+  }
+  const rows=RadarCore.rankMovers(MOV.rows,{sort:$('movSort').value,minFin:+$('movMin').value,q:$('q').value});
+  const hhmm=new Date(MOV.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  const lead=rows[0];
+  $('kpis').innerHTML=
+    `<div class="kpi"><b>${hhmm}</b><span>atualizado (brapi, delay ~15 min, auto a cada 15 min)</span></div>
+     <div class="kpi"><b>${MOV.rows.length}</b><span>papéis com dados de ${MOV.total} listados${MOV.anomalies?' · '+MOV.anomalies+' anomalias fora':''}</span></div>
+     <div class="kpi"><b>${rows.length}</b><span>passam no filtro (vol. financeiro do dia ≥ ${fmtMoney(+$('movMin').value)})</span></div>
+     <div class="kpi"><b>${lead?lead.ticker+' '+(lead.changePct>=0?'+':'')+lead.changePct.toFixed(2)+'%':'—'}</b><span>líder na ordenação atual</span></div>`;
+  $('content').innerHTML='<div class="note">Movimentação do dia de todo o mercado listado. Volume financeiro <b>estimado</b> (preço × quantidade); volume relativo compara com a média de 20 dias do snapshot do Radar. Anomalias (|variação| &gt; 35%, típico de evento societário) ficam fora. Delay ~15 min — não é tempo real.</div>'+
+    `<table><thead><tr><th>Papel</th><th>Preço / dia</th><th>Vol. financeiro do dia</th><th>Vol. relativo</th></tr></thead><tbody>${
+      rows.slice(0,limit).map(movRowHtml).join('')||'<tr><td colspan="4" class="mut">Nenhum papel passa no filtro atual. Baixe o volume financeiro mínimo ou apague a busca.</td></tr>'}</tbody></table>`;
+  document.querySelectorAll('tr.row').forEach(tr=>tr.onclick=()=>{
+    location.href='index.html?module=radar&ticker='+encodeURIComponent(tr.dataset.t);});
+}
+
 function render(){
+  if(tab==='mov'){renderMov();return;}
   if(!DATA)return;
   const rows=filtered(),limit=+$('limit').value;
   const withData=DATA.rows.filter(r=>r.metrics).length;
@@ -195,14 +255,20 @@ function render(){
 }
 function setTab(t){tab=t;
   $('tabRadar').classList.toggle('on',t==='radar');
+  $('tabMov').classList.toggle('on',t==='mov');
   $('tabSub').classList.toggle('on',t==='sub');
   $('tabAll').classList.toggle('on',t==='all');
   $('priceBox').hidden=t!=='sub';
+  $('movSortBox').hidden=t!=='mov';$('movMinBox').hidden=t!=='mov';$('movRefBox').hidden=t!=='mov';
+  $('weights').style.display=t==='mov'?'none':'';
   /* Universo ignora a liquidez na exibição sem apagar o filtro */
   $('liq').disabled=t==='all';
   $('liq').title=t==='all'?'Universo mostra todos, sem mínimo (filtro guardado para as outras abas)':'';
-  saveRadarPrefs();render();}
+  saveRadarPrefs();if(t==='mov')ensureMovers(false);render();}
 $('tabRadar').onclick=()=>setTab('radar');
+$('tabMov').onclick=()=>setTab('mov');
+$('movRefresh').onclick=()=>ensureMovers(true);
+['movSort','movMin'].forEach(id=>$(id).addEventListener('change',()=>{saveRadarPrefs();render();}));
 $('tabSub').onclick=()=>setTab('sub');
 $('tabAll').onclick=()=>setTab('all');
 ['q','type','sector','liq','maxPrice','limit'].forEach(id=>{
@@ -213,7 +279,7 @@ $('weights').innerHTML=WEIGHT_DEFS.map(([k,label])=>
   `<div><label>${label} · <span id="wv-${k}">${weights[k]}</span></label><input type="range" min="0" max="50" value="${weights[k]}" data-w="${k}"></div>`).join('');
 document.querySelectorAll('[data-w]').forEach(inp=>inp.oninput=()=>{
   weights[inp.dataset.w]=+inp.value;$('wv-'+inp.dataset.w).textContent=inp.value;
-  saveRadarPrefs();render();});
+  saveRadarPrefs();if(t==='mov')ensureMovers(false);render();});
 (async()=>{
   try{
     const r=await fetch('data-radar/radar.json');if(!r.ok)throw new Error('HTTP '+r.status);

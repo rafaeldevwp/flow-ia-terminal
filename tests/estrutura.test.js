@@ -117,7 +117,7 @@ test('Estrutura : teto de marcas e sensibilidade', () => {
   assert.equal(core.SENS.externa, 5);
 });
 
-test('Estrutura: oficial v31, protótipo redireciona sem remendo', () => {
+test('Estrutura: oficial v32, protótipo redireciona sem remendo', () => {
   assert.match(official, /js\/modules\/20-estrutura\.js/,
     'oficial carrega o módulo de estrutura');
   assert.doesNotMatch(official, /prototipo-estrutura/,
@@ -127,9 +127,9 @@ test('Estrutura: oficial v31, protótipo redireciona sem remendo', () => {
   assert.match(proto, /location\.replace\('\.\/'\+location\.search\)/,
     'página do protótipo redireciona preservando a query');
   assert.match(proto, /FlowGraph/, 'redirect com o nome FlowGraph');
-  assert.match(version, /"v31"/, 'oficial v31');
+  assert.match(version, /"v32"/, 'oficial v32');
   assert.match(sw, /20-estrutura\.js/, 'módulo no precache do SW');
-  assert.match(sw, /flow-ia-terminal-v31/, 'cache bump v31');
+  assert.match(sw, /flow-ia-terminal-v32/, 'cache bump v32');
   assert.match(strat, /id="structRailBtn"/, 'botão no menu lateral');
   assert.ok(strat.indexOf('liqRailBtn') < strat.indexOf('structRailBtn'),
     'estrutura abaixo da liquidez no trilho');

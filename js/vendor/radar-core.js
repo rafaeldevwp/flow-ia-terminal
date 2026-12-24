@@ -110,6 +110,62 @@
       .map(function (sec) { return { sector: sec, rows: bySec[sec] }; });
   }
 
+
+  /* ---------- Movimentação do dia (brapi /api/quote/list) ----------
+     Uma chamada traz o mercado inteiro: preço, variação % do dia e
+     quantidade negociada. Volume financeiro do dia é ESTIMADO
+     (preço atual x quantidade), declarado na tela. Volume relativo
+     compara esse financeiro com a média de 20d do snapshot do Radar.
+     Anomalia (|variação| > 35%, típico de evento societário) e
+     índice disfarçado (preço > R$ 10 mil) ficam fora, contados. */
+  var MOVER_SORTS = [
+    ['altas', 'Maiores altas'],
+    ['baixas', 'Maiores baixas'],
+    ['finvol', 'Volume financeiro'],
+    ['relvol', 'Volume relativo']
+  ];
+  function parseMovers(stocks, finVol20ByTicker) {
+    var rows = [], anomalies = 0, semDados = 0;
+    (stocks || []).forEach(function (x) {
+      if (!x || !x.stock) return;
+      var price = +x.close, chg = +x.change, qty = +x.volume;
+      if (!(price > 0) || !isFinite(chg) || !(qty > 0)) { semDados++; return; }
+      if (price > 10000 || Math.abs(chg) > 35) { anomalies++; return; }
+      var finVol = price * qty;
+      var base = finVol20ByTicker ? finVol20ByTicker[x.stock] : null;
+      rows.push({
+        ticker: x.stock, name: x.name || '', type: x.type || '',
+        subType: x.subType || x.type || '', sector: x.sector || '',
+        price: price, changePct: chg, qty: qty, finVol: finVol,
+        relVol: base > 0 ? finVol / base : null
+      });
+    });
+    return { rows: rows, anomalies: anomalies, semDados: semDados,
+             total: (stocks || []).length };
+  }
+  function rankMovers(rows, opts) {
+    opts = opts || {};
+    var sort = opts.sort || 'altas';
+    var minFin = +opts.minFin || 0;
+    var q = String(opts.q || '').trim().toLowerCase();
+    var out = (rows || []).filter(function (r) {
+      if (r.finVol < minFin) return false;
+      if (q && !(r.ticker.toLowerCase().indexOf(q) >= 0 ||
+          (r.name || '').toLowerCase().indexOf(q) >= 0)) return false;
+      return true;
+    });
+    var key = { altas: 'changePct', baixas: 'changePct',
+                finvol: 'finVol', relvol: 'relVol' }[sort] || 'changePct';
+    var dir = sort === 'baixas' ? 1 : -1;
+    out.sort(function (a, b) {
+      var va = a[key], vb = b[key];
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      return (va - vb) * dir || (b.finVol - a.finVol);
+    });
+    return out;
+  }
+
   var api = {
     WEIGHT_DEFS: WEIGHT_DEFS,
     defaultWeights: defaultWeights,
@@ -118,7 +174,10 @@
     fmtMoney: fmtMoney,
     fmtPrice: fmtPrice,
     filterRows: filterRows,
-    groupBySector: groupBySector
+    groupBySector: groupBySector,
+    MOVER_SORTS: MOVER_SORTS,
+    parseMovers: parseMovers,
+    rankMovers: rankMovers
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.RadarCore = api;

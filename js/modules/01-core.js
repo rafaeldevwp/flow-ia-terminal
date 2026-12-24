@@ -132,7 +132,7 @@ const state={ticker:'PETR4',tf:'60m',index:null,data:null,bars:[],view:{end:0,co
   cross:-1,tool:'cursor',indInstances:[],configUid:null,stratInstances:[],stratConfigUid:null,stratResults:{},stratLog:[],stratSeen:{},panelPos:null,drawings:[],pending:null,
   cache:{},generatedAt:null,patternScan:null,patternManual:false,patternSel:-1,patternDismissed:{},panel:null,selDraw:-1,selEl:null,undoStack:[],confirmClear:false,
   recents:['PETR4','VALE3','ITUB4','WEGE3'],listName:'Mais líquidos',qty:100,rpTab:'posicao',rpModule:'ordens',
-  radar:{data:null,loading:false,error:'',tab:'radar',q:'',liq:500000,maxPrice:20},
+  radar:{data:null,loading:false,error:'',tab:'radar',q:'',liq:500000,maxPrice:20,mov:{rows:null,at:0,loading:false,error:'',sort:'altas',minFin:5000000,anomalies:0,total:0}},
   hideDrawings:false,showGrid:true,showWatermark:true,candleStyle:'solid',quoteLoading:{},
   chartType:'candles',logScale:false,invertScale:false,showCrosshair:true,showLastPrice:true,
   magnet:false,lockDrawings:false,compare:null,toolLast:{},freehand:null,replay:{on:false,idx:0,playing:false,timer:null},

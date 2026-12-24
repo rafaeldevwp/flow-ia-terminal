@@ -114,7 +114,7 @@ function setRightModule(mod,opts){
     }
   }
   applyRpWidth();
-  if(isRadar)ensureRadarData();
+  if(isRadar){ensureRadarData();if(state.radar.tab==='mov')ensureMovers(false);}
   if(isNews)ensureNoticiasData();
   if(isPos&&typeof renderPositionsModule==='function'){
     renderPositionsModule();refreshPositionQuotes(false);}
@@ -179,6 +179,77 @@ function radarRowHtml(r,i){
     '<span class="chg" style="color:'+(ch>=0?'#16C784':'#FF3B5C')+'">'+(ch>=0?'+':'')+ch.toFixed(2)+'%</span></span></span>'+
     '<span class="why">'+why+'<br>Gatilho '+RadarCore.fmtPrice(m.trigger)+' · Stop '+RadarCore.fmtPrice(m.stop)+' · Alvo '+RadarCore.fmtPrice(m.target)+'</span></button>';
 }
+
+/* ---------- Movimentação do dia (aba nova do Radar) ----------
+   Maiores altas/baixas e volume do dia de todo o mercado listado,
+   via brapi /api/quote/list (CORS aberto, 2 páginas). Atualiza a
+   cada 15 min com o módulo aberto e visível; delay ~15 min da
+   fonte, declarado — não é tempo real. O resto do Radar não muda. */
+const MOV_REFRESH_MS=15*60*1000;
+async function fetchMovers(){
+  const M=state.radar.mov;
+  if(M.loading)return;
+  M.loading=true;renderRadarModule();
+  try{
+    const pages=await Promise.all([1,2].map(pg=>
+      fetch('https://brapi.dev/api/quote/list?limit=2000&page='+pg)
+        .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})));
+    const stocks=pages.flatMap(d=>(d&&d.stocks)||[]);
+    if(!stocks.length)throw new Error('lista vazia da fonte');
+    const base={};
+    if(state.radar.data)state.radar.data.rows.forEach(r=>{
+      if(r.metrics&&r.metrics.finVol20>0)base[r.ticker]=r.metrics.finVol20;});
+    const parsed=RadarCore.parseMovers(stocks,base);
+    M.rows=parsed.rows;M.anomalies=parsed.anomalies;M.total=parsed.total;
+    M.at=Date.now();M.error='';
+  }catch(e){M.error=friendlyError(e);}
+  M.loading=false;renderRadarModule();
+}
+function ensureMovers(force){
+  const M=state.radar.mov;
+  if(force||!M.rows||Date.now()-M.at>=MOV_REFRESH_MS)fetchMovers();
+}
+function moverRowHtml(r,i){
+  const ch=r.changePct;
+  return '<button class="radar-row'+(r.ticker===state.ticker?' on':'')+'" data-radar-t="'+escHtml(r.ticker)+
+    '" title="Abrir '+escHtml(r.ticker)+' no gráfico">'+
+    '<span class="r1"><span class="rank">'+(i+1)+'</span><span class="tk">'+escHtml(r.ticker)+'</span>'+
+    '<span class="pr">'+RadarCore.fmtPrice(r.price)+
+    '<span class="chg" style="color:'+(ch>=0?'#16C784':'#FF3B5C')+'">'+(ch>=0?'+':'')+ch.toFixed(2)+'%</span></span></span>'+
+    '<span class="why">Vol. financeiro ≈ '+RadarCore.fmtMoney(r.finVol)+
+    (r.relVol!=null?' · '+r.relVol.toFixed(1)+'x a média de 20d':' · sem base de 20d no snapshot')+
+    (r.name?' · '+escHtml(r.name.slice(0,42)):'')+'</span></button>';
+}
+function renderMovers(list,meta){
+  const R=state.radar,M=R.mov;
+  const ctl=$('radarMovCtl');if(ctl)ctl.hidden=false;
+  const ss=$('radarMovSort');if(ss)ss.value=M.sort;
+  const ms=$('radarMovMin');if(ms)ms.value=String(M.minFin);
+  if(!M.rows){
+    meta.textContent=M.loading?'Buscando movimentação do dia (brapi, delay ~15 min)…':'Movimentação indisponível agora.';
+    list.innerHTML='<div class="radar-empty">'+(M.loading?'Carregando maiores altas, baixas e volumes do dia…':
+      'Não foi possível buscar a movimentação ('+escHtml(M.error||'sem rede')+').<br><button class="pbtn" id="movRetry" style="margin-top:8px;min-height:44px">Tentar de novo</button>')+'</div>';
+    const rt=$('movRetry');if(rt)rt.onclick=()=>ensureMovers(true);
+    return;
+  }
+  const rows=RadarCore.rankMovers(M.rows,{sort:M.sort,minFin:M.minFin,q:R.q});
+  const hhmm=new Date(M.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  meta.textContent='Movimentação do dia · atualizado às '+hhmm+' · brapi, delay ~15 min (não é tempo real) · auto a cada 15 min com o Radar aberto · '+
+    M.rows.length+' papéis com dados de '+M.total+' listados'+
+    (M.anomalies?' · '+M.anomalies+' anomalias fora (|variação| > 35% ou índice)':'')+
+    ' · filtro: vol. financeiro do dia ≥ '+RadarCore.fmtMoney(M.minFin)+
+    ' · volume financeiro estimado (preço × quantidade)';
+  list.innerHTML=(rows.slice(0,30).map(moverRowHtml).join('')||
+    '<div class="radar-empty">Nenhum papel passa no filtro atual. Baixe o volume financeiro mínimo ou apague a busca.</div>')+
+    (rows.length>30?'<div class="rp-note">Mostrando os 30 primeiros de '+rows.length+' no filtro. Busque para filtrar ou abra a tela cheia.</div>':'');
+  list.querySelectorAll('[data-radar-t]').forEach(b=>b.onclick=()=>{
+    selectTicker(b.dataset.radarT);renderRadarModule();});
+}
+setInterval(()=>{
+  if(state.rpModule==='radar'&&state.radar.tab==='mov'&&!document.hidden&&
+     !moduleHidden())ensureMovers(false);
+},60000);
+
 function renderRadarModule(){
   const R=state.radar,list=$('radarList'),meta=$('radarMeta');
   if(!list)return;
@@ -192,6 +263,12 @@ function renderRadarModule(){
     liqSel.title=R.tab==='all'
       ?'Universo mostra todos, sem mínimo de liquidez (seu filtro fica guardado para as outras abas)'
       :'Liquidez mínima por dia';}
+  const movCtl=$('radarMovCtl');if(movCtl)movCtl.hidden=R.tab!=='mov';
+  if(R.tab==='mov'){
+    const rs0=$('radarSearch');
+    if(rs0&&document.activeElement!==rs0&&rs0.value!==R.q)rs0.value=R.q;
+    renderMovers(list,meta);return;
+  }
   const rs=$('radarSearch');
   if(rs&&document.activeElement!==rs&&rs.value!==R.q)rs.value=R.q;
   const mp=$('radarMaxPrice');
@@ -234,7 +311,15 @@ function bindRadarModule(){
   document.querySelectorAll('[data-radar-tab]').forEach(b=>b.onclick=()=>{
     /* Universo ignora a liquidez na exibição, mas NÃO apaga o filtro
        escolhido: voltar para Radar do dia restaura o ranking */
-    state.radar.tab=b.dataset.radarTab;savePrefs();renderRadarModule();});
+    state.radar.tab=b.dataset.radarTab;savePrefs();
+    if(state.radar.tab==='mov'){ensureRadarData();ensureMovers(false);}
+    renderRadarModule();});
+  const movSort=$('radarMovSort');
+  if(movSort)movSort.addEventListener('change',e=>{state.radar.mov.sort=e.target.value;savePrefs();renderRadarModule();});
+  const movMin=$('radarMovMin');
+  if(movMin)movMin.addEventListener('change',e=>{state.radar.mov.minFin=+e.target.value;savePrefs();renderRadarModule();});
+  const movRef=$('radarMovRefresh');
+  if(movRef)movRef.onclick=()=>ensureMovers(true);
   $('radarSearch').addEventListener('input',e=>{state.radar.q=e.target.value;savePrefs();renderRadarModule();});
   $('radarLiq').addEventListener('change',e=>{state.radar.liq=+e.target.value;savePrefs();renderRadarModule();syncCtlIndicators();});
   $('radarMaxPrice').addEventListener('input',e=>{
@@ -321,7 +406,7 @@ function savePrefs(){safeSet('flowia:prefs',{ticker:state.ticker,tf:state.tf,
   chartType:state.chartType,showGrid:state.showGrid,showWatermark:state.showWatermark,
   showCrosshair:state.showCrosshair,showLastPrice:state.showLastPrice,
   logScale:state.logScale,invertScale:state.invertScale,
-  radarTab:state.radar.tab,radarLiq:state.radar.liq,radarMaxPrice:state.radar.maxPrice,
+  radarTab:state.radar.tab,radarLiq:state.radar.liq,radarMaxPrice:state.radar.maxPrice,radarMovSort:state.radar.mov.sort,radarMovMin:state.radar.mov.minFin,
   radarQ:state.radar.q},
   'as preferências');}
 function restorePrefs(){
@@ -335,7 +420,9 @@ function restorePrefs(){
     if(typeof p.chartType==='string')state.chartType=p.chartType;
     ['showGrid','showWatermark','showCrosshair','showLastPrice','logScale','invertScale']
       .forEach(k=>{if(typeof p[k]==='boolean')state[k]=p[k];});
-    if(['radar','sub','all'].includes(p.radarTab))state.radar.tab=p.radarTab;
+    if(['radar','mov','sub','all'].includes(p.radarTab))state.radar.tab=p.radarTab;
+    if(['altas','baixas','finvol','relvol'].includes(p.radarMovSort))state.radar.mov.sort=p.radarMovSort;
+    if(isFinite(p.radarMovMin)&&p.radarMovMin>0)state.radar.mov.minFin=p.radarMovMin;
     if(isFinite(p.radarLiq))state.radar.liq=p.radarLiq;
     if(isFinite(p.radarMaxPrice))state.radar.maxPrice=p.radarMaxPrice;
     if(typeof p.radarQ==='string')state.radar.q=p.radarQ.slice(0,40);

@@ -7,6 +7,16 @@ Laboratório de Backtest) **continua no ar e intocado** até este estar melhor.
 Dados reais do Yahoo Finance com **delay ~15 min** — nunca tempo real, nunca
 simulação disfarçada de cotação. O selo de fonte/delay/erro fica sempre na tela.
 
+> **v32 — Radar: aba Movimentação do dia:** maiores altas, maiores
+> baixas, volume financeiro e volume relativo de todo o mercado
+> listado (brapi `/api/quote/list`, 2 páginas, ~2.344 papéis),
+> atualizando a cada 15 min com o Radar aberto (delay ~15 min da
+> fonte, não é tempo real) + botão atualizar. Filtro padrão de
+> volume financeiro do dia ≥ R$ 5 mi (ajustável 1/5/20 mi);
+> anomalias (|variação| > 35%) fora, contadas na tela. Volume
+> financeiro é estimado (preço × quantidade); volume relativo usa
+> a média de 20d do snapshot do Radar. As abas antigas não mudaram.
+>
 > **v31 — Warren fundamentos e eventos:** bloco enxuto com semáforo
 > (verde/amarelo/vermelho/cinza) antes do plano, sem proibir compra:
 > janela de balanço estimada pela regra CVM, qualidade (lucro, ROE,
