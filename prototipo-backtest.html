@@ -4,238 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B0F1A">
-<title>Backtest (protótipo) · FlowGraph</title>
+<title>Protótipo Backtest — agora é oficial · FlowGraph</title>
 <link rel="icon" href="icons/icon.svg">
-<link rel="stylesheet" href="css/prototipo-backtest.css">
+<style>
+body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;
+background:#0B0F1A;color:#F2F5FA;font-family:Inter,system-ui,sans-serif;padding:24px}
+main{max-width:420px;text-align:center;line-height:1.65}
+h1{font-size:18px;margin:0 0 8px}p{color:#8A94A8;font-size:14px;margin:0 0 18px}
+a{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;
+border:1px solid #22D3EE;border-radius:999px;color:#22D3EE;font-weight:750;text-decoration:none}
+</style>
+<script>
+var q=new URLSearchParams(location.search);
+if(!q.get('module'))q.set('module','backtest');
+location.replace('./?'+q.toString()+location.hash);
+</script>
 </head>
-<body>
-<header class="top">
-  <div>
-    <h1>Backtest <span class="badge">protótipo</span></h1>
-    <p class="sub">Estilo Profit, com premissas declaradas · fonte Yahoo Finance, delay ~15 min · candle em formação excluído · <a href="./">voltar ao FlowGraph oficial v34</a></p>
-  </div>
-</header>
-<nav class="tabs" role="tablist" aria-label="Seções do backtest">
-  <button data-tab="configurar" class="on" role="tab" aria-selected="true">Configurar</button>
-  <button data-tab="relatorio" role="tab" aria-selected="false">Relatório</button>
-  <button data-tab="otimizacao" role="tab" aria-selected="false">Otimização</button>
-  <button data-tab="salvos" role="tab" aria-selected="false">Salvos / Comparar</button>
-</nav>
-<main>
-<section data-panel="configurar" id="panel-configurar">
-  <div class="grid">
-    <div class="card">
-      <h2>Estratégia</h2>
-      <label class="fld"><span>Estratégia do pool</span>
-        <select id="btStrategy"></select></label>
-      <p id="btStratInfo" class="info"></p>
-      <div id="btParams" class="params"></div>
-      <p id="btPoolNote" class="mut"></p>
-    </div>
-    <div class="card">
-      <h2>Papel e período</h2>
-      <label class="fld"><span>Papel (busca)</span>
-        <input id="btTicker" list="btTickers" value="PETR4" autocomplete="off"
-          autocapitalize="characters" spellcheck="false">
-        <datalist id="btTickers"></datalist></label>
-      <label class="fld"><span>Tempo gráfico</span>
-        <select id="btTf">
-          <option value="15m">15 min</option>
-          <option value="30m">30 min</option>
-          <option value="60m" selected>60 min</option>
-          <option value="1d">Diário</option>
-          <option value="1wk">Semanal</option>
-        </select></label>
-      <div class="row2">
-        <label class="fld"><span>Início</span><input type="date" id="btStart"></label>
-        <label class="fld"><span>Fim</span><input type="date" id="btEnd"></label>
-      </div>
-      <p id="btRangeInfo" class="info">Carregando…</p>
-      <button class="btn" id="btLoad" type="button">Recarregar dados</button>
-      <label class="fld"><span>Warmup — candles antes do início só p/ indicadores</span>
-        <input type="number" id="btWarmup" value="0" min="0" step="10"></label>
-      <p class="mut">O warmup usa candles anteriores ao período (indicadores já nascem
-        aquecidos); sinais só contam dentro do período.</p>
-    </div>
-    <div class="card">
-      <h2>Capital, tamanho e custos</h2>
-      <label class="fld"><span>Capital inicial (R$)</span>
-        <input type="number" id="btCapital" value="100000" min="100" step="1000"></label>
-      <label class="fld"><span>Dimensionamento</span>
-        <select id="btSizing">
-          <option value="pct" selected>% do capital (lote de 100)</option>
-          <option value="qty">Quantidade fixa (lote de 100)</option>
-        </select></label>
-      <div class="row2">
-        <label class="fld"><span>% do capital</span>
-          <input type="number" id="btPct" value="20" min="1" max="100" step="1"></label>
-        <label class="fld"><span>Quantidade</span>
-          <input type="number" id="btQty" value="100" min="100" step="100"></label>
-      </div>
-      <div class="row2">
-        <label class="fld"><span>Corretagem fixa/ordem (R$)</span>
-          <input type="number" id="btCostFixed" value="0" min="0" step="0.5"></label>
-        <label class="fld"><span>Corretagem %/ordem</span>
-          <input type="number" id="btCostPct" value="0.03" min="0" step="0.01"></label>
-      </div>
-      <div class="row2">
-        <label class="fld"><span>Emolumentos %/ordem</span>
-          <input type="number" id="btEmol" value="0.03" min="0" step="0.01"></label>
-        <label class="fld"><span>Slippage adverso (bps)</span>
-          <input type="number" id="btSlip" value="5" min="0" step="1"></label>
-      </div>
-      <p class="mut">Padrão de custo nunca é zero silencioso: 0,03% + 0,03% por ordem
-        e 5 bps de slippage. Ajuste para a sua corretora.</p>
-    </div>
-    <div class="card">
-      <h2>Execução</h2>
-      <label class="fld chk"><input type="checkbox" id="btAllowShort">
-        Permitir vendido <span class="mut">(padrão: só comprado — swing; vendido exige aluguel/margem na vida real)</span></label>
-      <label class="fld chk"><input type="checkbox" id="btFlatten">
-        Zerar no fim do dia <span class="mut">(padrão desligado: swing carrega posição)</span></label>
-      <label class="fld"><span>Tipo de entrada</span>
-        <select id="btEntryType">
-          <option value="mercado" selected>Mercado — abertura do candle seguinte</option>
-          <option value="limite">Limite — abaixo/acima do fechamento do sinal</option>
-        </select></label>
-      <div class="row2">
-        <label class="fld"><span>Offset do limite (%)</span>
-          <input type="number" id="btLimitOff" value="0.5" min="0" step="0.1"></label>
-        <label class="fld"><span>Validade do limite (candles)</span>
-          <input type="number" id="btLimitValid" value="5" min="1" step="1"></label>
-      </div>
-      <label class="fld"><span>Trailing stop (× ATR; 0 = desligado)</span>
-        <input type="number" id="btTrailing" value="0" min="0" step="0.5"></label>
-      <label class="fld chk"><input type="checkbox" id="btWindowOn">
-        Janela de entrada intraday (hora do candle de sinal)</label>
-      <div class="row2">
-        <label class="fld"><span>Das (h)</span>
-          <input type="number" id="btWinFrom" value="10" min="0" max="23"></label>
-        <label class="fld"><span>Até (h)</span>
-          <input type="number" id="btWinTo" value="16" min="1" max="24"></label>
-      </div>
-    </div>
-  </div>
-  <div class="card premissas">
-    <h2>Premissas do motor (gravadas em cada execução)</h2>
-    <ul id="btPremissas"></ul>
-    <p class="mut">Backtest não é prova: parâmetro escolhido no mesmo período é seleção.
-      A validação que falta é paper daqui para frente, regra congelada.</p>
-  </div>
-  <div class="actions">
-    <button class="btn primary big" id="btRun" type="button">▶ Rodar backtest</button>
-    <div id="btProgressWrap" hidden>
-      <progress id="btProgress" max="100" value="0"></progress>
-      <span id="btProgressLabel"></span>
-      <button class="btn small" id="btCancelRun" type="button">Cancelar</button>
-    </div>
-  </div>
-</section>
-
-<section data-panel="relatorio" id="panel-relatorio" hidden>
-  <p id="btReportEmpty" class="info">Rode um backtest na aba Configurar para ver o relatório.</p>
-  <div id="btReportBody" hidden>
-    <p id="btRunMeta" class="info"></p>
-    <div id="btMetrics" class="metrics"></div>
-    <div class="card">
-      <h2>Curva de capital <small class="mut">líquida (ciano) × bruta (cinza) — toque para ver o valor</small></h2>
-      <canvas id="btEquity" class="curve"></canvas>
-      <p id="btCurveTip" class="mut"></p>
-      <h2>Drawdown %</h2>
-      <canvas id="btDD" class="curve small"></canvas>
-    </div>
-    <div class="card">
-      <h2>Gráfico e trades <small class="mut">▲ entrada · ● saída · clique num trade da lista</small></h2>
-      <canvas id="btChart" class="chart"></canvas>
-    </div>
-    <div class="card">
-      <h2>Trades</h2>
-      <label class="fld inline"><span>Filtro</span>
-        <select id="btTradeFilter"></select></label>
-      <div class="tblwrap"><table class="tbl">
-        <thead><tr><th>#</th><th>Lado</th><th>Entrada</th><th>Saída</th><th>Motivo</th>
-          <th>Qtd</th><th>Bruto</th><th>Líquido</th><th>MAE / MFE</th></tr></thead>
-        <tbody id="btTradesBody"></tbody>
-      </table></div>
-      <h2>Por mês (saída)</h2>
-      <div class="tblwrap"><table class="tbl">
-        <thead><tr><th>Mês</th><th>Trades</th><th>Líquido</th></tr></thead>
-        <tbody id="btAggBody"></tbody>
-      </table></div>
-    </div>
-    <div class="card">
-      <h2>Salvar e exportar</h2>
-      <div class="row2">
-        <label class="fld"><span>Nome da execução</span>
-          <input id="btSaveName" placeholder="ex.: Trap PETR4 60m 2 anos"></label>
-        <div class="fld"><span>&nbsp;</span>
-          <button class="btn primary" id="btSave" type="button">Salvar execução</button></div>
-      </div>
-      <div class="btnrow">
-        <button class="btn" id="btCsvTrades" type="button">CSV trades</button>
-        <button class="btn" id="btCsvCurve" type="button">CSV curva</button>
-        <button class="btn" id="btNtsl" type="button">Exportar NTSL (Profit)</button>
-      </div>
-      <p class="mut">NTSL só para estratégias clássicas traduzíveis; não compilado —
-        fills e custos no Profit podem diferir das premissas acima.</p>
-    </div>
-  </div>
-</section>
-
-<section data-panel="otimizacao" id="panel-otimizacao" hidden>
-  <div class="card">
-    <h2>Otimização com trava anti-overfitting</h2>
-    <p class="info">Grade início/fim/passo por parâmetro. Otimiza nos primeiros
-      <b>70% do período (treino)</b>; os <b>30% finais (teste)</b> são mostrados uma vez,
-      só para o top-10, sem reotimizar. Objetivo declarado:
-      <b>líquido% − 0,5×|drawdown%| − 2 pontos por trade abaixo do mínimo</b>.
-      Estabilidade = objetivo médio dos vizinhos de grade.</p>
-    <div class="opthead"><span>Parâmetro</span><span>Início</span><span>Fim</span><span>Passo</span></div>
-    <div id="btOptParams"></div>
-    <div class="row2">
-      <label class="fld"><span>Mínimo de trades (penalidade)</span>
-        <input type="number" id="btOptMinTrades" value="10" min="1" step="1"></label>
-      <p class="info" id="btOptEstimate"></p>
-    </div>
-    <div class="btnrow">
-      <button class="btn primary" id="btOptRun" type="button">Otimizar (treino/teste)</button>
-      <button class="btn" id="btWfRun" type="button">Walk-forward 3 folds</button>
-      <button class="btn" id="btOptCancel" type="button">Cancelar</button>
-    </div>
-    <div id="btOptProgressWrap" hidden>
-      <progress id="btOptProgress" max="100" value="0"></progress>
-      <span id="btOptProgressLabel"></span>
-    </div>
-    <p id="btWfResult" class="info"></p>
-    <div class="tblwrap"><table class="tbl">
-      <thead><tr><th>#</th><th>Parâmetros</th>
-        <th data-sort="score" class="sortable">Objetivo</th>
-        <th data-sort="netPct" class="sortable">Treino líquido</th>
-        <th data-sort="trades" class="sortable">Trades</th>
-        <th data-sort="maxDDPct" class="sortable">DD treino</th>
-        <th>Estabilidade</th><th>Teste 30%</th><th></th></tr></thead>
-      <tbody id="btOptBody"><tr><td colspan="9">Sem otimização ainda.</td></tr></tbody>
-    </table></div>
-  </div>
-</section>
-
-<section data-panel="salvos" id="panel-salvos" hidden>
-  <div class="card">
-    <h2>Execuções salvas <small class="mut">(só neste protótipo, neste aparelho)</small></h2>
-    <div class="tblwrap"><table class="tbl">
-      <thead><tr><th>Comparar</th><th>Execução</th><th>Líquido</th><th>Trades</th>
-        <th>DD</th><th></th></tr></thead>
-      <tbody id="btSavedBody"></tbody>
-    </table></div>
-    <h2>Comparação</h2>
-    <div id="btCompare"></div>
-  </div>
-</section>
-</main>
-<div id="btToast" role="status" aria-live="polite"></div>
-<script src="js/vendor/indicators.js"></script>
-<script src="js/vendor/strategies.js"></script>
-<script src="js/vendor/engine.js"></script>
-<script src="js/prototipo-backtest.js"></script>
-</body>
-</html>
+<body><main>
+<h1>Protótipo Backtest virou oficial (v35)</h1>
+<p>Promovido para o FlowGraph oficial, no módulo Backtest, preservando
+execuções salvas, desenhos, posições, layouts, alertas e planos.
+Redirecionando…</p>
+<a href="./?module=backtest">Abrir o Backtest</a>
+</main></body></html>

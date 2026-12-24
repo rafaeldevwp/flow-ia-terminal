@@ -401,7 +401,7 @@
       var foot = $('status');
       if (foot && !/Yahoo/.test(foot.textContent))
         foot.innerHTML += ' <span class="ws-foot-src">· Yahoo Finance, ' +
-          'delay ~15 min · protótipo workspace (oficial v33 intacta)</span>';
+          'delay ~15 min</span>';
     };
   }
 

@@ -3003,3 +3003,105 @@ body.pp-replaying #rangeBar{display:none!important}
   body.fg-workspace .tfs button{min-width:38px;padding:0 4px}
   body.fg-workspace #addBtn{padding:0 6px}
 }
+
+/* ===== v35 — Backtest (promovido do protótipo aprovado) =====
+   Módulo encaixado: ocupa a área do gráfico/coluna, trilho e abas
+   do celular seguem visíveis; nada flutua sobre candles. */
+#btView{flex:1 1 auto;min-width:0;min-height:0;overflow-y:auto;
+  background:var(--bg,#0B0F1A);color:var(--txt,#F2F5FA);font-size:15px}
+#btView[hidden]{display:none!important}
+body.bt-open #chartcol,body.bt-open #rightPanel,body.bt-open #watchlist,
+body.bt-open #moduleShowTab{display:none!important}
+#btView .top{display:flex;gap:10px;align-items:flex-start}
+#btView #btClose{flex:0 0 auto;margin-top:2px}
+#wsRail [data-bt-entry].on{background:#12325A;color:#7DD3FC}
+@media(max-width:900px){
+  body[data-mobile="backtest"] #btView{display:block}
+  body[data-mobile="backtest"] #chartcol,
+  body[data-mobile="backtest"] #rightPanel,
+  body[data-mobile="backtest"] #watchlist{display:none!important}
+}
+--txt:#F2F5FA;--mut:#8A94A8;--acc:#22D3EE;--good:#16C784;--bad:#F6465D;
+--amber:#FFD166}
+font-family:Inter,system-ui,-apple-system,sans-serif;font-size:15px}
+#btView .top{padding:14px 16px 4px;max-width:1400px;margin:0 auto}
+#btView .top h1{font-size:22px;margin:0}
+#btView .badge{background:var(--amber);color:#111827;font-size:11px;font-weight:800;
+border-radius:999px;padding:2px 9px;vertical-align:middle;text-transform:uppercase}
+#btView .sub{color:var(--mut);font-size:13px;margin:6px 0 0;line-height:1.5}
+#btView .tabs{display:flex;gap:6px;padding:12px 16px 0;max-width:1400px;margin:0 auto;
+overflow-x:auto;scrollbar-width:none}
+#btView .tabs button{flex:1 0 auto;min-height:44px;border:1px solid var(--line);
+background:var(--card2);color:var(--mut);border-radius:10px 10px 0 0;
+font:inherit;font-weight:650;cursor:pointer;padding:0 14px}
+#btView .tabs button.on{background:var(--card);color:var(--txt);border-bottom-color:var(--card);
+box-shadow:inset 0 2px 0 var(--acc)}
+#btView .bt-main{max-width:1400px;margin:0 auto;padding:14px 16px 90px}
+#btView .grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:900px){#btView .grid{grid-template-columns:1fr 1fr}}
+#btView .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+padding:14px;margin-bottom:12px;min-width:0}
+#btView .card h2{font-size:15px;margin:0 0 10px}
+#btView .card h2 small{font-weight:400}
+#btView .fld{display:block;margin:0 0 10px;min-width:0}
+#btView .fld>span{display:block;font-size:12px;color:var(--mut);margin-bottom:4px}
+#btView .fld input,#btView .fld select{width:100%;min-height:44px;background:var(--card2);
+border:1px solid var(--line);border-radius:8px;color:var(--txt);
+font:inherit;padding:8px 10px}
+#btView .fld.chk{display:flex;gap:9px;align-items:flex-start;min-height:44px;
+padding-top:10px;cursor:pointer}
+#btView .fld.chk input{width:20px;height:20px;flex:0 0 auto;margin-top:1px}
+#btView .fld.inline{max-width:280px}
+#btView .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#btView .params{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+@media(max-width:560px){#btView .params{grid-template-columns:1fr}.row2{grid-template-columns:1fr 1fr}}
+#btView .info{font-size:13.5px;line-height:1.55;color:#C7D0DE}
+#btView .mut{color:var(--mut);font-size:12.5px;line-height:1.5}
+#btView .good{color:var(--good)}.bad{color:var(--bad)}
+#btView .btn{min-height:44px;border:1px solid var(--line);background:var(--card2);
+color:var(--txt);border-radius:9px;font:inherit;font-weight:650;
+cursor:pointer;padding:0 16px}
+#btView .btn.primary{background:var(--acc);border-color:var(--acc);color:#06202A}
+#btView .btn.big{width:100%;min-height:54px;font-size:17px}
+#btView .btn.small{min-height:40px;padding:0 10px;font-size:13px}
+#btView .btn.danger{color:var(--bad)}
+#btView .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#btView .actions{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);
+padding:14px 0 10px}
+#btView progress{width:min(420px,70vw);height:14px;vertical-align:middle}
+#btView .premissas ul{margin:0;padding-left:18px;line-height:1.6;font-size:13.5px;color:#C7D0DE}
+#btView .metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+@media(min-width:700px){#btView .metrics{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:1200px){#btView .metrics{grid-template-columns:repeat(8,1fr)}}
+#btView .mcard{background:var(--card);border:1px solid var(--line);border-radius:10px;
+padding:10px;min-width:0}
+#btView .mcard span{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;
+letter-spacing:.04em}
+#btView .mcard b{display:block;font-size:17px;margin:3px 0 2px;overflow-wrap:anywhere}
+#btView .mcard small{color:var(--mut);font-size:11.5px;line-height:1.4;display:block}
+#btView .curve{width:100%;height:220px;display:block}
+#btView .curve.small{height:110px}
+#btView .chart{width:100%;height:340px;display:block}
+@media(max-width:640px){#btView .chart{height:280px}.curve{height:180px}}
+#btView .tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#btView .tbl{border-collapse:collapse;width:100%;font-size:13px;min-width:640px}
+#btView .tbl th,#btView .tbl td{border-bottom:1px solid var(--line);padding:8px;
+text-align:right;vertical-align:top;white-space:nowrap}
+#btView .tbl th:first-child,#btView .tbl td:first-child,#btView .tbl td:nth-child(2){text-align:left}
+#btView .tbl tbody tr[data-trade]{cursor:pointer;min-height:44px}
+#btView .tbl tbody tr.sel{background:rgba(34,211,238,.12)}
+#btView .tbl th.sortable{cursor:pointer;text-decoration:underline dotted}
+#btView .opthead,#btView .optrow{display:grid;grid-template-columns:minmax(140px,1.6fr) 1fr 1fr 1fr;
+gap:8px;align-items:center;margin-bottom:8px}
+#btView .opthead span{font-size:11px;color:var(--mut);text-transform:uppercase}
+#btView .optrow input[type=number]{width:100%;min-height:44px;background:var(--card2);
+border:1px solid var(--line);border-radius:8px;color:var(--txt);
+font:inherit;padding:8px}
+#btView .optrow .chk{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+#btView .optrow .chk input{width:20px;height:20px}
+#btToast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,80px);
+background:#1E293B;color:var(--txt);border:1px solid var(--acc);
+border-radius:10px;padding:12px 16px;max-width:min(92vw,560px);
+transition:transform .25s;z-index:50;font-size:14px;text-align:center}
+#btToast.show{transform:translate(-50%,0)}
+#btView code{color:var(--amber)}
