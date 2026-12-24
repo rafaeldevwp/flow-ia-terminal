@@ -7,6 +7,16 @@ Laboratório de Backtest) **continua no ar e intocado** até este estar melhor.
 Dados reais do Yahoo Finance com **delay ~15 min** — nunca tempo real, nunca
 simulação disfarçada de cotação. O selo de fonte/delay/erro fica sempre na tela.
 
+> **v33 — layout por faixas de tela:** sistema largura × altura
+> (celular, paisagem, tablet, notebook, desktop, ultrawide, zoom)
+> promovido do protótipo UX aprovado: gráfico dominante, módulo
+> proporcional recolhido por padrão abaixo de 1600px com Radar
+> padrão, painéis docked/folha inferior sem cobrir 1D/1S, régua
+> recolhível, legenda fora da plotagem, status único, Warren só
+> desenha a pedido (Mostrar/Ocultar análise) e Radar compacto.
+> Endereço, manifest e chaves de armazenamento preservados;
+> `prototipo-ux.html` redireciona para cá.
+>
 > **v32 — Radar: aba Movimentação do dia:** maiores altas, maiores
 > baixas, volume financeiro e volume relativo de todo o mercado
 > listado (brapi `/api/quote/list`, 2 páginas, ~2.344 papéis),

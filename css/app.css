@@ -2088,3 +2088,396 @@ body.app-shell .popover .menu-item:hover{background:#12325A;color:var(--txt)}
 .warren-fund-news li{margin:2px 0}
 .warren-fund-news a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .warren-fund-news span,.warren-fund-src{color:var(--mut);font-size:11px}
+
+/* ===== v33 — layout por faixas de tela (largura × altura) =====
+   Gráfico dominante, módulo proporcional/recolhido, painéis docked
+   (≥901px) ou folha inferior (≤900px), régua recolhível em fluxo,
+   legenda fora da plotagem. Promovido do protótipo UX aprovado. */
+
+:root{
+  --fg-rail:48px;
+  --fg-module:clamp(272px,22vw,300px);
+  --fg-panel:clamp(300px,26vw,380px);
+  --fg-top:48px;
+  --fg-head:48px;
+  --fg-legend:36px;
+  --fg-range:40px;
+}
+body.app-shell{padding:6px;gap:6px}
+body.app-shell button{font-size:12px}
+body.app-shell .fg-group-label{display:none}
+
+/* topo fluido: marca · módulos · busca · preço · ajuda */
+body.app-shell header#topbar{min-height:var(--fg-top);padding:0 8px;gap:6px;flex-wrap:nowrap}
+body.app-shell .app-mark{width:32px;height:32px;font-size:17px}
+body.app-shell .app-name{font-size:15px}
+@media(max-width:1280px){body.app-shell .app-name{display:none}}
+body.app-shell #addBtn{min-height:44px;padding:0 12px;font-size:12px;white-space:nowrap}
+body.app-shell .top-center{flex:0 1 420px;min-width:0;justify-content:flex-start}
+body.app-shell .search{flex:1 1 auto;min-width:140px}
+body.app-shell .search input{height:44px;font-size:14px}
+body.app-shell #clearSearch{width:44px;height:44px;top:0;right:0}
+body.app-shell #quote{margin-left:2px;padding:5px 10px;min-height:40px;display:flex;align-items:center}
+body.app-shell #quote .qt{font-size:12px}
+body.app-shell #quote .qp{font-size:14px}
+body.app-shell #helpBtn{margin-left:auto;width:44px;height:44px;min-height:44px;flex:0 0 auto}
+body.app-shell #installBtn{min-height:44px;flex:0 0 auto;white-space:nowrap}
+
+/* palco */
+body.app-shell #main{gap:6px;padding:0;min-height:0}
+body.app-shell #chartcol{min-width:0}
+body.app-shell #rightPanel{flex:0 1 var(--fg-module)!important;min-width:0!important;max-width:300px!important}
+body.app-shell.module-hidden #rightPanel{display:none!important}
+body.app-shell #moduleShowTab{display:none!important}
+body.app-shell #rpToggle{display:none!important}
+body.app-shell .rp-body{padding:10px 12px 14px}
+body.app-shell .rp-tabs{padding:6px 10px 0}
+body.app-shell .rp-tabs button{min-height:44px;font-size:12px}
+body.app-shell footer#status{min-height:24px;padding:3px 12px;font-size:11px}
+
+/* barra do gráfico: TFs livres, ações nomeadas */
+body.app-shell #chartHead{padding:0 6px}
+body.app-shell #chartHead .row2{padding:0}
+body.app-shell #chartHead .row2{min-height:var(--fg-head);gap:4px;flex-wrap:nowrap;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;align-items:center;padding:2px 0}
+body.app-shell #assetTabs,body.app-shell #tabAdd{display:none!important}
+body.app-shell .tfs{flex:0 0 auto;padding:2px;gap:2px}
+body.app-shell .tfs button{min-width:46px;height:40px;font-size:12.5px;padding:0 8px}
+body.app-shell #indTopBtn,body.app-shell #radarTopBtn,body.app-shell #newsTopBtn,
+body.app-shell #warrenTopBtn,body.app-shell #stratTopBtn,body.app-shell #moreBtn,
+body.app-shell #moduleToggleBtn{
+  display:inline-flex!important;align-items:center;gap:5px;flex:0 0 auto;
+  min-height:40px;padding:0 11px;border:1px solid var(--app-line,#1C2A47);
+  border-radius:999px;background:var(--app-surface2,#131E36);color:var(--txt);
+  font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+body.app-shell #indTopBtn .btn-txt,body.app-shell #radarTopBtn .btn-txt,
+body.app-shell #newsTopBtn .btn-txt,body.app-shell #warrenTopBtn .btn-txt,
+body.app-shell #stratTopBtn .btn-txt,body.app-shell #moreBtn .btn-txt{display:inline!important}
+body.app-shell #listBtn,body.app-shell #liveRefreshBtn{
+  display:inline-flex!important;align-items:center;justify-content:center;
+  width:44px;height:44px;min-height:44px;flex:0 0 auto}
+body.app-shell #candleBtn,body.app-shell #alertBtn,body.app-shell #eyeBtn,
+body.app-shell #compareBtn,body.app-shell #chartTypeBtn,body.app-shell #snapshotBtn,
+body.app-shell #appearanceBtn,body.app-shell #maxBtn,body.app-shell #liveInterval,
+body.app-shell #liveStatus,body.app-shell #candleClock,body.app-shell #countdown,
+body.app-shell #candleClockTag{display:none!important}
+body.app-shell .spacer{flex:1 1 8px;min-width:8px}
+@media(max-width:1280px){
+  body.app-shell #listBtn,body.app-shell #liveRefreshBtn{display:none!important}
+  body.app-shell #moduleToggleBtn .btn-txt{display:none!important}
+}
+@media(max-width:900px){
+  body.app-shell #radarTopBtn,body.app-shell #newsTopBtn,body.app-shell #warrenTopBtn,
+  body.app-shell #moduleToggleBtn{display:none!important}
+  body.app-shell #indTopBtn .btn-txt,body.app-shell #stratTopBtn .btn-txt,
+  body.app-shell #moreBtn .btn-txt{display:none!important}
+  body.app-shell #indTopBtn,body.app-shell #stratTopBtn,body.app-shell #moreBtn{
+    min-width:44px;min-height:44px;justify-content:center;padding:0 10px}
+  body.app-shell .tfs button{min-width:44px;height:44px}
+}
+
+/* legenda fora da plotagem + selo de status */
+#fgLegendBar{flex:0 0 auto;min-height:var(--fg-legend);display:flex;align-items:center;
+  gap:6px;padding:0 6px;border-bottom:1px solid #14213C;min-width:0}
+body.app-shell #legend{position:static!important;flex:1 1 auto;min-width:0;max-width:none!important;
+  max-height:32px;overflow:hidden;padding:2px 4px;border:0;background:transparent;
+  font-size:11px;line-height:1.45;white-space:nowrap;text-overflow:ellipsis;
+  pointer-events:none;cursor:default;backdrop-filter:none;box-shadow:none}
+body.app-shell.legend-open #legend{max-height:120px;overflow-y:auto;white-space:normal;pointer-events:auto}
+body.app-shell #legend .legend-chip{display:none}
+body.app-shell.legend-open #legend .legend-chip{display:inline-flex;align-items:center;
+  min-height:40px;padding:2px 8px;font-size:11px;pointer-events:auto}
+body.app-shell #legendToggle{position:static!important;flex:0 0 auto;width:auto;min-width:44px;
+  height:40px;min-height:40px;padding:0 10px;font:800 11px Inter,sans-serif;white-space:nowrap;
+  border:1px solid var(--line);border-radius:999px;background:var(--panel2);color:var(--txt)}
+body.app-shell #delayBadge.fg-status{flex:0 0 auto;font-size:11px;letter-spacing:0;
+  text-transform:none;font-weight:700;padding:6px 10px;border-radius:999px;white-space:nowrap;
+  min-height:32px;display:inline-flex;align-items:center}
+#fgWarrenStrip{flex:0 0 auto;display:none;align-items:center;gap:8px;padding:2px 8px;
+  border-bottom:1px solid #14532D;background:#052E16;color:#A7F3D0;font-size:12px}
+#fgWarrenStrip.on{display:flex}
+#fgWarrenStrip span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fgWarrenHide{min-height:40px;padding:0 12px;border-radius:999px;cursor:pointer;
+  border:1px solid #16C784;background:transparent;color:#A7F3D0;font-weight:800}
+#fgToolStrip{display:none;flex:0 0 auto;padding:4px 8px;border-bottom:1px solid #14213C}
+#fgToolStrip.on{display:block}
+#fgToolStrip #liqPanel,#fgToolStrip #structPanel,#fgToolStrip #aggPanel{
+  position:static!important;max-width:none!important;width:auto;max-height:132px;overflow-y:auto}
+
+/* régua recolhível em fluxo, nunca sobre candles */
+body.app-shell #chartBody{min-height:0}
+body.app-shell #toolrail{position:relative!important;left:auto!important;top:auto!important;
+  flex:0 0 var(--fg-rail)!important;width:var(--fg-rail);max-height:none!important;
+  padding:4px 2px;gap:2px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;
+  scrollbar-color:#35507E transparent;align-items:center;background:transparent;
+  border-right:1px solid #14213C;box-shadow:none;backdrop-filter:none;border-radius:0}
+body.app-shell #toolrailHint{display:none!important}
+body.app-shell .toolbtn{width:44px;height:44px;min-height:44px;flex-direction:column;gap:1px;
+  border-radius:10px;padding:2px 1px}
+body.app-shell .toolbtn svg{width:19px;height:19px;flex:0 0 auto}
+body.app-shell .fg-tool-name{display:none}
+body.app-shell .fg-rail-group{display:none}
+body.app-shell #toolrail .sep{display:none}
+body.app-shell #fgRailToggle{width:44px;height:44px;min-height:44px;flex:0 0 auto;
+  border-radius:10px;border:1px solid var(--line);background:var(--panel2);
+  color:var(--txt);font-size:16px;cursor:pointer}
+body.app-shell.rail-open #toolrail{flex-basis:184px!important;width:184px;align-items:stretch;
+  display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:4px;padding:6px}
+body.app-shell.rail-open #fgRailToggle{grid-column:1/-1;width:auto}
+body.app-shell.rail-open .fg-rail-group{display:block;grid-column:1/-1;text-align:left;
+  color:var(--mut);font:800 11px Inter,sans-serif;letter-spacing:.06em;
+  text-transform:uppercase;padding:8px 2px 2px;border-top:1px solid var(--line)}
+body.app-shell.rail-open .toolbtn{width:auto;height:48px;min-height:48px;flex-direction:row;
+  justify-content:flex-start;gap:7px;padding:4px 8px}
+body.app-shell.rail-open .fg-tool-name{display:block;font:700 11px Inter,sans-serif;
+  line-height:1.15;color:inherit;white-space:normal;text-align:left}
+body.app-shell .toolbtn .tlabel{display:none!important}
+body.app-shell .railbtn-wrap{display:contents}
+
+/* período */
+body.app-shell #rangeBar{min-height:var(--fg-range);padding:2px 6px;gap:3px;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;align-items:center}
+body.app-shell #rangeBar button{min-width:44px;height:40px;min-height:40px;font-size:12px;flex:0 0 auto}
+body.app-shell #rangeBar .fg-group-label{display:inline;font:800 11px Inter,sans-serif;
+  color:var(--mut);text-transform:uppercase;letter-spacing:.05em;padding:0 2px;flex:0 0 auto}
+@media(max-width:640px){body.app-shell #rangeBar .fg-group-label{display:none}}
+
+/* painel docked ≥901 / folha ≤900 */
+body.app-shell #sidePanel.fg-docked{position:relative!important;left:auto!important;
+  right:auto!important;top:auto!important;bottom:auto!important;transform:none!important;
+  flex:0 1 var(--fg-panel);width:auto!important;min-width:0;max-width:380px;
+  height:auto!important;max-height:none!important;overflow-y:auto;overflow-x:hidden;
+  border-radius:12px;z-index:5;padding:12px 14px 16px;scrollbar-width:thin}
+body.app-shell #sidePanel.fg-docked[hidden]{display:none!important}
+body.app-shell #sidePanel .resize-h{display:none!important}
+body.app-shell #sidePanel .panel-close{width:44px;height:44px;top:6px;right:6px}
+body.app-shell #sidePanel h2{font-size:15px;padding-right:48px}
+body.app-shell #sidePanel .group{font-size:11px}
+body.app-shell #sidePanel.warren-panel .panel-scroll{height:auto!important;max-height:none!important;
+  flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+@media(max-width:900px){
+  body.app-shell #sidePanel.fg-docked{position:fixed!important;left:0!important;right:0!important;
+    top:auto!important;bottom:calc(54px + env(safe-area-inset-bottom))!important;
+    width:auto!important;max-width:none;max-height:62dvh!important;z-index:80;
+    border-radius:16px 16px 0 0}
+  body.app-shell #sidePanel.warren-panel{height:auto!important}
+}
+@media(max-width:900px) and (max-height:560px){
+  body.app-shell #sidePanel.fg-docked{left:auto!important;width:min(400px,58vw)!important;
+    top:0!important;bottom:0!important;max-height:none!important;border-radius:0}
+}
+
+/* Warren enxuto */
+body.app-shell .warren-actions{flex-wrap:nowrap;overflow:visible;display:flex;gap:6px}
+body.app-shell .warren-actions .pbtn{flex:1 1 auto;min-height:44px;border:1px solid var(--line);
+  border-radius:10px;background:var(--panel2);color:var(--txt)}
+body.app-shell #fgWarrenToggle{flex:1.4 1 auto;font-weight:800;
+  background:var(--acc)!important;border-color:var(--acc);color:#03263D}
+body.app-shell #fgWarrenMore{flex:0 0 auto}
+.fg-warren-more{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;padding:8px;
+  border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.fg-warren-more[hidden]{display:none}
+.fg-warren-more .pbtn{flex:1 1 44%;min-height:44px}
+.fg-warren-more .warren-density{flex:1 1 100%;display:flex;align-items:center;gap:8px;
+  color:var(--mut);font-size:12px;font-weight:700}
+.fg-warren-more .warren-density select{flex:1;min-height:44px;border-radius:8px;
+  border:1px solid var(--line);background:var(--panel);color:var(--txt);padding:0 8px}
+.fg-quick-wrap{position:relative;margin:0 0 10px}
+.fg-quick-wrap .warren-quick{margin:0;padding-right:30px;scroll-snap-type:x proximity;
+  -webkit-overflow-scrolling:touch}
+.fg-quick-wrap .warren-q{scroll-snap-align:start;min-height:44px;font-size:12px}
+.fg-quick-hint{position:absolute;right:0;top:0;bottom:2px;width:30px;display:flex;
+  align-items:center;justify-content:center;pointer-events:none;color:#C4B5FD;
+  font-size:20px;font-weight:800;background:linear-gradient(90deg,transparent,#0E1830 55%)}
+body.app-shell .warren-msg p.fg-section{margin:12px 0 4px;color:#C4B5FD;
+  font:800 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+body.app-shell .warren-form button,body.app-shell .warren-form input{min-height:44px}
+body.app-shell .warren-chip{font-size:11px}
+
+/* Radar compacto, 1º papel cedo */
+body.app-shell .radar-head{min-height:40px;margin-bottom:4px;padding-left:0}
+body.app-shell .radar-head .ttl{font-size:15px}
+body.app-shell #radarFull{min-height:40px;display:inline-flex;align-items:center}
+body.app-shell .radar-tabs{flex-wrap:nowrap;gap:3px;padding:3px;margin-bottom:6px}
+body.app-shell .radar-tabs button{flex:1 1 0;min-width:0;min-height:44px;padding:0 2px;
+  font-size:11px;line-height:1.15;white-space:normal;overflow-wrap:break-word}
+.fg-radar-bar{display:flex;gap:6px;align-items:stretch;margin-bottom:6px}
+.fg-radar-bar #radarSearch{flex:1 1 80px;min-width:0;height:44px;margin:0!important}
+.fg-radar-bar .radar-mov-ctl{flex:0 0 124px;min-width:0;margin:0;display:flex;gap:4px}
+.fg-radar-bar .radar-mov-ctl select{min-height:44px;min-width:0;flex:1;font-size:12px}
+.fg-radar-bar .radar-mov-ctl button{min-height:44px;flex:0 0 44px}
+body.app-shell .fg-radar-bar .radar-mov-ctl[hidden]{display:none!important}
+body.app-shell .fg-filter-btn{flex:0 0 auto;min-height:44px;padding:0 12px;
+  border:1px solid var(--line);border-radius:8px;background:var(--panel2);
+  color:var(--txt);font:700 12px Inter,sans-serif}
+.fg-chips{display:flex;flex-wrap:wrap;gap:6px}
+.fg-chips:not(:empty){margin-bottom:6px}
+.fg-chip{min-height:44px;padding:0 12px;border-radius:999px;cursor:pointer;
+  border:1px solid #14532D;background:#0B2B1D;color:#7CF2C0;font:700 11px Inter,sans-serif}
+body.app-shell #radarCtl{flex-direction:column;gap:8px}
+body.app-shell #radarCtl label{display:block;font-size:12px}
+body.app-shell #radarCtl select,body.app-shell #radarCtl input{min-height:44px;font-size:12px}
+.fg-radar-meta{display:flex;align-items:center;gap:8px;margin-bottom:4px;min-height:28px}
+.fg-radar-meta .radar-meta{flex:1;min-width:0;margin:0;font-size:11px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#radarHowBtn{flex:0 0 auto;min-height:40px;padding:0 8px;border:0;background:none;
+  color:var(--acc);font:700 11px Inter,sans-serif;cursor:pointer}
+.fg-radar-how{color:var(--mut);font-size:11px;line-height:1.55;border:1px solid var(--line);
+  border-radius:9px;padding:9px 10px;margin-bottom:8px;background:var(--panel2)}
+.fg-radar-how[hidden]{display:none}
+body.app-shell .radar-row{min-height:56px;padding:8px 10px;margin-bottom:5px}
+body.app-shell .radar-row .why{display:block;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;font-size:11px}
+body.app-shell .rp-note{font-size:11px;line-height:1.5}
+
+/* Notícias sem seta sobre dia, evento cedo */
+body.app-shell #rpNoticias .radar-head{padding-left:0;min-height:40px;margin-bottom:4px}
+body.app-shell #newsCalBtn,body.app-shell #newsRefresh,body.app-shell #newsFull{width:44px;min-height:44px}
+body.app-shell .news-scope-filters{margin-bottom:6px}
+body.app-shell .news-scope-filters button{min-height:44px;font-size:11.5px}
+body.app-shell .news-datebar{display:flex;align-items:stretch;gap:4px;padding:0;margin-bottom:6px}
+body.app-shell .news-week-arrow{flex:0 0 44px;min-height:52px}
+body.app-shell .news-daystrip{flex:1 1 auto;min-width:0;display:flex;gap:3px;
+  overflow-x:auto;scrollbar-width:thin}
+body.app-shell .news-day{flex:1 0 44px;min-height:52px}
+body.app-shell .news-day-dow{font-size:11px}
+body.app-shell .sub-grip,body.app-shell .sub-area-label{font-size:11px}
+body.app-shell .rp-card .ttl{font-size:11px}
+body.app-shell .sub-head{left:6px;max-width:calc(100% - 12px);overflow:hidden}
+body.app-shell .sub-head .sub-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.app-shell .sub-area-bar button,body.app-shell [data-subarea-scroll]{min-width:40px;min-height:40px}
+body.app-shell #moduleToggleBtn{min-width:44px;justify-content:center}
+.fg-news-bar{display:flex;gap:6px;margin-bottom:6px}
+.fg-news-bar #newsSearch{flex:1 1 auto;min-width:0;margin:0!important}
+.fg-news-bar #newsCtlToggle{flex:0 0 auto}
+body.app-shell .fg-radar-meta .fg-chips{flex:0 1 auto}
+body.app-shell .fg-radar-meta .fg-chip{min-height:40px}
+body.app-shell .news-today-btn{min-width:44px;min-height:52px;font-size:11.5px}
+body.app-shell #newsSummary{margin-bottom:4px}
+body.app-shell .news-day-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+body.app-shell #rpNoticias #newsSearch{height:44px;margin:0 0 6px;font-size:13px}
+body.app-shell #newsCtlToggle{min-height:44px;font-size:11.5px}
+body.app-shell .news-row{min-height:56px}
+body.app-shell .news-group-label{font-size:11px;padding-top:12px}
+body.app-shell .news-vals span{font-size:11px}
+body.app-shell .news-chip{font-size:11px}
+
+/* estratégias / indicadores */
+.fg-strat-row{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin-bottom:6px}
+.fg-strat-row .ind-item{flex:1 1 auto;margin:0;min-height:52px}
+.fg-strat-details-btn{flex:0 0 auto;min-height:52px;padding:0 12px;border:1px solid var(--line);
+  border-radius:10px;background:transparent;color:var(--acc);font:700 12px Inter,sans-serif;cursor:pointer}
+.fg-strat-details{flex:1 1 100%;color:var(--mut);font-size:12px;line-height:1.55;
+  border:1px solid var(--line);border-radius:9px;padding:9px 10px;background:var(--panel2)}
+.fg-strat-details[hidden]{display:none}
+body.app-shell .ind-item{min-height:48px;font-size:12px}
+body.app-shell .mini{min-width:44px;min-height:44px}
+body.app-shell .pbtn{min-height:44px;font-size:12px}
+
+/* menus ancorados, dentro da janela */
+body.app-shell .popover,body.app-shell .menu-pop{position:fixed!important;z-index:90;
+  max-width:min(360px,calc(100vw - 16px));max-height:calc(100dvh - 16px);
+  overflow-y:auto;scrollbar-width:thin}
+body.app-shell .popover .menu-item,body.app-shell .menu-pop button{min-height:44px;font-size:12.5px}
+body.app-shell #results{max-width:min(380px,calc(100vw - 16px));min-width:0}
+body.app-shell #results button{min-height:48px}
+body.app-shell #watchlist{z-index:70}
+body.app-shell .wl-head button,body.app-shell #wlSelect{min-height:44px}
+body.app-shell .sub-head button{min-width:40px;min-height:40px}
+body.app-shell #selTrash{min-height:48px;min-width:48px}
+body.app-shell .pos-actions button,body.app-shell .pos-form-actions button,
+body.app-shell .pos-side button{min-height:44px}
+body.app-shell .pos-field input{min-height:44px}
+body.app-shell .qty-row button,body.app-shell .qty-chips button,
+body.app-shell .order-btns button{min-height:44px;min-width:44px}
+body.app-shell .badge,body.app-shell .rp-note,body.app-shell .radar-meta,
+body.app-shell .news-ev-meta,body.app-shell .news-status,body.app-shell .mod-desc,
+body.app-shell .strat-badge,body.app-shell .replay-info{font-size:11px}
+
+/* celular ≤900: abas embaixo, gráfico manda */
+@media(max-width:900px){
+  :root{--fg-top:48px;--fg-head:48px;--fg-legend:36px;--fg-range:44px}
+  body.app-shell{padding:0;gap:0}
+  body.app-shell header#topbar{min-height:48px;padding:0 6px;gap:5px;border-radius:0}
+  body.app-shell #appBrand,body.app-shell #addBtn{display:none!important}
+  body.app-shell .top-center{flex:1 1 auto}
+  body.app-shell .search{min-width:0}
+  body.app-shell .search input{height:44px;font-size:16px}
+  body.app-shell #quote{padding:4px 8px;min-height:40px}
+  body.app-shell #quote .qt{display:none}
+  body.app-shell #main{gap:0}
+  body.app-shell #chartcol{border:0;border-radius:0}
+  body.app-shell #rightPanel{border:0;border-radius:0;max-width:none!important;flex:1 1 auto!important;width:auto}
+  body.app-shell #mobileTabs{display:flex;order:3;margin:0;
+    padding:4px 4px calc(4px + env(safe-area-inset-bottom));gap:2px;
+    background:#0C1322;border-top:1px solid var(--line);z-index:60}
+  body.app-shell #mobileTabs button{flex:1 1 0;min-width:0;min-height:48px;
+    border-radius:10px;font-size:11px;padding:0 1px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  body.app-shell footer#status{display:none}
+  body.app-shell .rp-body{padding:8px 10px calc(12px + env(safe-area-inset-bottom))}
+}
+/* paisagem baixa: sem abas, sem status, gráfico dominante */
+@media(max-height:560px){
+  :root{--fg-top:44px;--fg-head:44px;--fg-legend:32px;--fg-range:40px}
+  body.app-shell footer#status{display:none}
+  body.app-shell #chartHead .row2{min-height:44px}
+  body.app-shell .tfs button{height:40px}
+}
+@media(max-width:900px) and (max-height:560px){
+  body.app-shell #mobileTabs{display:none!important}
+  body.app-shell #radarTopBtn,body.app-shell #newsTopBtn,body.app-shell #warrenTopBtn{
+    display:inline-flex!important;min-width:44px;min-height:44px;justify-content:center}
+  body.app-shell #radarTopBtn .btn-txt,body.app-shell #newsTopBtn .btn-txt,
+  body.app-shell #warrenTopBtn .btn-txt{display:none!important}
+  body.app-shell #quote{display:none}
+}
+@media(min-width:901px) and (max-height:700px){
+  body.app-shell{padding:4px;gap:4px}
+  body.app-shell #main{gap:4px}
+}
+@media(min-width:1921px){
+  body.app-shell .top-center{flex-basis:420px}
+  body.app-shell #rightPanel{flex-basis:340px!important}
+}
+
+@media(max-height:560px){body.app-shell.legend-open #legend{max-height:64px}}
+
+/* ajustes medidos: chrome enxuto, pisos de fonte/alvo */
+body.app-shell footer#status{display:none}
+body.app-shell #chartHead .row2{padding:0}
+body.app-shell #fgLegendBar{padding:0 6px}
+body.app-shell #rangeBar{padding:0 6px}
+body.app-shell.app-shell #rpNoticias .news-day-dow{font-size:11px}
+body.app-shell .strat-badge{font-size:11px;min-width:20px;min-height:20px}
+body.app-shell .sub-area-title,body.app-shell .sub-area-label{font-size:11px}
+body.app-shell .sim-tag,body.app-shell .pos-meta,body.app-shell #posMeta{font-size:11px}
+body.app-shell [data-subarea-toggle],body.app-shell [data-subarea-reset],
+body.app-shell [data-subarea-scroll]{min-width:40px;min-height:40px}
+body.app-shell #posRefresh,body.app-shell .pos-open-btn{min-height:44px}
+body.app-shell #qtyInput{min-height:44px}
+body.app-shell .news-day-head{font-size:14px;margin:0}
+body.app-shell .news-day-note{display:none}
+@media(max-height:560px){
+  body.app-shell header#topbar{min-height:44px}
+  body.app-shell #chartHead .row2{min-height:44px}
+  body.app-shell #fgLegendBar{min-height:40px}
+  body.app-shell #rangeBar{min-height:44px}
+}
+body.app-shell .count-badge{font-size:11px;min-width:18px;height:18px;line-height:18px}
+body.app-shell #subAreaBar button{min-height:40px;height:40px;min-width:40px}
+body.app-shell .news-meta,body.app-shell .news-impact,body.app-shell .news-when{font-size:11px}
+body.app-shell .tfs{overflow:visible}
+body.app-shell .spacer{min-width:0}
+@media(max-width:900px){
+  body.app-shell #fgLegendBar #indTopBtn,body.app-shell #fgLegendBar #stratTopBtn,
+  body.app-shell #fgLegendBar #moreBtn{flex:0 0 auto}
+}
+body.app-shell .sub-area-title{font-size:11px}
+body.app-shell .news-sum-card span,body.app-shell .news-cc,
+body.app-shell .news-status,body.app-shell .news-chip{font-size:11px}
+@media(max-width:900px){
+  body.app-shell .tfs{flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+  body.app-shell #chartHead .row2{overflow:hidden}
+}
+body.app-shell #subAreaBar .sub-area-title{font-size:11px}

@@ -44,17 +44,18 @@
   <div class="popover" id="workspaceMenu" hidden></div>
   <div class="popover" id="addMenu" hidden role="menu" aria-label="Adicionar módulo"></div>
   <div class="popover" id="helpPop" hidden>
-    <h3>Gráfico Pro — protótipo de estudo</h3>
+    <h3>FlowGraph — gráfico B3</h3>
+    <p><b>Layout por faixas de tela (v33):</b> o gráfico manda em celular, notebook e desktop; módulo recolhido por padrão em telas menores (botão Módulo mostra), painéis empurram o gráfico em vez de cobrir, ferramentas recolhíveis na régua ☰. Desenhos, posições, layouts e tema salvos neste aparelho são preservados.</p>
     <p>Candles <b>reais</b> do Yahoo Finance com <b>delay ~15 min</b>: o gráfico atualiza sozinho no intervalo escolhido (botão ↻ ao lado de Estratégias); se a busca falhar, mantém o snapshot gravado e o selo mostra SNAPSHOT. <b>Não há ordem real</b> nesta tela.</p>
     <p>No celular: arraste para navegar, pinça para zoom e <b>toque longo</b> para o crosshair de inspeção. No computador: arraste o gráfico para navegar (tempo e preço), roda do mouse ou pinça para zoom. <b>Arraste a escala de preços</b> (direita) para zoom vertical, <b>o eixo de tempo</b> para espaçar os candles, duplo clique reseta. Painéis de indicadores embaixo (RSI, MACD, estocástico, ADX): arraste a alça “⠿ arraste” para cima para expandir e para baixo para reduzir, duplo clique/toque expande/restaura; botões −/+ ajustam a altura, ⛶ maximiza o painel, a barra “Indicadores ⤢ Expandir” expande o conjunto (o gráfico encolhe) e ↺ Padrão restaura as alturas. Se os painéis não couberem, a pilha rola por dentro (roda/arrasto sobre eles ou barra lateral) sem comprimir os níveis. Título reordena, escala própria arrasta. Legenda, painéis, lista e boleta são movíveis/redimensionáveis. Desenhos e etiquetas arrastam pelo corpo e pelas alças.</p>
     <p>O contador <b>⏱</b> no cabeçalho e sob a tag do último preço mostra o tempo para fechar o candle do TF atual pelo relógio do pregão B3 (10h–17h, São Paulo; fora do pregão, tempo para abrir). É contagem do relógio — o dado continua com delay de ~15 min. Feriados são uma lista simplificada (nacionais + 24 e 31/12 sem pregão; Quarta de Cinzas abre 13h), então pregões especiais podem variar.</p>
     <p><b>Radar de Notícias</b> (botão 📰 ou + Adicionar): calendário econômico do Brasil (IBGE/BCB oficiais) e do mundo, com o movimento observado do Ibovespa +15 min, +60 min e no fechamento depois de cada divulgação — movimento observado, não prova causal.</p>
-    <p><b>Warren IA</b> (botão ✨ ao lado de Estratégias): assistente próprio do terminal que analisa os candles reais carregados, padrão e estratégias e desenha a análise no gráfico (níveis, tendência, padrão, Fibonacci, entrada/stop/alvos editáveis) e mostra o semáforo de fundamentos (CVM) e eventos/manchetes — sem ordem real.</p>
+    <p><b>Warren IA</b> (botão ✨ ao lado de Estratégias): assistente próprio do terminal que analisa os candles reais carregados, padrão e estratégias e só desenha a análise no gráfico quando você toca em Mostrar no gráfico (níveis, tendência, padrão, Fibonacci, entrada/stop/alvos editáveis; Ocultar análise tira do gráfico sem apagar) e mostra o semáforo de fundamentos (CVM) e eventos/manchetes — sem ordem real.</p>
     <p><b>Liquidez</b> (gota 💧 no menu lateral): marca os pontos de liquidez de compra acima dos topos e de venda abaixo dos fundos — onde stops tendem a ficar; bloco maior é a zona, cinza já foi varrida. É leitura, não garantia. Densidade enxuta/normal/completa na legenda recolhível sobre o gráfico.</p>
     <p><b>Posições</b> (+ Adicionar, aba Posições no celular ou resumo na boleta): cadastre manualmente uma compra/venda já feita e acompanhe resultado aberto em R$ e %, stop/alvo e linhas no gráfico. Fica só neste aparelho; preço Yahoo com delay ~15 min, sem ordem real.</p>
     <p><b>Estrutura BOS/CHoCH</b> (⌁ no menu lateral, abaixo da liquidez): BOS é o rompimento a favor da tendência e CHoCH o primeiro rompimento contra ela — só conta no fechamento, pavio além e volta é varredura. Sensibilidade interna/externa na legenda recolhível sobre o gráfico. É leitura de estrutura, não garantia.</p>
     <p><b>Agressão</b> (⚡ no menu lateral, abaixo da estrutura): zonas onde o fluxo comprador (ciano) ou vendedor (laranja) se concentrou — 1 por lado no padrão enxuto. Sem arquivo, é inferência de volume/deslocamento dos candles (delay ~15 min), não agressão real. Importando o negócio a negócio da B3 (Tick by tick, download manual no portal), negócios, preços, quantidades e saldo por corretora são reais; o lado do agressor continua estimado pela tick rule, e leilão de fechamento e negócios diretos ficam fora do saldo. É leitura de contexto, não garantia nem recomendação.</p>
-    <p>Versão do app: <b id="appVersion">v32</b>. Se algo parecer desatualizado, Ajustes do gráfico (⚙) → <b>Forçar atualização</b> limpa o cache do app sem apagar desenhos, posições nem layouts.</p>
+    <p>Versão do app: <b id="appVersion">v33</b>. Se algo parecer desatualizado, Ajustes do gráfico (⚙) → <b>Forçar atualização</b> limpa o cache do app sem apagar desenhos, posições nem layouts.</p>
     <p>Atalhos: <b>Ctrl+K</b> busca, <b>Ctrl+\</b> mostra/esconde a área do módulo (Radar, Notícias, Posições, boleta), <b>Ctrl+Z</b> desfaz desenho, <b>Delete/Backspace</b> apaga o elemento selecionado (desenho, indicador, estratégia, padrão ou comparação), ou use a lixeira que aparece na tela, <b>Esc</b> fecha painéis.</p>
   </div>
 </header>
@@ -137,8 +138,7 @@
     </div>
     <div class="rp-body">
      <div id="rpRadar" hidden>
-      <div class="radar-head"><span class="ttl">📡 Radar B3</span><span class="sp"></span><a id="radarFull" href="radar.html" title="Abrir o Radar em tela cheia">⛶ Tela cheia</a></div>
-      <div class="radar-meta" id="radarMeta">Carregando universo da B3…</div>
+      <div class="radar-head"><span class="ttl">📡 Radar</span><span class="sp"></span><a id="radarFull" href="radar.html" title="Abrir o Radar em tela cheia">⛶ Tela cheia</a></div>
       <div class="radar-tabs" role="tablist" aria-label="Radar">
         <button role="tab" aria-selected="true" data-radar-tab="radar" class="on">Radar do dia</button>
         <button role="tab" aria-selected="false" data-radar-tab="mov">Movimentação</button>
@@ -146,25 +146,31 @@
         <button role="tab" aria-selected="false" data-radar-tab="all">Universo</button>
       </div>
       <input id="radarSearch" type="search" placeholder="Buscar papel no Radar…" autocomplete="off" aria-label="Buscar papel no Radar">
-      <button class="rp-more" id="radarCtlToggle" aria-expanded="false" aria-controls="radarCtl">⋯ Filtros</button>
+      <div class="fg-radar-bar">
+        <div class="radar-mov-ctl" id="radarMovCtl" hidden>
+          <select id="radarMovSort" aria-label="Ordenar movimentação do dia">
+            <option value="altas">Maiores altas</option><option value="baixas">Maiores baixas</option>
+            <option value="finvol">Volume financeiro hoje</option><option value="relvol">Volume relativo</option></select>
+          <button id="radarMovRefresh" title="Atualizar movimentação agora" aria-label="Atualizar movimentação agora">↻</button>
+        </div>
+        <button class="rp-more fg-filter-btn" id="radarCtlToggle" aria-expanded="false" aria-controls="radarCtl">Filtros</button>
+      </div>
+      <div class="fg-chips" id="radarChips" aria-label="Filtros ativos"></div>
       <div class="radar-ctl rp-secondary" id="radarCtl">
-        <label>Liquidez mín./dia<select id="radarLiq" aria-label="Liquidez mínima por dia">
-          <option value="0">Sem mínimo</option><option value="100000">R$ 100 mil</option>
-          <option value="500000" selected>R$ 500 mil</option><option value="2000000">R$ 2 milhões</option>
-          <option value="10000000">R$ 10 milhões</option></select></label>
+        <label id="radarLiqBox">Liquidez média/dia<select id="radarLiq" aria-label="Liquidez média mínima por dia">
+          <option value="0">Sem mínimo</option><option value="100000">≥ R$ 100 mil/dia</option>
+          <option value="500000" selected>≥ R$ 500 mil/dia</option><option value="2000000">≥ R$ 2 mi/dia</option>
+          <option value="10000000">≥ R$ 10 mi/dia</option></select></label>
+        <label id="radarMovMinBox" hidden>Volume financeiro hoje<select id="radarMovMin" aria-label="Volume financeiro hoje mínimo">
+          <option value="0">Sem mínimo</option>
+          <option value="1000000">≥ R$ 1 mi hoje</option><option value="5000000" selected>≥ R$ 5 mi hoje</option>
+          <option value="20000000">≥ R$ 20 mi hoje</option></select></label>
         <label id="radarPriceBox" hidden>Preço máx. (R$)<input id="radarMaxPrice" type="number" min="0.1" step="0.5" value="20" aria-label="Preço máximo das baratas"></label>
       </div>
-      <div class="radar-mov-ctl" id="radarMovCtl" hidden>
-        <select id="radarMovSort" aria-label="Ordenar movimentação do dia">
-          <option value="altas">Maiores altas</option><option value="baixas">Maiores baixas</option>
-          <option value="finvol">Volume financeiro</option><option value="relvol">Volume relativo</option></select>
-        <select id="radarMovMin" aria-label="Volume financeiro mínimo do dia">
-          <option value="1000000">≥ R$ 1 mi/dia</option><option value="5000000" selected>≥ R$ 5 mi/dia</option>
-          <option value="20000000">≥ R$ 20 mi/dia</option></select>
-        <button id="radarMovRefresh" title="Atualizar movimentação agora" aria-label="Atualizar movimentação agora">↻</button>
-      </div>
+      <div class="fg-radar-meta"><span class="radar-meta" id="radarMeta">Carregando universo da B3…</span><button type="button" id="radarHowBtn" aria-expanded="false" aria-controls="radarHow">Como funciona</button></div>
+      <div class="fg-radar-how" id="radarHow" hidden></div>
       <div id="radarList"><div class="radar-empty">Carregando dados reais…</div></div>
-      <div class="rp-note">Triagem, não recomendação: score por tendência, momentum, volume, rompimento, Flow.IA e liquidez. “Barata” é preço nominal baixo, não valuation. Toque num papel para abrir no gráfico sem sair da tela.</div>
+      <div class="rp-note" id="radarNote">Triagem, não recomendação: score por tendência, momentum, volume, rompimento, Flow.IA e liquidez. Toque num papel para abrir no gráfico sem sair da tela.</div>
      </div>
      <div id="rpNoticias" hidden>
       <div class="radar-head"><span class="ttl">📰 Radar de Notícias</span><span class="sp"></span><button id="newsCalBtn" title="Abrir calendário do mês" aria-label="Abrir calendário do mês">📅</button><button id="newsRefresh" title="Atualizar agenda e impacto" aria-label="Atualizar agenda e impacto">↻</button><button id="newsFull" title="Expandir o módulo" aria-label="Expandir o módulo">⛶</button></div>
@@ -325,5 +331,6 @@
 <script src="js/modules/21-agressao.js"></script>
 <script src="js/modules/22-fundamentos.js"></script>
 <script src="js/modules/12-radar-boot.js"></script>
+<script src="js/modules/23-layout-faixas.js"></script>
 </body>
 </html>
