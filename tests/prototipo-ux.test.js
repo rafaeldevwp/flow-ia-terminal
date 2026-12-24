@@ -73,3 +73,28 @@ test('Warren só desenha a pedido e secundárias atrás do Mais', () => {
   assert.match(css, /proto-quick-hint/);
   assert.match(css, /min-height:52px/);
 });
+
+test('faixas de tela largura × altura', () => {
+  assert.equal(ProtoUX.bandFor(320, 568), 'celular/medio');
+  assert.equal(ProtoUX.bandFor(390, 844), 'celular/alto');
+  assert.equal(ProtoUX.bandFor(844, 390), 'compacto/baixo');
+  assert.equal(ProtoUX.bandFor(768, 1024), 'compacto/alto');
+  assert.equal(ProtoUX.bandFor(1366, 768), 'notebook/alto');
+  assert.equal(ProtoUX.bandFor(911, 512), 'tablet/baixo');
+  assert.equal(ProtoUX.bandFor(1920, 1080), 'desktop/alto');
+  assert.equal(ProtoUX.bandFor(2560, 1080), 'ultrawide/alto');
+  assert.equal(ProtoUX.statusShort({ sessionOpen: false }), 'Fechado · 15m');
+});
+
+test('layout reconstruído: docked, legenda fora, régua recolhível', () => {
+  assert.match(css, /--proto-module:clamp\(272px,22vw,300px\)/);
+  assert.match(css, /#sidePanel\.proto-docked\{position:relative!important/);
+  assert.match(css, /max-height:62dvh!important/);
+  assert.match(css, /body\.proto-ux\.rail-open #toolrail/);
+  assert.match(css, /#protoLegendBar/);
+  assert.match(js, /protoWarrenStrip/);
+  assert.match(js, /protoRailToggle/);
+  assert.match(js, /setRightModule\('radar', \{ show: false \}\)/);
+  assert.match(js, /innerWidth < 1600/);
+  assert.ok(!/font:800 8\.5px/.test(css), 'sem nome de ferramenta a 8,5px');
+});

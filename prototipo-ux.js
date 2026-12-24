@@ -63,6 +63,20 @@
       chips.push({ id: 'maxPrice', label: 'Preço até R$ ' + numBR(+o.maxPrice, 2) });
     return chips;
   }
+  /* faixas de tela: largura × altura (sistema, não remendo) */
+  function bandFor(w, h) {
+    var faixa = w <= 640 ? 'celular' : w <= 900 ? 'compacto'
+      : w <= 1100 ? 'tablet' : w <= 1440 ? 'notebook'
+      : w <= 1920 ? 'desktop' : 'ultrawide';
+    var altura = h <= 560 ? 'baixo' : h <= 760 ? 'medio' : 'alto';
+    return faixa + '/' + altura;
+  }
+  function statusShort(o) {
+    o = o || {};
+    if (o.inFlight) return 'Atualizando · 15m';
+    if (o.sessionOpen) return (o.mode === 'live' ? 'Aberto' : 'Snapshot') + ' · 15m';
+    return 'Fechado · 15m';
+  }
   var TOOL_SHORT = {
     cursorCat: 'Cursor', lines: 'Linhas', fib: 'Fibonacci',
     patterns: 'Padrões', shapes: 'Formas', annotate: 'Medida',
@@ -79,7 +93,8 @@
 
   var api = { numBR: numBR, pctBR: pctBR, moneyBR: moneyBR,
     durCurta: durCurta, statusText: statusText, radarNote: radarNote,
-    radarChips: radarChips, toolGroup: toolGroup, TOOL_SHORT: TOOL_SHORT };
+    radarChips: radarChips, toolGroup: toolGroup, TOOL_SHORT: TOOL_SHORT,
+    bandFor: bandFor, statusShort: statusShort };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.ProtoUX = api;
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -93,15 +108,10 @@
 
   /* ---------- marca do protótipo + oficial intacta ---------- */
   document.body.classList.add('proto-ux');
-  var brand = document.querySelector('.app-name');
-  if (brand && !$('protoBadge')) {
-    var badge = document.createElement('a');
-    badge.id = 'protoBadge';
-    badge.href = './';
-    badge.title = 'Protótipo UX/UI separado — toque para abrir a oficial v32';
-    badge.textContent = 'PROTÓTIPO UX';
-    brand.parentNode.appendChild(badge);
-  }
+  var addBtnEl = $('addBtn');
+  if (addBtnEl) addBtnEl.textContent = '＋ Módulos';
+  var modTgl = $('moduleToggleBtn');
+  if (modTgl) modTgl.innerHTML = '◧ <span class="btn-txt">Módulo</span>';
   var installBtn = $('installBtn');
   if (installBtn) installBtn.hidden = true;
   /* forçar atualização no protótipo só recarrega o protótipo:
@@ -118,10 +128,12 @@
     var inf = null;
     try { inf = CandleClock.info(state.tf, Date.now()); } catch (e) {}
     var L = state.live || {};
-    badge.textContent = statusText({
+    var statusOpts = {
       inFlight: !!L.inFlight, mode: L.mode,
       sessionOpen: !!(inf && inf.sessionOpen),
-      remainSec: inf ? inf.remainSec : 0 });
+      remainSec: inf ? inf.remainSec : 0 };
+    badge.textContent = innerWidth <= 640
+      ? statusShort(statusOpts) : statusText(statusOpts);
     badge.className = 'badge proto-status' +
       (inf && inf.sessionOpen ? ' live' : ' snap');
     badge.title = 'Dados reais do Yahoo Finance com delay de ~15 minutos ' +
@@ -241,6 +253,11 @@
     }
     if (typeof warrenSyncDrawButtons === 'function') warrenSyncDrawButtons();
     syncWarrenToggle();
+    if (show) {
+      /* mostrar = ver: painel recolhe, faixa com Ocultar fica visível */
+      if (typeof closePanel === 'function') closePanel();
+      if (typeof syncMobileTabs === 'function') syncMobileTabs();
+    }
   }
   function syncWarrenToggle() {
     var btn = $('protoWarrenToggle');
@@ -249,6 +266,8 @@
       btn.textContent = vis ? 'Ocultar análise' : 'Mostrar no gráfico';
       btn.setAttribute('aria-pressed', String(vis));
     }
+    var strip = $('protoWarrenStrip');
+    if (strip) strip.classList.toggle('on', vis);
     var chip = $('warrenDrawChip');
     if (chip) {
       var g = warrenGroup();
@@ -504,6 +523,22 @@
   function decorateRail() {
     var rail = $('toolrail');
     if (!rail) return;
+    if (!$('protoRailToggle')) {
+      var tgl = document.createElement('button');
+      tgl.id = 'protoRailToggle';
+      tgl.type = 'button';
+      tgl.textContent = '☰';
+      tgl.title = 'Ferramentas de desenho e análise — expandir com nomes';
+      tgl.setAttribute('aria-label', 'Expandir ferramentas com nomes');
+      tgl.setAttribute('aria-expanded', 'false');
+      tgl.onclick = function () {
+        var open = document.body.classList.toggle('rail-open');
+        tgl.textContent = open ? '✕ Ferramentas' : '☰';
+        tgl.setAttribute('aria-expanded', String(open));
+        if (typeof resize === 'function') resize();
+      };
+      rail.insertBefore(tgl, rail.firstChild);
+    }
     var seen = {};
     rail.querySelectorAll('.proto-rail-group').forEach(function (el) { el.remove(); });
     rail.querySelectorAll('.toolbtn').forEach(function (btn) {
@@ -528,13 +563,7 @@
   }
   function decorateTfs() {
     var tfs = $('tfs');
-    if (tfs && !tfs.querySelector('.proto-group-label')) {
-      var label = document.createElement('span');
-      label.className = 'proto-group-label';
-      label.textContent = 'Candle';
-      label.title = 'Tempo de cada candle';
-      tfs.insertBefore(label, tfs.firstChild);
-    }
+    if (tfs) tfs.setAttribute('aria-label', 'Tempo de cada candle');
   }
   if (typeof buildControls === 'function') {
     var origBuildControls = buildControls;
@@ -583,8 +612,7 @@
       } else {
         btn.textContent = 'Expandir';
       }
-      btn.style.left = Math.max(4,
-        leg.offsetLeft + leg.offsetWidth - btn.offsetWidth) + 'px';
+      btn.style.left = '';
     };
   }
   if (typeof renderRangeBar === 'function') {
@@ -637,9 +665,182 @@
     };
   }
 
+
+  /* ---------- sistema por faixas: layout reconstruído ---------- */
+  var moduleWasOpen = false, layoutInit = false;
+  function layoutProto() {
+    document.body.dataset.band = bandFor(innerWidth, innerHeight);
+    var chartcol = $('chartcol'), chartBody = $('chartBody'), main = $('main');
+    if (!chartcol || !chartBody || !main) return;
+    /* legenda + selo fora da plotagem, em barra própria */
+    var bar = $('protoLegendBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'protoLegendBar';
+      chartcol.insertBefore(bar, chartBody);
+    }
+    var legend = $('legend'), legendToggle = $('legendToggle'), badge = $('delayBadge');
+    if (legend && legend.parentNode !== bar) bar.appendChild(legend);
+    if (legendToggle && legendToggle.parentNode !== bar) bar.appendChild(legendToggle);
+    if (badge && badge.parentNode !== bar) bar.appendChild(badge);
+    if (legend) { legend.style.left = ''; legend.style.top = ''; }
+    /* faixa do Warren visível, com Ocultar sempre alcançável */
+    var strip = $('protoWarrenStrip');
+    if (!strip) {
+      strip = document.createElement('div');
+      strip.id = 'protoWarrenStrip';
+      strip.innerHTML = '<span>✨ Análise do Warren visível no gráfico</span>' +
+        '<button type="button" id="protoWarrenHide">Ocultar análise</button>';
+      chartcol.insertBefore(strip, chartBody);
+      strip.querySelector('#protoWarrenHide').onclick = function () {
+        setWarrenShown(false);
+      };
+    }
+    /* painéis de liquidez/estrutura/agressão em faixa, não sobre candles */
+    var toolStrip = $('protoToolStrip');
+    if (!toolStrip) {
+      toolStrip = document.createElement('div');
+      toolStrip.id = 'protoToolStrip';
+      chartcol.insertBefore(toolStrip, chartBody);
+    }
+    ['liqPanel', 'structPanel', 'aggPanel'].forEach(function (id) {
+      var el = $(id);
+      if (el && el.parentNode !== toolStrip) toolStrip.appendChild(el);
+    });
+    toolStrip.classList.toggle('on',
+      ['liqPanel', 'structPanel', 'aggPanel'].some(function (id) {
+        var el = $(id); return el && !el.hidden;
+      }));
+    /* painel docked: empurra o gráfico, nunca cobre TF */
+    var panel = $('sidePanel');
+    if (panel) {
+      panel.classList.add('proto-docked');
+      panel.classList.toggle('proto-sheet', innerWidth <= 900);
+      if (panel.parentNode !== main)
+        main.insertBefore(panel, $('rightPanel'));
+      panel.style.left = ''; panel.style.top = '';
+      panel.style.width = ''; panel.style.maxHeight = '';
+    }
+    /* busca do Radar na mesma linha dos filtros */
+    var radarBar = document.querySelector('.proto-radar-bar');
+    var radarSearch = $('radarSearch');
+    if (radarBar && radarSearch && radarSearch.parentNode !== radarBar)
+      radarBar.insertBefore(radarSearch, radarBar.firstChild);
+    var metaRow = document.querySelector('.proto-radar-meta');
+    var chipsBox = $('radarChips');
+    if (metaRow && chipsBox && chipsBox.parentNode !== metaRow)
+      metaRow.insertBefore(chipsBox, $('radarHowBtn'));
+    var newsSearch = $('newsSearch'), newsCtl = $('newsCtlToggle');
+    if (newsSearch && newsCtl && !$('protoNewsBar')) {
+      var newsBar = document.createElement('div');
+      newsBar.id = 'protoNewsBar';
+      newsBar.className = 'proto-news-bar';
+      newsSearch.parentNode.insertBefore(newsBar, newsSearch);
+      newsBar.appendChild(newsSearch);
+      newsBar.appendChild(newsCtl);
+    }
+    var tabLabels = { radar: 'Dia', mov: 'Movimentação', sub: 'Baratas', all: 'Universo' };
+    document.querySelectorAll('[data-radar-tab]').forEach(function (b) {
+      if (tabLabels[b.dataset.radarTab]) b.textContent = tabLabels[b.dataset.radarTab];
+    });
+    syncWarrenToggle();
+  }
+  function panelModuleDance() {
+    if (typeof state === 'undefined' || innerWidth <= 900) return;
+    if (state.panel && !document.body.classList.contains('module-hidden')) {
+      moduleWasOpen = true;
+      if (typeof setModuleHidden === 'function')
+        setModuleHidden(true, { persist: false });
+    } else if (!state.panel && moduleWasOpen) {
+      moduleWasOpen = false;
+      if (typeof setModuleHidden === 'function')
+        setModuleHidden(false, { persist: false });
+    }
+  }
+  if (typeof buildControls === 'function') {
+    var origBuild2 = buildControls;
+    buildControls = function () {
+      origBuild2();
+      layoutProto();
+      panelModuleDance();
+    };
+  }
+  if (typeof renderPanel === 'function') {
+    var origRenderPanel = renderPanel;
+    renderPanel = function () { origRenderPanel(); layoutProto(); };
+  }
+  /* módulo: Radar é o padrão; recolhido abaixo de 1600px */
+  function initModuleDefault() {
+    if (layoutInit || typeof state === 'undefined' ||
+        typeof setRightModule !== 'function') return;
+    layoutInit = true;
+    var q = new URLSearchParams(location.search).get('module');
+    if (q === 'noticias' || q === 'radar' || q === 'posicoes') {
+      setRightModule(q);
+      return;
+    }
+    setRightModule('radar', { show: false });
+    if (typeof setModuleHidden === 'function')
+      setModuleHidden(innerWidth < 1600, { persist: false });
+    if (typeof resize === 'function') resize();
+  }
+  /* menus ancorados ao botão, sempre dentro da janela, sem morto */
+  function anchorMenus() {
+    document.querySelectorAll('.popover:not([hidden]),.menu-pop').forEach(function (m) {
+      var btnId = m.id === 'addMenu' ? 'addBtn' : m.id === 'helpPop' ? 'helpBtn'
+        : m.id === 'workspaceMenu' ? 'workspaceBtn' : null;
+      var btn = btnId ? $(btnId) : $('moreBtn');
+      if (!btn) return;
+      var r = btn.getBoundingClientRect();
+      m.style.left = Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, r.left)) + 'px';
+      m.style.top = Math.max(8, Math.min(innerHeight - m.offsetHeight - 8, r.bottom + 6)) + 'px';
+      m.style.right = 'auto'; m.style.bottom = 'auto';
+    });
+    var add = $('addMenu');
+    if (add && !add.hidden) {
+      var h = add.querySelector('h3');
+      if (h) h.textContent = 'Módulos';
+      add.querySelectorAll('[data-module="book"],[data-module="negocios"]')
+        .forEach(function (el) { el.remove(); });
+    }
+    var more = document.querySelector('.menu-pop[data-more]');
+    if (more) {
+      more.querySelectorAll('[data-more-target]').forEach(function (b) {
+        var target = $(b.dataset.moreTarget);
+        if (target && getComputedStyle(target).display !== 'none' &&
+            target.getBoundingClientRect().width > 0) b.remove();
+      });
+    }
+    var results = $('results');
+    var search = $('search');
+    if (results && !results.hidden && search) {
+      var sr = search.getBoundingClientRect();
+      results.style.position = 'fixed';
+      results.style.left = Math.max(8, Math.min(innerWidth - 388, sr.left)) + 'px';
+      results.style.top = (sr.bottom + 6) + 'px';
+      results.style.width = Math.min(380, innerWidth - 16) + 'px';
+    }
+  }
+  if (typeof MutationObserver !== 'undefined') {
+    var menuTimer = null;
+    new MutationObserver(function () {
+      clearTimeout(menuTimer);
+      menuTimer = setTimeout(function () { anchorMenus(); layoutProto(); }, 0);
+    }).observe(document.body, { childList: true, subtree: false,
+      attributes: true, attributeFilter: ['hidden'] });
+  }
+  window.addEventListener('resize', function () {
+    document.body.dataset.band = bandFor(innerWidth, innerHeight);
+    layoutProto();
+    syncProtoStatus();
+  });
+
   /* primeira pintura do protótipo */
+  layoutProto();
   decorateRail();
   decorateTfs();
+  setTimeout(initModuleDefault, 0);
+  setTimeout(initModuleDefault, 900);
   if (typeof renderRangeBar === 'function') renderRangeBar();
   syncRadarChrome();
   enforceWarrenVisibility();
