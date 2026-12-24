@@ -148,13 +148,15 @@ const AggressionCore = (() => {
 if (typeof globalThis !== 'undefined')
   globalThis.AggressionCore = AggressionCore;
 
-/* ---------- arquivo B3 NEGOCIOSAVISTA (importação local) ----------
-   Layout oficial (Glossário Dados Públicos B3, 15/05/2023):
-   DataReferencia;CodigoInstrumento;AcaoAtualizacao;PrecoNegocio;
-   QuantidadeNegociada;HoraFechamento;CodigoIdentificadorNegocio;
-   TipoSessaoPregao;DataNegocio;CodigoParticipanteComprador;
-   CodigoParticipanteVendedor — negócio a negócio do pregão
-   anterior, zip com .txt separado por ';'.
+/* ---------- tabela BDI “Negócio a negócio” (importação local) --
+   Caminho atual (desde 15/12/2025; página antiga desativada em
+   31/03/2026): arquivos.b3.com.br/bdi > data do pregão > Renda
+   variável > Resumo de ações > Negócio a negócio > exportar CSV.
+   O CSV exportado traz linhas de preâmbulo (descrição/glossário)
+   antes do cabeçalho ';' e números em pt-BR. Campos da tabela:
+   data, código do instrumento, preço, quantidade, hora e código
+   do participante comprador/vendedor. Compatível também com o
+   layout antigo NEGOCIOSAVISTA (.txt/.zip), se o usuário tiver.
    O arquivo NÃO traz o lado do agressor. O lado é ESTIMADO pela
    tick rule (preço subiu vs negócio anterior = agressão de compra;
    caiu = venda; igual mantém o último lado). Negócios, preços,
@@ -163,17 +165,22 @@ if (typeof globalThis !== 'undefined')
 const B3Core = (() => {
   const ALIASES = {
     date: ['datareferencia', 'reportdate', 'rptdt', 'datanegocio',
-      'tradedate'],
-    ticker: ['codigoinstrumento', 'tickersymbol', 'tckrsymb',
-      'papel', 'ativo'],
+      'tradedate', 'datadopregao', 'data'],
+    ticker: ['codigoinstrumento', 'codigodoinstrumento',
+      'tickersymbol', 'tckrsymb', 'codigoif', 'papel', 'ativo',
+      'instrumento'],
     action: ['acaoatualizacao', 'updateaction'],
-    price: ['preconegocio', 'grosstradeamount', 'preco', 'price'],
+    price: ['preconegocio', 'precodonegocio', 'grosstradeamount',
+      'preco', 'price'],
     qty: ['quantidadenegociada', 'tradequantity', 'quantidade',
       'qty'],
-    time: ['horafechamento', 'entrytime', 'hora', 'horario'],
+    time: ['horafechamento', 'horadonegocio', 'horarionegocio',
+      'entrytime', 'hora', 'horario'],
     session: ['tiposessaopregao', 'tradingsessionidentification'],
-    buyer: ['codigoparticipantecomprador', 'buyerparticipantcode'],
-    seller: ['codigoparticipantevendedor', 'sellerparticipantcode']
+    buyer: ['codigoparticipantecomprador',
+      'participantecomprador', 'buyerparticipantcode'],
+    seller: ['codigoparticipantevendedor',
+      'participantevendedor', 'sellerparticipantcode']
   };
   const norm = s => String(s || '').trim().toLowerCase()
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -185,6 +192,8 @@ const B3Core = (() => {
     if (t.includes(',') && t.includes('.'))
       t = t.replace(/\./g, '').replace(',', '.');
     else if (t.includes(',')) t = t.replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t))
+      t = t.replace(/\./g, ''); /* milhar pt-BR: 2.000 = 2000 */
     return Number(t);
   }
   function detectSep(headerLine) {
@@ -233,17 +242,19 @@ const B3Core = (() => {
       high: null, low: null,
       levels: new Map(), buckets: new Map(), brokers: new Map(),
       _prevPrice: null, _lastSide: null, _map: null, _sep: ';',
-      _headerSeen: false
+      _headerSeen: false, _preamble: 0
     };
     agg.feedLine = line => {
       if (!line || !line.trim()) return;
       if (!agg._headerSeen) {
-        agg._sep = detectSep(line);
-        agg._map = headerMap(line, agg._sep);
-        agg._headerSeen = true;
-        if (agg._map.ticker == null || agg._map.price == null ||
-            agg._map.qty == null)
-          throw new Error('layout');
+        /* CSV do BDI: preâmbulo (título, descrição, glossário)
+           antes do cabeçalho — procura a linha de colunas */
+        const sep = detectSep(line);
+        const map = headerMap(line, sep);
+        if (map.ticker != null && map.price != null &&
+            map.qty != null) {
+          agg._sep = sep; agg._map = map; agg._headerSeen = true;
+        } else if (++agg._preamble > 60) throw new Error('layout');
         return;
       }
       const f = line.split(agg._sep);
@@ -414,6 +425,7 @@ const B3Core = (() => {
   function parseText(text, ticker) {
     const agg = createAggregator(ticker);
     for (const line of String(text).split(/\r?\n/)) agg.feedLine(line);
+    if (!agg._headerSeen) throw new Error('layout');
     return agg.finish();
   }
 
@@ -452,6 +464,7 @@ const B3Core = (() => {
 
   /* leitura em fluxo, sem travar: processa em blocos e cede a tela */
   async function parseFile(file, ticker, onProgress) {
+    if (/\.pdf$/i.test(file.name)) throw new Error('pdf');
     let bytes = null;
     if (/\.zip$/i.test(file.name)) {
       if (onProgress) onProgress(0.02, 'Abrindo o zip…');
@@ -497,6 +510,7 @@ const B3Core = (() => {
     }
     buffer += decoder.decode();
     if (buffer.trim()) agg.feedLine(buffer);
+    if (!agg._headerSeen) throw new Error('layout');
     if (onProgress) onProgress(1, 'Pronto');
     return agg.finish();
   }
@@ -567,9 +581,7 @@ function loadAggressionPrefs() {
 
 /* ---------- importação B3: estado, rotina e desenho ---------- */
 let aggB3 = null, aggB3Busy = false;
-const B3_PORTAL = 'https://www.b3.com.br/pt_br/market-data-e-indices/' +
-  'servicos-de-dados/market-data/consultas/boletim-diario/' +
-  'boletim-diario-do-mercado/';
+const B3_PORTAL = 'https://arquivos.b3.com.br/bdi';
 function b3LastImport() {
   try {
     return JSON.parse(localStorage.getItem(
@@ -577,13 +589,17 @@ function b3LastImport() {
   } catch (e) { return null; }
 }
 function b3ExpectedSession() {
-  /* arquivo do pregão anterior sai na manhã seguinte: o mais
-     recente esperado é o último dia útil antes de hoje
-     (feriados não são conhecidos aqui — selo é só um aviso) */
-  const d = new Date(); d.setHours(12, 0, 0, 0);
-  do { d.setDate(d.getDate() - 1); }
-  while (d.getDay() === 0 || d.getDay() === 6);
-  return d.toISOString().slice(0, 10);
+  /* a tabela do BDI do pregão sai na noite do próprio dia:
+     depois das 19h em dia útil, o esperado é hoje; antes disso,
+     o último dia útil anterior (feriados não são conhecidos
+     aqui — o selo é só um aviso) */
+  const d = new Date();
+  if (d.getDay() === 0 || d.getDay() === 6 || d.getHours() < 19)
+    do { d.setDate(d.getDate() - 1); }
+    while (d.getDay() === 0 || d.getDay() === 6);
+  return d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
 }
 function b3IsStale(iso) {
   return !!iso && iso < b3ExpectedSession();
@@ -639,9 +655,9 @@ async function importB3File(file) {
     });
     if (!r.trades) {
       if (status) status.textContent = 'Não achei negócios de ' +
-        ticker + ' nesse arquivo. Confira se baixou o arquivo ' +
-        'NEGOCIOSAVISTA do pregão certo e se o papel aberto é o ' +
-        'que você quer analisar.';
+        ticker + ' nesse arquivo. Confira se exportou a tabela ' +
+        '“Negócio a negócio” do pregão certo e se o papel aberto ' +
+        'é o que você quer analisar.';
       return;
     }
     aggB3 = r;
@@ -653,10 +669,12 @@ async function importB3File(file) {
     } catch (e) {}
     if (status) status.innerHTML = b3SummaryHtml(r);
   } catch (e) {
-    if (status) status.textContent =
-      'Não consegui ler esse arquivo. Baixe o NEGOCIOSAVISTA ' +
-      '(.zip, .txt ou .csv) no portal da B3 e tente de novo — ' +
-      'se o zip não abrir, extraia e importe o .txt.';
+    if (status) status.textContent = e && e.message === 'pdf'
+      ? 'Esse é o PDF do Boletim Diário — ele não serve aqui. ' +
+        'No BDI, abra Renda variável > Resumo de ações > ' +
+        'Negócio a negócio e exporte essa tabela em CSV.'
+      : 'Não consegui ler esse arquivo. Exporte a tabela ' +
+        '“Negócio a negócio” em CSV no BDI da B3 e tente de novo.';
   } finally {
     aggB3Busy = false;
     if (bar) bar.hidden = true;
@@ -672,7 +690,7 @@ function b3RoutineHtml() {
   return '<div class="agg-row" style="margin-top:8px">' +
     '<a class="agg-import-btn" href="' + B3_PORTAL +
     '" target="_blank" rel="noopener" ' +
-    'style="text-decoration:none">↗ Abrir portal da B3 (' +
+    'style="text-decoration:none">↗ Abrir BDI da B3 (' +
     expectedName + ')</a>' +
     '<label class="agg-import-btn">📥 Importar arquivo da B3' +
     '<input id="aggB3Import" type="file" ' +
@@ -691,12 +709,13 @@ function b3RoutineHtml() {
     '<p style="margin:8px 0 0;color:var(--mut)">O download é ' +
     'manual por regra da B3; o resto a aplicação faz sozinha.</p>' +
     '<ol class="agg-steps">' +
-    '<li>Toque em <b>Abrir portal da B3</b> e baixe o arquivo ' +
-    '<b>' + expectedName + '_NEGOCIOSAVISTA</b> (Dados Públicos / ' +
-    'Boletim Diário). Ele sai na manhã do dia seguinte.</li>' +
-    '<li>Volte aqui e toque em <b>Importar arquivo da B3</b> ' +
-    '(ou arraste o .zip para este painel). Tudo é lido só ' +
-    'neste aparelho.</li>' +
+    '<li>Toque em <b>Abrir BDI da B3</b>, escolha a data do ' +
+    'pregão (' + expectedName + ') e abra <b>Renda variável &gt; ' +
+    'Resumo de ações &gt; Negócio a negócio</b>.</li>' +
+    '<li>Nessa tabela, toque em <b>exportar CSV</b> (não é o ' +
+    'PDF do boletim). Volte aqui e toque em <b>Importar ' +
+    'arquivo da B3</b> (ou arraste o .csv para este painel). ' +
+    'Tudo é lido só neste aparelho.</li>' +
     '<li>Confira as zonas ciano/laranja e o resumo acima. ' +
     'Rotina: baixar → importar → conferir zonas.</li></ol>';
 }

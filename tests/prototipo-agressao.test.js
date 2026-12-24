@@ -217,11 +217,49 @@ test('B3: arquivo inválido e zip sintético', async () => {
   assert.equal(r.buyQty, 200);
 });
 
+test('B3: CSV do BDI com preâmbulo e cabeçalho em português', () => {
+  const core = loadB3();
+  /* fixture SINTÉTICA no formato do CSV exportado do BDI:
+     preâmbulo, cabeçalho ';', números pt-BR, data dd/mm/aaaa */
+  const text = [
+    'Boletim Diário do Mercado',
+    'Negócio a negócio;descrição da tabela',
+    'Glossário;https://www.b3.com.br/glossario',
+    'Data do Pregão;Código do Instrumento;Preço do Negócio;' +
+      'Quantidade Negociada;Hora do Negócio;' +
+      'Participante Comprador;Participante Vendedor',
+    '22/12/2026;PETR4;40,00;1.000;10:00:00;10;20',
+    '22/12/2026;PETR4;40,10;2.000;10:01:00;10;20',
+    '22/12/2026;PETR4;40,00;3.000;10:02:00;30;20',
+    '22/12/2026;VALE3;55,00;9.999;10:03:00;10;20'
+  ].join('\n');
+  const r = core.parseText(text, 'PETR4');
+  assert.equal(r.trades, 3, 'preâmbulo ignorado, só PETR4');
+  assert.equal(r.buyQty, 2000);
+  assert.equal(r.sellQty, 3000);
+  assert.equal(r.date.br, '22/12');
+  assert.equal(r.date.iso, '2026-12-22');
+  assert.equal(r.topBuyer.code, '10');
+});
+
+test('B3: PDF do boletim é recusado com erro claro', async () => {
+  const core = loadB3();
+  await assert.rejects(
+    core.parseFile({ name: 'BDI_00_20261222.pdf', size: 10 },
+      'PETR4'), /pdf/);
+  assert.match(js, /PDF do Boletim Diário — ele não serve/);
+  assert.match(js, /exporte essa tabela em CSV/);
+});
+
 test('B3: importação local, rotina e selos no protótipo', () => {
   assert.match(js, /Importar arquivo da B3/);
-  assert.match(js, /Abrir portal da B3/);
+  assert.match(js, /Abrir BDI da B3/);
+  assert.match(js, /arquivos\.b3\.com\.br\/bdi/);
+  assert.match(js, /Renda variável &gt; ' \+\s*\n?\s*'Resumo de ações &gt; Negócio a negócio|Resumo de ações/);
+  assert.doesNotMatch(js, /_NEGOCIOSAVISTA|Dados Públicos \//,
+    'sem o caminho antigo como principal');
   assert.match(js, /download é ' \+\s*\n?\s*'manual por regra da B3|manual por regra da B3/);
-  assert.match(js, /arraste o \.zip/);
+  assert.match(js, /arraste o \.csv/);
   assert.match(js, /proto-agressao-b3/, 'memória da última importação');
   assert.match(js, /arquivo desatualizado/);
   assert.match(js, /baixar → importar → conferir zonas/);
