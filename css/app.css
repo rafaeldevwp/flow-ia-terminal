@@ -3112,3 +3112,14 @@ border-radius:10px;padding:12px 16px;max-width:min(92vw,560px);
 transition:transform .25s;z-index:50;font-size:14px;text-align:center}
 #btToast.show{transform:translate(-50%,0)}
 #btView code{color:var(--amber)}
+
+/* v37 — campos do Backtest: erro claro junto ao campo, toast não
+   rouba o toque do botão Rodar */
+#btView .bt-invalid{border-color:var(--bad)!important;
+  box-shadow:0 0 0 2px rgba(246,70,93,.35)}
+#btView .bt-field-error{display:block;color:var(--bad);font-size:12.5px;
+  line-height:1.4;margin-top:4px;font-weight:600}
+#btView .bt-form-error{background:rgba(246,70,93,.14);
+  border:1px solid var(--bad);color:var(--txt);border-radius:10px;
+  padding:10px 12px;font-size:14px;line-height:1.5;margin:0 0 10px}
+#btToast{pointer-events:none}

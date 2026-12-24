@@ -599,6 +599,9 @@
     ppSet('workspaces', all);
   }
   function openModuleForce(id) {
+    /* v37: aplicar workspace (inclusive o do boot) nunca fecha o
+       Backtest aberto — ele se fechava sozinho no celular */
+    if (body.classList.contains('bt-open')) return;
     if (!id) {
       if (innerWidth <= 900 && innerHeight > innerWidth) {
         var g = document.querySelector('[data-mobile-tab="grafico"]');

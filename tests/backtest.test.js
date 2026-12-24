@@ -133,7 +133,7 @@ test('grade de otimização e objetivo penalizado', () => {
   assert.equal(bt.objective(m, 10), 20 - 5 - 10);
 });
 
-test('promovido à oficial v36: módulo, entradas e redirect', () => {
+test('promovido à oficial v37: módulo, entradas e redirect', () => {
   const redirect = fs.readFileSync(
     new URL('../prototipo-backtest.html', import.meta.url), 'utf8');
   const js = fs.readFileSync(

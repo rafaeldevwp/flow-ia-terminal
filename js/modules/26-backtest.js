@@ -370,7 +370,37 @@
     });
     return combos;
   }
+  /* v37: número pt-BR digitado pelo usuário. Aceita vírgula decimal
+     (0,10), ponto decimal (0.10), milhar (50.000 / 1.234,56) e
+     devolve NaN para vazio/inválido — nunca um padrão silencioso. */
+  function parseNumBR(v) {
+    if (typeof v === 'number') return v;
+    var t = String(v == null ? '' : v).trim()
+      .replace(/R\$/g, '').replace(/%/g, '').replace(/\s+/g, '');
+    if (!t) return NaN;
+    var neg = false;
+    if (t[0] === '-') { neg = true; t = t.slice(1); }
+    else if (t[0] === '+') t = t.slice(1);
+    if (!/^[0-9.,]+$/.test(t)) return NaN;
+    var hasDot = t.indexOf('.') >= 0, hasComma = t.indexOf(',') >= 0;
+    if (hasDot && hasComma) {
+      if (t.lastIndexOf(',') > t.lastIndexOf('.'))
+        t = t.replace(/\./g, '').replace(',', '.');
+      else t = t.replace(/,/g, '');
+    } else if (hasComma) {
+      if ((t.match(/,/g) || []).length > 1) return NaN;
+      t = t.replace(',', '.');
+    } else if (hasDot && /^-?\d{1,3}(\.\d{3})+$/.test(t)) {
+      t = t.replace(/\./g, ''); /* 50.000 = cinquenta mil */
+    }
+    var n = Number(t);
+    return isFinite(n) ? (neg ? -n : n) : NaN;
+  }
+  function fmtInputNum(v) {
+    return String(v).replace('.', ',');
+  }
   var api = { ENGINE_VERSION: ENGINE_VERSION, PREMISSAS: PREMISSAS,
+    parseNumBR: parseNumBR,
     runMoney: runMoney, computeMetrics: computeMetrics,
     defaultConfig: defaultConfig, objective: objective,
     gridCombos: gridCombos, orderCost: orderCost, fnv: fnv,
@@ -383,7 +413,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var LS = 'flowgraph:backtest:';
   var root = null; /* #btView — módulo encaixado no layout */
-  var BT_TEMPLATE = '<header class="top"><button type="button" id="btClose" class="btn small" title="Voltar ao gráfico" aria-label="Voltar ao gráfico">← Gráfico</button>\n  <div>\n    <h1>Backtest</h1>\n    <p class="sub">Estilo Profit, com premissas declaradas · fonte Yahoo Finance, delay ~15 min · candle em formação excluído · sem ordem real</p>\n  </div>\n</header>\n<nav class="tabs" role="tablist" aria-label="Seções do backtest">\n  <button data-tab="configurar" class="on" role="tab" aria-selected="true">Configurar</button>\n  <button data-tab="relatorio" role="tab" aria-selected="false">Relatório</button>\n  <button data-tab="otimizacao" role="tab" aria-selected="false">Otimização</button>\n  <button data-tab="salvos" role="tab" aria-selected="false">Salvos / Comparar</button>\n</nav>\n<div class="bt-main">\n<section data-panel="configurar" id="panel-configurar">\n  <div class="grid">\n    <div class="card">\n      <h2>Estratégia</h2>\n      <label class="fld"><span>Estratégia do pool</span>\n        <select id="btStrategy"></select></label>\n      <p id="btStratInfo" class="info"></p>\n      <div id="btParams" class="params"></div>\n      <p id="btPoolNote" class="mut"></p>\n    </div>\n    <div class="card">\n      <h2>Papel e período</h2>\n      <label class="fld"><span>Papel (busca)</span>\n        <input id="btTicker" list="btTickers" value="PETR4" autocomplete="off"\n          autocapitalize="characters" spellcheck="false">\n        <datalist id="btTickers"></datalist></label>\n      <label class="fld"><span>Tempo gráfico</span>\n        <select id="btTf">\n          <option value="15m">15 min</option>\n          <option value="30m">30 min</option>\n          <option value="60m" selected>60 min</option>\n          <option value="1d">Diário</option>\n          <option value="1wk">Semanal</option>\n        </select></label>\n      <div class="row2">\n        <label class="fld"><span>Início</span><input type="date" id="btStart"></label>\n        <label class="fld"><span>Fim</span><input type="date" id="btEnd"></label>\n      </div>\n      <p id="btRangeInfo" class="info">Carregando…</p>\n      <button class="btn" id="btLoad" type="button">Recarregar dados</button>\n      <label class="fld"><span>Warmup — candles antes do início só p/ indicadores</span>\n        <input type="number" id="btWarmup" value="0" min="0" step="10"></label>\n      <p class="mut">O warmup usa candles anteriores ao período (indicadores já nascem\n        aquecidos); sinais só contam dentro do período.</p>\n    </div>\n    <div class="card">\n      <h2>Capital, tamanho e custos</h2>\n      <label class="fld"><span>Capital inicial (R$)</span>\n        <input type="number" id="btCapital" value="100000" min="100" step="1000"></label>\n      <label class="fld"><span>Dimensionamento</span>\n        <select id="btSizing">\n          <option value="pct" selected>% do capital (lote de 100)</option>\n          <option value="qty">Quantidade fixa (lote de 100)</option>\n        </select></label>\n      <div class="row2">\n        <label class="fld"><span>% do capital</span>\n          <input type="number" id="btPct" value="20" min="1" max="100" step="1"></label>\n        <label class="fld"><span>Quantidade</span>\n          <input type="number" id="btQty" value="100" min="100" step="100"></label>\n      </div>\n      <div class="row2">\n        <label class="fld"><span>Corretagem fixa/ordem (R$)</span>\n          <input type="number" id="btCostFixed" value="0" min="0" step="0.5"></label>\n        <label class="fld"><span>Corretagem %/ordem</span>\n          <input type="number" id="btCostPct" value="0.03" min="0" step="0.01"></label>\n      </div>\n      <div class="row2">\n        <label class="fld"><span>Emolumentos %/ordem</span>\n          <input type="number" id="btEmol" value="0.03" min="0" step="0.01"></label>\n        <label class="fld"><span>Slippage adverso (bps)</span>\n          <input type="number" id="btSlip" value="5" min="0" step="1"></label>\n      </div>\n      <p class="mut">Padrão de custo nunca é zero silencioso: 0,03% + 0,03% por ordem\n        e 5 bps de slippage. Ajuste para a sua corretora.</p>\n    </div>\n    <div class="card">\n      <h2>Execução</h2>\n      <label class="fld chk"><input type="checkbox" id="btAllowShort">\n        Permitir vendido <span class="mut">(padrão: só comprado — swing; vendido exige aluguel/margem na vida real)</span></label>\n      <label class="fld chk"><input type="checkbox" id="btFlatten">\n        Zerar no fim do dia <span class="mut">(padrão desligado: swing carrega posição)</span></label>\n      <label class="fld"><span>Tipo de entrada</span>\n        <select id="btEntryType">\n          <option value="mercado" selected>Mercado — abertura do candle seguinte</option>\n          <option value="limite">Limite — abaixo/acima do fechamento do sinal</option>\n        </select></label>\n      <div class="row2">\n        <label class="fld"><span>Offset do limite (%)</span>\n          <input type="number" id="btLimitOff" value="0.5" min="0" step="0.1"></label>\n        <label class="fld"><span>Validade do limite (candles)</span>\n          <input type="number" id="btLimitValid" value="5" min="1" step="1"></label>\n      </div>\n      <label class="fld"><span>Trailing stop (× ATR; 0 = desligado)</span>\n        <input type="number" id="btTrailing" value="0" min="0" step="0.5"></label>\n      <label class="fld chk"><input type="checkbox" id="btWindowOn">\n        Janela de entrada intraday (hora do candle de sinal)</label>\n      <div class="row2">\n        <label class="fld"><span>Das (h)</span>\n          <input type="number" id="btWinFrom" value="10" min="0" max="23"></label>\n        <label class="fld"><span>Até (h)</span>\n          <input type="number" id="btWinTo" value="16" min="1" max="24"></label>\n      </div>\n    </div>\n  </div>\n  <div class="card premissas">\n    <h2>Premissas do motor (gravadas em cada execução)</h2>\n    <ul id="btPremissas"></ul>\n    <p class="mut">Backtest não é prova: parâmetro escolhido no mesmo período é seleção.\n      A validação que falta é paper daqui para frente, regra congelada.</p>\n  </div>\n  <div class="actions">\n    <button class="btn primary big" id="btRun" type="button">▶ Rodar backtest</button>\n    <div id="btProgressWrap" hidden>\n      <progress id="btProgress" max="100" value="0"></progress>\n      <span id="btProgressLabel"></span>\n      <button class="btn small" id="btCancelRun" type="button">Cancelar</button>\n    </div>\n  </div>\n</section>\n\n<section data-panel="relatorio" id="panel-relatorio" hidden>\n  <p id="btReportEmpty" class="info">Rode um backtest na aba Configurar para ver o relatório.</p>\n  <div id="btReportBody" hidden>\n    <p id="btRunMeta" class="info"></p>\n    <div id="btMetrics" class="metrics"></div>\n    <div class="card">\n      <h2>Curva de capital <small class="mut">líquida (ciano) × bruta (cinza) — toque para ver o valor</small></h2>\n      <canvas id="btEquity" class="curve"></canvas>\n      <p id="btCurveTip" class="mut"></p>\n      <h2>Drawdown %</h2>\n      <canvas id="btDD" class="curve small"></canvas>\n    </div>\n    <div class="card">\n      <h2>Gráfico e trades <small class="mut">▲ entrada · ● saída · clique num trade da lista</small></h2>\n      <canvas id="btChart" class="chart"></canvas>\n    </div>\n    <div class="card">\n      <h2>Trades</h2>\n      <label class="fld inline"><span>Filtro</span>\n        <select id="btTradeFilter"></select></label>\n      <div class="tblwrap"><table class="tbl">\n        <thead><tr><th>#</th><th>Lado</th><th>Entrada</th><th>Saída</th><th>Motivo</th>\n          <th>Qtd</th><th>Bruto</th><th>Líquido</th><th>MAE / MFE</th></tr></thead>\n        <tbody id="btTradesBody"></tbody>\n      </table></div>\n      <h2>Por mês (saída)</h2>\n      <div class="tblwrap"><table class="tbl">\n        <thead><tr><th>Mês</th><th>Trades</th><th>Líquido</th></tr></thead>\n        <tbody id="btAggBody"></tbody>\n      </table></div>\n    </div>\n    <div class="card">\n      <h2>Salvar e exportar</h2>\n      <div class="row2">\n        <label class="fld"><span>Nome da execução</span>\n          <input id="btSaveName" placeholder="ex.: Trap PETR4 60m 2 anos"></label>\n        <div class="fld"><span>&nbsp;</span>\n          <button class="btn primary" id="btSave" type="button">Salvar execução</button></div>\n      </div>\n      <div class="btnrow">\n        <button class="btn" id="btCsvTrades" type="button">CSV trades</button>\n        <button class="btn" id="btCsvCurve" type="button">CSV curva</button>\n        <button class="btn" id="btNtsl" type="button">Exportar NTSL (Profit)</button>\n      </div>\n      <p class="mut">NTSL só para estratégias clássicas traduzíveis; não compilado —\n        fills e custos no Profit podem diferir das premissas acima.</p>\n    </div>\n  </div>\n</section>\n\n<section data-panel="otimizacao" id="panel-otimizacao" hidden>\n  <div class="card">\n    <h2>Otimização com trava anti-overfitting</h2>\n    <p class="info">Grade início/fim/passo por parâmetro. Otimiza nos primeiros\n      <b>70% do período (treino)</b>; os <b>30% finais (teste)</b> são mostrados uma vez,\n      só para o top-10, sem reotimizar. Objetivo declarado:\n      <b>líquido% − 0,5×|drawdown%| − 2 pontos por trade abaixo do mínimo</b>.\n      Estabilidade = objetivo médio dos vizinhos de grade.</p>\n    <div class="opthead"><span>Parâmetro</span><span>Início</span><span>Fim</span><span>Passo</span></div>\n    <div id="btOptParams"></div>\n    <div class="row2">\n      <label class="fld"><span>Mínimo de trades (penalidade)</span>\n        <input type="number" id="btOptMinTrades" value="10" min="1" step="1"></label>\n      <p class="info" id="btOptEstimate"></p>\n    </div>\n    <div class="btnrow">\n      <button class="btn primary" id="btOptRun" type="button">Otimizar (treino/teste)</button>\n      <button class="btn" id="btWfRun" type="button">Walk-forward 3 folds</button>\n      <button class="btn" id="btOptCancel" type="button">Cancelar</button>\n    </div>\n    <div id="btOptProgressWrap" hidden>\n      <progress id="btOptProgress" max="100" value="0"></progress>\n      <span id="btOptProgressLabel"></span>\n    </div>\n    <p id="btWfResult" class="info"></p>\n    <div class="tblwrap"><table class="tbl">\n      <thead><tr><th>#</th><th>Parâmetros</th>\n        <th data-sort="score" class="sortable">Objetivo</th>\n        <th data-sort="netPct" class="sortable">Treino líquido</th>\n        <th data-sort="trades" class="sortable">Trades</th>\n        <th data-sort="maxDDPct" class="sortable">DD treino</th>\n        <th>Estabilidade</th><th>Teste 30%</th><th></th></tr></thead>\n      <tbody id="btOptBody"><tr><td colspan="9">Sem otimização ainda.</td></tr></tbody>\n    </table></div>\n  </div>\n</section>\n\n<section data-panel="salvos" id="panel-salvos" hidden>\n  <div class="card">\n    <h2>Execuções salvas <small class="mut">(só neste aparelho)</small></h2>\n    <div class="tblwrap"><table class="tbl">\n      <thead><tr><th>Comparar</th><th>Execução</th><th>Líquido</th><th>Trades</th>\n        <th>DD</th><th></th></tr></thead>\n      <tbody id="btSavedBody"></tbody>\n    </table></div>\n    <h2>Comparação</h2>\n    <div id="btCompare"></div>\n  </div>\n</section>\n</div>\n<div id="btToast" role="status" aria-live="polite"></div>';
+  var BT_TEMPLATE = '<header class="top"><button type="button" id="btClose" class="btn small" title="Voltar ao gráfico" aria-label="Voltar ao gráfico">← Gráfico</button>\n  <div>\n    <h1>Backtest</h1>\n    <p class="sub">Estilo Profit, com premissas declaradas · fonte Yahoo Finance, delay ~15 min · candle em formação excluído · sem ordem real</p>\n  </div>\n</header>\n<nav class="tabs" role="tablist" aria-label="Seções do backtest">\n  <button data-tab="configurar" class="on" role="tab" aria-selected="true">Configurar</button>\n  <button data-tab="relatorio" role="tab" aria-selected="false">Relatório</button>\n  <button data-tab="otimizacao" role="tab" aria-selected="false">Otimização</button>\n  <button data-tab="salvos" role="tab" aria-selected="false">Salvos / Comparar</button>\n</nav>\n<div class="bt-main">\n<section data-panel="configurar" id="panel-configurar">\n  <div class="grid">\n    <div class="card">\n      <h2>Estratégia</h2>\n      <label class="fld"><span>Estratégia do pool</span>\n        <select id="btStrategy"></select></label>\n      <p id="btStratInfo" class="info"></p>\n      <div id="btParams" class="params"></div>\n      <p id="btPoolNote" class="mut"></p>\n    </div>\n    <div class="card">\n      <h2>Papel e período</h2>\n      <label class="fld"><span>Papel (busca)</span>\n        <input id="btTicker" list="btTickers" value="PETR4" autocomplete="off"\n          autocapitalize="characters" spellcheck="false">\n        <datalist id="btTickers"></datalist></label>\n      <label class="fld"><span>Tempo gráfico</span>\n        <select id="btTf">\n          <option value="15m">15 min</option>\n          <option value="30m">30 min</option>\n          <option value="60m" selected>60 min</option>\n          <option value="1d">Diário</option>\n          <option value="1wk">Semanal</option>\n        </select></label>\n      <div class="row2">\n        <label class="fld"><span>Início</span><input type="date" id="btStart"></label>\n        <label class="fld"><span>Fim</span><input type="date" id="btEnd"></label>\n      </div>\n      <p id="btRangeInfo" class="info">Carregando…</p>\n      <button class="btn" id="btLoad" type="button">Recarregar dados</button>\n      <label class="fld"><span>Warmup — candles antes do início só p/ indicadores</span>\n        <input type="text" inputmode="decimal" data-bt-num="1" id="btWarmup" value="0" min="0" step="10"></label>\n      <p class="mut">O warmup usa candles anteriores ao período (indicadores já nascem\n        aquecidos); sinais só contam dentro do período.</p>\n    </div>\n    <div class="card">\n      <h2>Capital, tamanho e custos</h2>\n      <label class="fld"><span>Capital inicial (R$)</span>\n        <input type="text" inputmode="decimal" data-bt-num="1" id="btCapital" value="100000" min="100" step="1000"></label>\n      <label class="fld"><span>Dimensionamento</span>\n        <select id="btSizing">\n          <option value="pct" selected>% do capital (lote de 100)</option>\n          <option value="qty">Quantidade fixa (lote de 100)</option>\n        </select></label>\n      <div class="row2">\n        <label class="fld"><span>% do capital</span>\n          <input type="text" inputmode="decimal" data-bt-num="1" id="btPct" value="20" min="1" max="100" step="1"></label>\n        <label class="fld"><span>Quantidade</span>\n          <input type="text" inputmode="decimal" data-bt-num="1" id="btQty" value="100" min="100" step="100"></label>\n      </div>\n      <div class="row2">\n        <label class="fld"><span>Corretagem fixa/ordem (R$)</span>\n          <input type="text" inputmode="decimal" data-bt-num="1" id="btCostFixed" value="0" min="0" step="0.5"></label>\n        <label class="fld"><span>Corretagem %/ordem</span>\n          <input type="text" inputmode="decimal" data-bt-num="1" id="btCostPct" value="0,03" min="0" step="0.01"></label>\n      </div>\n      <div class="row2">\n        <label class="fld"><span>Emolumentos %/ordem</span>\n          <input type="text" inputmode="decimal" data-bt-num="1" id="btEmol" value="0,03" min="0" step="0.01"></label>\n        <label class="fld"><span>Slippage adverso (bps)</span>\n          <input type="text" inputmode="decimal" data-bt-num="1" id="btSlip" value="5" min="0" step="1"></label>\n      </div>\n      <p class="mut">Padrão de custo nunca é zero silencioso: 0,03% + 0,03% por ordem\n        e 5 bps de slippage. Ajuste para a sua corretora.</p>\n    </div>\n    <div class="card">\n      <h2>Execução</h2>\n      <label class="fld chk"><input type="checkbox" id="btAllowShort">\n        Permitir vendido <span class="mut">(padrão: só comprado — swing; vendido exige aluguel/margem na vida real)</span></label>\n      <label class="fld chk"><input type="checkbox" id="btFlatten">\n        Zerar no fim do dia <span class="mut">(padrão desligado: swing carrega posição)</span></label>\n      <label class="fld"><span>Tipo de entrada</span>\n        <select id="btEntryType">\n          <option value="mercado" selected>Mercado — abertura do candle seguinte</option>\n          <option value="limite">Limite — abaixo/acima do fechamento do sinal</option>\n        </select></label>\n      <div class="row2">\n        <label class="fld"><span>Offset do limite (%)</span>\n          <input type="text" inputmode="decimal" data-bt-num="1" id="btLimitOff" value="0,5" min="0" step="0.1"></label>\n        <label class="fld"><span>Validade do limite (candles)</span>\n          <input type="text" inputmode="decimal" data-bt-num="1" id="btLimitValid" value="5" min="1" step="1"></label>\n      </div>\n      <label class="fld"><span>Trailing stop (× ATR; 0 = desligado)</span>\n        <input type="text" inputmode="decimal" data-bt-num="1" id="btTrailing" value="0" min="0" step="0.5"></label>\n      <label class="fld chk"><input type="checkbox" id="btWindowOn">\n        Janela de entrada intraday (hora do candle de sinal)</label>\n      <div class="row2">\n        <label class="fld"><span>Das (h)</span>\n          <input type="text" inputmode="decimal" data-bt-num="1" id="btWinFrom" value="10" min="0" max="23"></label>\n        <label class="fld"><span>Até (h)</span>\n          <input type="text" inputmode="decimal" data-bt-num="1" id="btWinTo" value="16" min="1" max="24"></label>\n      </div>\n    </div>\n  </div>\n  <div class="card premissas">\n    <h2>Premissas do motor (gravadas em cada execução)</h2>\n    <ul id="btPremissas"></ul>\n    <p class="mut">Backtest não é prova: parâmetro escolhido no mesmo período é seleção.\n      A validação que falta é paper daqui para frente, regra congelada.</p>\n  </div>\n  <div class="actions">\n    <p id="btFormError" class="bt-form-error" role="alert" hidden></p>\n    <button class="btn primary big" id="btRun" type="button">▶ Rodar backtest</button>\n    <div id="btProgressWrap" hidden>\n      <progress id="btProgress" max="100" value="0"></progress>\n      <span id="btProgressLabel"></span>\n      <button class="btn small" id="btCancelRun" type="button">Cancelar</button>\n    </div>\n  </div>\n</section>\n\n<section data-panel="relatorio" id="panel-relatorio" hidden>\n  <p id="btReportEmpty" class="info">Rode um backtest na aba Configurar para ver o relatório.</p>\n  <div id="btReportBody" hidden>\n    <p id="btRunMeta" class="info"></p>\n    <div id="btMetrics" class="metrics"></div>\n    <div class="card">\n      <h2>Curva de capital <small class="mut">líquida (ciano) × bruta (cinza) — toque para ver o valor</small></h2>\n      <canvas id="btEquity" class="curve"></canvas>\n      <p id="btCurveTip" class="mut"></p>\n      <h2>Drawdown %</h2>\n      <canvas id="btDD" class="curve small"></canvas>\n    </div>\n    <div class="card">\n      <h2>Gráfico e trades <small class="mut">▲ entrada · ● saída · clique num trade da lista</small></h2>\n      <canvas id="btChart" class="chart"></canvas>\n    </div>\n    <div class="card">\n      <h2>Trades</h2>\n      <label class="fld inline"><span>Filtro</span>\n        <select id="btTradeFilter"></select></label>\n      <div class="tblwrap"><table class="tbl">\n        <thead><tr><th>#</th><th>Lado</th><th>Entrada</th><th>Saída</th><th>Motivo</th>\n          <th>Qtd</th><th>Bruto</th><th>Líquido</th><th>MAE / MFE</th></tr></thead>\n        <tbody id="btTradesBody"></tbody>\n      </table></div>\n      <h2>Por mês (saída)</h2>\n      <div class="tblwrap"><table class="tbl">\n        <thead><tr><th>Mês</th><th>Trades</th><th>Líquido</th></tr></thead>\n        <tbody id="btAggBody"></tbody>\n      </table></div>\n    </div>\n    <div class="card">\n      <h2>Salvar e exportar</h2>\n      <div class="row2">\n        <label class="fld"><span>Nome da execução</span>\n          <input id="btSaveName" placeholder="ex.: Trap PETR4 60m 2 anos"></label>\n        <div class="fld"><span>&nbsp;</span>\n          <button class="btn primary" id="btSave" type="button">Salvar execução</button></div>\n      </div>\n      <div class="btnrow">\n        <button class="btn" id="btCsvTrades" type="button">CSV trades</button>\n        <button class="btn" id="btCsvCurve" type="button">CSV curva</button>\n        <button class="btn" id="btNtsl" type="button">Exportar NTSL (Profit)</button>\n      </div>\n      <p class="mut">NTSL só para estratégias clássicas traduzíveis; não compilado —\n        fills e custos no Profit podem diferir das premissas acima.</p>\n    </div>\n  </div>\n</section>\n\n<section data-panel="otimizacao" id="panel-otimizacao" hidden>\n  <div class="card">\n    <h2>Otimização com trava anti-overfitting</h2>\n    <p class="info">Grade início/fim/passo por parâmetro. Otimiza nos primeiros\n      <b>70% do período (treino)</b>; os <b>30% finais (teste)</b> são mostrados uma vez,\n      só para o top-10, sem reotimizar. Objetivo declarado:\n      <b>líquido% − 0,5×|drawdown%| − 2 pontos por trade abaixo do mínimo</b>.\n      Estabilidade = objetivo médio dos vizinhos de grade.</p>\n    <div class="opthead"><span>Parâmetro</span><span>Início</span><span>Fim</span><span>Passo</span></div>\n    <div id="btOptParams"></div>\n    <div class="row2">\n      <label class="fld"><span>Mínimo de trades (penalidade)</span>\n        <input type="text" inputmode="decimal" data-bt-num="1" id="btOptMinTrades" value="10" min="1" step="1"></label>\n      <p class="info" id="btOptEstimate"></p>\n    </div>\n    <div class="btnrow">\n      <button class="btn primary" id="btOptRun" type="button">Otimizar (treino/teste)</button>\n      <button class="btn" id="btWfRun" type="button">Walk-forward 3 folds</button>\n      <button class="btn" id="btOptCancel" type="button">Cancelar</button>\n    </div>\n    <div id="btOptProgressWrap" hidden>\n      <progress id="btOptProgress" max="100" value="0"></progress>\n      <span id="btOptProgressLabel"></span>\n    </div>\n    <p id="btWfResult" class="info"></p>\n    <div class="tblwrap"><table class="tbl">\n      <thead><tr><th>#</th><th>Parâmetros</th>\n        <th data-sort="score" class="sortable">Objetivo</th>\n        <th data-sort="netPct" class="sortable">Treino líquido</th>\n        <th data-sort="trades" class="sortable">Trades</th>\n        <th data-sort="maxDDPct" class="sortable">DD treino</th>\n        <th>Estabilidade</th><th>Teste 30%</th><th></th></tr></thead>\n      <tbody id="btOptBody"><tr><td colspan="9">Sem otimização ainda.</td></tr></tbody>\n    </table></div>\n  </div>\n</section>\n\n<section data-panel="salvos" id="panel-salvos" hidden>\n  <div class="card">\n    <h2>Execuções salvas <small class="mut">(só neste aparelho)</small></h2>\n    <div class="tblwrap"><table class="tbl">\n      <thead><tr><th>Comparar</th><th>Execução</th><th>Líquido</th><th>Trades</th>\n        <th>DD</th><th></th></tr></thead>\n      <tbody id="btSavedBody"></tbody>\n    </table></div>\n    <h2>Comparação</h2>\n    <div id="btCompare"></div>\n  </div>\n</section>\n</div>\n<div id="btToast" role="status" aria-live="polite"></div>';
   var btInited = false, btOpen = false;
   function chartTickerTf() {
     try {
@@ -416,7 +446,7 @@
         $('btTicker').value = ct.ticker; changed = true;
       }
       if ($('btTf').value !== ct.tf) { $('btTf').value = ct.tf; changed = true; }
-      if (changed) { $('btStart').value = ''; $('btEnd').value = ''; }
+      /* período digitado preservado; loadData só ajusta à faixa */
     }
     if (!btInited) {
       btInited = true;
@@ -509,7 +539,9 @@
     '60m': ['60m', '2y'], '1d': ['1d', '5y'], '1wk': ['1d', '5y'] };
   var btState = { strategies: [], bars: [], barsMeta: null, result: null,
     runCfg: null, optRows: [], optCancel: false, running: false,
-    selectedTrade: -1, chartCenter: null, saved: [], compareIds: [] };
+    selectedTrade: -1, chartCenter: null, saved: [], compareIds: [],
+    loadedFor: null, loadPromise: null, paramCache: {}, optCache: {},
+    lastStrategyId: null };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g,
     function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var fmtBRL = function (v) { if (!isFinite(v)) return '—';
@@ -604,24 +636,48 @@
       (fora.length ? '; 1-2-3 de Mark Crisp entra só como comparação — reprovada nos testes (−92,90R na matriz).' : '.') +
       ' Mesma regra da coloração/execução paper; muda a contabilidade (R$ com custos/slippage), declarado nas premissas.';
   }
+  function saveParamCache() {
+    var id = btState.lastStrategyId;
+    if (!id) return;
+    var raw = {};
+    (root || document).querySelectorAll('[data-param]').forEach(function (el) {
+      raw[el.dataset.param] = el.dataset.ptype === 'bool' ? el.checked : el.value;
+    });
+    if (Object.keys(raw).length) btState.paramCache[id] = raw;
+    var opt = {};
+    (root || document).querySelectorAll('[data-opt]').forEach(function (el) {
+      var k = el.dataset.opt, q = function (a) {
+        var x = (root || document).querySelector('[data-opt-' + a + '="' + k + '"]');
+        return x ? x.value : '';
+      };
+      opt[k] = { on: el.checked, start: q('start'), end: q('end'), step: q('step') };
+    });
+    if (Object.keys(opt).length) btState.optCache[id] = opt;
+  }
   function renderParams() {
     var s = curStrategy(); if (!s) return;
+    var cache = btState.paramCache[s.id] || {};
     $('btParams').innerHTML = (s.params || []).map(function (p) {
+      var cached = cache[p.key];
       if (p.type === 'bool')
         return '<label class="fld chk"><input type="checkbox" data-param="' + esc(p.key) +
-          '" data-ptype="bool"' + (p.def ? ' checked' : '') + '> ' + esc(p.label) + '</label>';
+          '" data-ptype="bool"' + ((cached != null ? cached : p.def) ? ' checked' : '') +
+          '> ' + esc(p.label) + '</label>';
       if (p.type === 'select' || p.options)
         return '<label class="fld"><span>' + esc(p.label) + '</span><select data-param="' +
           esc(p.key) + '" data-ptype="select">' + (p.options || []).map(function (o) {
             return '<option value="' + esc(o.value) + '"' +
-              (o.value === p.def ? ' selected' : '') + '>' + esc(o.label) + '</option>';
+              (o.value === (cached != null ? cached : p.def) ? ' selected' : '') +
+              '>' + esc(o.label) + '</option>';
           }).join('') + '</select></label>';
       var bd = paramBounds(p);
       return '<label class="fld"><span>' + esc(p.label) + '</span>' +
-        '<input type="number" inputmode="decimal" data-param="' + esc(p.key) +
-        '" data-ptype="number" value="' + p.def + '" min="' + bd.min + '" max="' + bd.max +
-        '" step="' + bd.step + '"></label>';
+        '<input type="text" inputmode="decimal" data-bt-num="1" data-param="' +
+        esc(p.key) + '" data-ptype="number" data-label="' + esc(p.label) +
+        '" value="' + esc(cached != null ? cached : fmtInputNum(p.def)) +
+        '" min="' + bd.min + '" max="' + bd.max + '" step="' + bd.step + '"></label>';
     }).join('') || '<p class="mut">Sem parâmetros.</p>';
+    btState.lastStrategyId = s.id;
     renderOptParams();
   }
   function readParams() {
@@ -629,7 +685,7 @@
     (root || document).querySelectorAll('[data-param]').forEach(function (el) {
       var t = el.dataset.ptype;
       out[el.dataset.param] = t === 'bool' ? el.checked
-        : t === 'number' ? parseFloat(el.value) : el.value;
+        : t === 'number' ? parseNumBR(el.value) : el.value;
     });
     return out;
   }
@@ -637,7 +693,8 @@
     (root || document).querySelectorAll('[data-param]').forEach(function (el) {
       var v = params[el.dataset.param];
       if (v == null) return;
-      if (el.dataset.ptype === 'bool') el.checked = !!v; else el.value = v;
+      if (el.dataset.ptype === 'bool') el.checked = !!v;
+      else el.value = el.dataset.ptype === 'number' ? fmtInputNum(v) : v;
     });
   }
   /* ---------- dados ---------- */
@@ -722,48 +779,136 @@
     var tf = $('btTf').value;
     var seq = ++loadSeq; /* só a carga mais recente escreve o estado */
     $('btRangeInfo').textContent = 'Buscando candles reais de ' + ticker + '…';
-    return fetchBars(ticker, tf).then(function (out) {
+    var promise = fetchBars(ticker, tf).then(function (out) {
       if (seq !== loadSeq) return out;
       btState.bars = out.bars; btState.barsMeta = out;
+      btState.loadedFor = { ticker: ticker, tf: tf };
       var a = out.bars[0], b = out.bars[out.bars.length - 1];
       $('btRangeInfo').innerHTML = '<b>' + esc(ticker) + '</b> · ' + out.bars.length +
         ' candles · disponível de <b>' + fmtDay(a.t) + '</b> a <b>' + fmtDay(b.t) +
         '</b> · ' + esc(out.source) + ' · candle em formação excluído.';
+      /* período digitado é preservado; só ajusta se cair fora da faixa */
+      var clamped = false;
       if (!$('btStart').value) $('btStart').value = dayKeyOf(a.t);
+      else if ($('btStart').value < dayKeyOf(a.t)) {
+        $('btStart').value = dayKeyOf(a.t); clamped = true;
+      }
       if (!$('btEnd').value) $('btEnd').value = dayKeyOf(b.t);
+      else if ($('btEnd').value > dayKeyOf(b.t)) {
+        $('btEnd').value = dayKeyOf(b.t); clamped = true;
+      }
+      if (clamped) toast('Período ajustado para a faixa disponível de ' +
+        ticker + ' (' + fmtDay(a.t) + ' a ' + fmtDay(b.t) + ').');
       return out;
     }).catch(function (e) {
       if (seq !== loadSeq) throw e;
       $('btRangeInfo').innerHTML = '<span class="bad">Sem dados reais para ' + esc(ticker) +
         ' neste TF (' + esc(e.message) + '). Nenhum preço foi inventado.</span>';
-      btState.bars = [];
+      btState.bars = []; btState.loadedFor = null;
       throw e;
     });
+    btState.loadPromise = promise;
+    promise.catch(function () {}).then(function () {
+      if (btState.loadPromise === promise) btState.loadPromise = null;
+    });
+    return promise;
+  }
+  /* Rodar espera os dados do papel/TF que estão nos campos — nunca
+     executa com candle velho de outro papel/TF nem falha em silêncio. */
+  function ensureData() {
+    var ticker = normalizeTicker($('btTicker').value) || 'PETR4';
+    var tf = $('btTf').value;
+    if (btState.loadedFor && btState.loadedFor.ticker === ticker &&
+        btState.loadedFor.tf === tf && btState.bars.length)
+      return Promise.resolve();
+    if (btState.loadPromise) return btState.loadPromise.then(ensureData);
+    return loadData();
   }
   /* ---------- configuração ---------- */
+  var FIELD_LABELS = { btWarmup: 'Warmup', btCapital: 'Capital inicial',
+    btPct: '% do capital', btQty: 'Quantidade',
+    btCostFixed: 'Corretagem fixa/ordem', btCostPct: 'Corretagem %/ordem',
+    btEmol: 'Emolumentos %/ordem', btSlip: 'Slippage (bps)',
+    btLimitOff: 'Offset do limite (%)',
+    btLimitValid: 'Validade do limite (candles)',
+    btTrailing: 'Trailing stop (× ATR)', btWinFrom: 'Janela — das (h)',
+    btWinTo: 'Janela — até (h)', btOptMinTrades: 'Mínimo de trades' };
+  function fieldLabel(el) {
+    if (el.dataset.label) return el.dataset.label;
+    if (FIELD_LABELS[el.id]) return FIELD_LABELS[el.id];
+    var lab = el.closest && el.closest('label');
+    var span = lab && lab.querySelector('span');
+    return span ? span.textContent.trim() : (el.id || 'Campo');
+  }
+  function setFieldError(el, msg) {
+    el.classList.toggle('bt-invalid', !!msg);
+    if (msg) el.setAttribute('aria-invalid', 'true');
+    else el.removeAttribute('aria-invalid');
+    var host = (el.closest && el.closest('label')) || el.parentNode;
+    if (!host) return;
+    var err = host.querySelector(':scope > .bt-field-error');
+    if (!msg) { if (err) err.remove(); return; }
+    if (!err) {
+      err = document.createElement('small');
+      err.className = 'bt-field-error'; err.setAttribute('role', 'alert');
+      host.appendChild(err);
+    }
+    err.textContent = msg;
+  }
+  /* Valida os campos numéricos de um escopo; erro junto ao campo e
+     lista devolvida p/ resumo. Vazio/inválido nunca vira padrão. */
+  function validateNumFields(scope) {
+    var errs = [];
+    (scope || root || document).querySelectorAll('[data-bt-num]').forEach(function (el) {
+      if (el.closest('[hidden]')) return;
+      var v = parseNumBR(el.value), label = fieldLabel(el), msg = '';
+      var min = el.getAttribute('min'), max = el.getAttribute('max');
+      if (!isFinite(v)) msg = label + ': digite um número (aceita vírgula, ex.: 2,5).';
+      else if (min != null && v < parseFloat(min))
+        msg = label + ': mínimo ' + fmtInputNum(min) + '.';
+      else if (max != null && v > parseFloat(max))
+        msg = label + ': máximo ' + fmtInputNum(max) + '.';
+      setFieldError(el, msg);
+      if (msg) errs.push({ el: el, msg: msg });
+    });
+    return errs;
+  }
+  function showFormErrors(errs, summaryEl) {
+    var box = summaryEl || $('btFormError');
+    if (!errs.length) { if (box) box.hidden = true; return false; }
+    var msgs = errs.map(function (e) { return e.msg || e; });
+    if (box) {
+      box.hidden = false;
+      box.textContent = 'Não executou — confira: ' + msgs.join(' ');
+    }
+    toast('Não executou: ' + msgs[0]);
+    var first = errs[0] && errs[0].el;
+    if (first) {
+      first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      setTimeout(function () { try { first.focus(); } catch (e) {} }, 250);
+    }
+    return true;
+  }
   function readConfig() {
-    var num = function (id, def) {
-      var v = parseFloat($(id).value); return isFinite(v) ? v : def;
-    };
+    var num = function (id) { return parseNumBR($(id).value); };
     var cfg = defaultConfig();
     cfg.params = readParams();
-    cfg.capital = Math.max(100, num('btCapital', 100000));
+    cfg.capital = num('btCapital');
     cfg.sizingMode = $('btSizing').value;
-    cfg.qty = Math.max(100, Math.round(num('btQty', 100) / 100) * 100);
-    cfg.pctCapital = Math.min(100, Math.max(1, num('btPct', 20)));
+    cfg.qty = Math.max(100, Math.round(num('btQty') / 100) * 100);
+    cfg.pctCapital = num('btPct');
     cfg.allowShort = $('btAllowShort').checked;
     cfg.flattenEod = $('btFlatten').checked;
-    cfg.costs = { fixed: Math.max(0, num('btCostFixed', 0)),
-      pct: Math.max(0, num('btCostPct', 0.03)),
-      emolPct: Math.max(0, num('btEmol', 0.03)) };
-    cfg.slippageBps = Math.max(0, num('btSlip', 5));
+    cfg.costs = { fixed: num('btCostFixed'), pct: num('btCostPct'),
+      emolPct: num('btEmol') };
+    cfg.slippageBps = num('btSlip');
     cfg.entryType = $('btEntryType').value;
-    cfg.limitOffsetPct = Math.max(0, num('btLimitOff', 0.5));
-    cfg.limitValidBars = Math.max(1, Math.round(num('btLimitValid', 5)));
-    cfg.trailingAtr = Math.max(0, num('btTrailing', 0));
-    cfg.warmup = Math.max(0, Math.round(num('btWarmup', 0)));
+    cfg.limitOffsetPct = num('btLimitOff');
+    cfg.limitValidBars = Math.max(1, Math.round(num('btLimitValid')));
+    cfg.trailingAtr = num('btTrailing');
+    cfg.warmup = Math.max(0, Math.round(num('btWarmup')));
     cfg.entryWindow = $('btWindowOn').checked
-      ? { from: Math.round(num('btWinFrom', 10)), to: Math.round(num('btWinTo', 16)) }
+      ? { from: Math.round(num('btWinFrom')), to: Math.round(num('btWinTo')) }
       : null;
     return cfg;
   }
@@ -778,41 +923,70 @@
     return { from: Math.min(from, btState.bars.length - 1), to: to };
   }
   function validate(cfg) {
-    var errs = [];
-    if (!btState.bars.length) errs.push('carregue os dados do papel primeiro');
-    var p = periodIdx();
-    if (p.to - p.from < 30) errs.push('período com menos de 30 candles');
+    var errs = validateNumFields($('panel-configurar'));
+    if (!normalizeTicker($('btTicker').value))
+      errs.push({ el: $('btTicker'), msg: 'Papel: digite um código, ex.: PETR4.' });
+    if (!btState.bars.length)
+      errs.push('Sem dados reais carregados para este papel/TF — toque em Recarregar dados.');
+    else {
+      var p = periodIdx(), n = p.to - p.from + 1;
+      if ($('btStart').value && $('btEnd').value &&
+          $('btStart').value > $('btEnd').value)
+        errs.push({ el: $('btStart'),
+          msg: 'Período: início depois do fim — corrija as datas.' });
+      else if (n < 30)
+        errs.push({ el: $('btStart'), msg: 'Período com ' + Math.max(0, n) +
+          ' candles (mínimo 30) — amplie Início/Fim.' });
+    }
     if (cfg.entryWindow && cfg.entryWindow.to <= cfg.entryWindow.from)
-      errs.push('janela de entrada inválida');
+      errs.push({ el: $('btWinTo'),
+        msg: 'Janela de entrada: “Até” precisa ser maior que “Das”.' });
     return errs;
   }
   function runBacktestUI() {
-    if (btState.running) return;
-    var cfg = readConfig();
-    var errs = validate(cfg);
-    if (errs.length) { toast('Confira: ' + errs.join('; ')); return; }
-    var p = periodIdx();
-    cfg.fromIdx = p.from; cfg.toIdx = p.to;
+    if (btState.running) {
+      toast('Já está rodando — aguarde terminar ou cancele.');
+      return;
+    }
     btState.running = true;
     $('btProgressWrap').hidden = false;
-    $('btProgress').value = 30;
-    $('btProgressLabel').textContent = 'Rodando candle a candle…';
-    var t0 = performance.now();
-    setTimeout(function () {
-      try {
-        var ctx = global.LabEngine.buildContext(btState.bars);
-        var res = runMoney(btState.bars, curStrategy(), cfg, ctx);
-        res.elapsedMs = performance.now() - t0;
-        btState.result = res; btState.runCfg = cfg; btState.selectedTrade = -1;
-        btState.chartCenter = null;
-        renderReport();
-        switchTab('relatorio');
-        toast(res.metrics.trades + ' trades · líquido ' + fmtBRL(res.metrics.net) +
-          ' em ' + Math.round(res.elapsedMs) + ' ms');
-      } catch (e) { toast('Erro: ' + e.message); }
+    $('btProgress').value = 15;
+    $('btProgressLabel').textContent = 'Conferindo campos e dados…';
+    ensureData().then(function () {
+      var cfg = readConfig();
+      if (showFormErrors(validate(cfg))) return;
+      var p = periodIdx();
+      cfg.fromIdx = p.from; cfg.toIdx = p.to;
+      $('btProgress').value = 40;
+      $('btProgressLabel').textContent = 'Rodando candle a candle…';
+      var t0 = performance.now();
+      return new Promise(function (resolve) {
+        setTimeout(function () {
+          try {
+            var ctx = global.LabEngine.buildContext(btState.bars);
+            var res = runMoney(btState.bars, curStrategy(), cfg, ctx);
+            res.elapsedMs = performance.now() - t0;
+            btState.result = res; btState.runCfg = cfg;
+            btState.selectedTrade = -1; btState.chartCenter = null;
+            renderReport();
+            switchTab('relatorio');
+            toast(res.metrics.trades + ' trades · líquido ' +
+              fmtBRL(res.metrics.net) + ' em ' +
+              Math.round(res.elapsedMs) + ' ms');
+          } catch (e) {
+            showFormErrors(['Erro ao executar: ' + e.message]);
+          }
+          resolve();
+        }, 30);
+      });
+    }).catch(function (e) {
+      showFormErrors(['Sem dados reais para ' +
+        (normalizeTicker($('btTicker').value) || 'o papel') + ' neste TF (' +
+        e.message + '). Confira o papel ou toque em Recarregar dados.']);
+    }).then(function () {
       btState.running = false;
       $('btProgressWrap').hidden = true;
-    }, 30);
+    });
   }
   /* ---------- relatório ---------- */
   function metricCards(m, cfg) {
@@ -1027,29 +1201,54 @@
   /* ---------- otimização ---------- */
   function renderOptParams() {
     var s = curStrategy(); if (!s) return;
+    var cache = btState.optCache[s.id] || {};
     var numeric = (s.params || []).filter(function (p) { return p.type === 'number' || p.type == null && typeof p.def === 'number'; });
     $('btOptParams').innerHTML = numeric.map(function (p) {
-      var bd = paramBounds(p);
+      var bd = paramBounds(p), c = cache[p.key] || {};
       return '<div class="optrow"><label class="chk"><input type="checkbox" data-opt="' +
-        esc(p.key) + '"> ' + esc(p.label) + '</label>' +
-        '<input type="number" step="any" data-opt-start="' + esc(p.key) + '" value="' + p.def +
-        '" aria-label="início"><input type="number" step="any" data-opt-end="' + esc(p.key) +
-        '" value="' + Math.round((p.def + bd.step * 4) * 100) / 100 + '" aria-label="fim">' +
-        '<input type="number" step="any" data-opt-step="' + esc(p.key) + '" value="' + bd.step +
+        esc(p.key) + '"' + (c.on ? ' checked' : '') + '> ' + esc(p.label) + '</label>' +
+        '<input type="text" inputmode="decimal" step="any" data-opt-start="' + esc(p.key) +
+        '" data-label="' + esc(p.label) + ' — início" value="' +
+        esc(c.start != null ? c.start : fmtInputNum(p.def)) +
+        '" aria-label="início"><input type="text" inputmode="decimal" step="any" data-opt-end="' +
+        esc(p.key) + '" data-label="' + esc(p.label) + ' — fim" value="' +
+        esc(c.end != null ? c.end : fmtInputNum(Math.round((p.def + bd.step * 4) * 100) / 100)) +
+        '" aria-label="fim"><input type="text" inputmode="decimal" step="any" data-opt-step="' +
+        esc(p.key) + '" data-label="' + esc(p.label) + ' — passo" value="' +
+        esc(c.step != null ? c.step : fmtInputNum(bd.step)) +
         '" aria-label="passo"></div>';
     }).join('') || '<p class="mut">Estratégia sem parâmetro numérico para otimizar.</p>';
     updateOptEstimate();
   }
-  function optSpecs() {
-    var specs = [];
+  function optSpecs(report) {
+    var specs = [], errs = [];
     (root || document).querySelectorAll('[data-opt]:checked').forEach(function (el) {
       var k = el.dataset.opt;
-      var start = parseFloat((root || document).querySelector('[data-opt-start="' + k + '"]').value);
-      var end = parseFloat((root || document).querySelector('[data-opt-end="' + k + '"]').value);
-      var step = parseFloat((root || document).querySelector('[data-opt-step="' + k + '"]').value);
-      if (isFinite(start) && isFinite(end) && step > 0 && end >= start)
-        specs.push({ key: k, start: start, end: end, step: step });
+      var els = ['start', 'end', 'step'].map(function (a) {
+        return (root || document).querySelector('[data-opt-' + a + '="' + k + '"]');
+      });
+      var vals = els.map(function (x) { return parseNumBR(x.value); });
+      var bad = false;
+      els.forEach(function (x, i) {
+        var msg = !isFinite(vals[i])
+          ? fieldLabel(x) + ': digite um número (aceita vírgula).' : '';
+        if (report) setFieldError(x, msg);
+        if (msg) { bad = true; errs.push({ el: x, msg: msg }); }
+      });
+      if (bad) return;
+      if (vals[2] <= 0) {
+        var m1 = fieldLabel(els[2]) + ': passo precisa ser maior que zero.';
+        if (report) setFieldError(els[2], m1);
+        errs.push({ el: els[2], msg: m1 }); return;
+      }
+      if (vals[1] < vals[0]) {
+        var m2 = fieldLabel(els[1]) + ': fim menor que o início.';
+        if (report) setFieldError(els[1], m2);
+        errs.push({ el: els[1], msg: m2 }); return;
+      }
+      specs.push({ key: k, start: vals[0], end: vals[1], step: vals[2] });
     });
+    if (report) optSpecs.lastErrs = errs;
     return specs;
   }
   function updateOptEstimate() {
@@ -1065,66 +1264,89 @@
     return { from: p.from, split: p.from + Math.floor((p.to - p.from + 1) * 0.7) - 1, to: p.to };
   }
   function runOptimization() {
-    if (btState.running) return;
-    var specs = optSpecs(), combos = specs.length ? gridCombos(specs) : [];
-    if (!combos.length || combos.length > 500) { toast('Grade inválida ou acima do teto de 500.'); return; }
-    if (!btState.bars.length) { toast('Carregue os dados primeiro.'); return; }
-    var base = readConfig(), sp = splitIdx();
-    var minTrades = Math.max(1, parseInt($('btOptMinTrades').value, 10) || 10);
-    var ctx = global.LabEngine.buildContext(btState.bars);
-    var rows = [], idx = 0;
+    if (btState.running) { toast('Já está rodando — aguarde ou cancele.'); return; }
+    var specs = optSpecs(true);
+    if (showFormErrors(optSpecs.lastErrs || [])) return;
+    var combos = specs.length ? gridCombos(specs) : [];
+    if (!combos.length) {
+      showFormErrors(['Marque ao menos um parâmetro na grade de otimização.']);
+      return;
+    }
+    if (combos.length > 500) {
+      showFormErrors(['Grade com ' + combos.length +
+        ' combinações, acima do teto de 500 — reduza faixas/passos.']);
+      return;
+    }
     btState.running = true; btState.optCancel = false;
     $('btOptProgressWrap').hidden = false;
-    function chunk() {
-      var t0 = performance.now();
-      while (idx < combos.length && performance.now() - t0 < 40) {
-        if (btState.optCancel) break;
-        var params = Object.assign({}, base.params, combos[idx]);
-        var cfg = Object.assign({}, base, { params: params,
-          fromIdx: sp.from, toIdx: sp.split });
-        var r = runMoney(btState.bars, curStrategy(), cfg, ctx);
-        rows.push({ params: combos[idx], train: r.metrics,
-          score: objective(r.metrics, minTrades), test: null });
-        idx++;
+    $('btOptProgressLabel').textContent = 'Conferindo campos e dados…';
+    ensureData().then(function () {
+      var cfgErrs = validateNumFields($('panel-configurar'));
+      if (cfgErrs.length) {
+        switchTab('configurar'); showFormErrors(cfgErrs); return;
       }
-      $('btOptProgress').value = Math.round(idx / combos.length * 100);
-      $('btOptProgressLabel').textContent = 'Treino 70%: ' + idx + '/' + combos.length;
-      if (btState.optCancel) { finish(true); return; }
-      if (idx < combos.length) { setTimeout(chunk, 0); return; }
-      finish(false);
-    }
-    function finish(cancelled) {
+      var base = readConfig(), sp = splitIdx();
+      var minTrades = Math.max(1, Math.round(parseNumBR($('btOptMinTrades').value)) || 10);
+      var ctx = global.LabEngine.buildContext(btState.bars);
+      var rows = [], idx = 0;
+      function chunk() {
+        try {
+          var t0 = performance.now();
+          while (idx < combos.length && performance.now() - t0 < 40) {
+            if (btState.optCancel) break;
+            var params = Object.assign({}, base.params, combos[idx]);
+            var cfg = Object.assign({}, base, { params: params,
+              fromIdx: sp.from, toIdx: sp.split });
+            var r = runMoney(btState.bars, curStrategy(), cfg, ctx);
+            rows.push({ params: combos[idx], train: r.metrics,
+              score: objective(r.metrics, minTrades), test: null });
+            idx++;
+          }
+        } catch (e) { finish(false, e); return; }
+        $('btOptProgress').value = Math.round(idx / combos.length * 100);
+        $('btOptProgressLabel').textContent = 'Treino 70%: ' + idx + '/' + combos.length;
+        if (btState.optCancel) { finish(true); return; }
+        if (idx < combos.length) { setTimeout(chunk, 0); return; }
+        finish(false);
+      }
+      function finish(cancelled, err) {
+        btState.running = false;
+        $('btOptProgressWrap').hidden = true;
+        if (err) { showFormErrors(['Erro na otimização: ' + err.message]); return; }
+        try {
+          rows.sort(function (a, b) { return b.score - a.score; });
+          rows.forEach(function (row) {
+            var neigh = rows.filter(function (o) {
+              if (o === row) return false;
+              var diff = specs.filter(function (s) {
+                return Math.abs((o.params[s.key] || 0) - (row.params[s.key] || 0)) > 1e-9;
+              });
+              return diff.length === 1 &&
+                Math.abs(Math.abs(o.params[diff[0].key] - row.params[diff[0].key]) - diff[0].step) < 1e-6;
+            });
+            row.stability = neigh.length
+              ? neigh.reduce(function (a, o) { return a + o.score; }, 0) / neigh.length : null;
+          });
+          rows.slice(0, 10).forEach(function (row) {
+            var params = Object.assign({}, base.params, row.params);
+            var cfg = Object.assign({}, base, { params: params,
+              fromIdx: sp.split + 1, toIdx: sp.to });
+            row.test = runMoney(btState.bars, curStrategy(), cfg, ctx).metrics;
+            row.collapse = row.train.netPct > 0 &&
+              (row.test.netPct < 0 || row.test.netPct < row.train.netPct * 0.25);
+          });
+        } catch (e) { showFormErrors(['Erro na otimização: ' + e.message]); return; }
+        btState.optRows = rows; btState.optBase = base;
+        renderOptTable();
+        toast(cancelled ? 'Otimização cancelada (' + rows.length + ' combinações).'
+          : 'Otimização pronta: treino 70% / teste 30% (top-10).');
+      }
+      chunk();
+    }).catch(function (e) {
       btState.running = false;
       $('btOptProgressWrap').hidden = true;
-      rows.sort(function (a, b) { return b.score - a.score; });
-      /* estabilidade: média do score dos vizinhos de grade */
-      rows.forEach(function (row) {
-        var neigh = rows.filter(function (o) {
-          if (o === row) return false;
-          var diff = specs.filter(function (s) {
-            return Math.abs((o.params[s.key] || 0) - (row.params[s.key] || 0)) > 1e-9;
-          });
-          return diff.length === 1 &&
-            Math.abs(Math.abs(o.params[diff[0].key] - row.params[diff[0].key]) - diff[0].step) < 1e-6;
-        });
-        row.stability = neigh.length
-          ? neigh.reduce(function (a, o) { return a + o.score; }, 0) / neigh.length : null;
-      });
-      /* teste 30% uma vez, só top-10, sem reotimizar */
-      rows.slice(0, 10).forEach(function (row) {
-        var params = Object.assign({}, base.params, row.params);
-        var cfg = Object.assign({}, base, { params: params,
-          fromIdx: sp.split + 1, toIdx: sp.to });
-        row.test = runMoney(btState.bars, curStrategy(), cfg, ctx).metrics;
-        row.collapse = row.train.netPct > 0 &&
-          (row.test.netPct < 0 || row.test.netPct < row.train.netPct * 0.25);
-      });
-      btState.optRows = rows; btState.optBase = base;
-      renderOptTable();
-      toast(cancelled ? 'Otimização cancelada (' + rows.length + ' combinações).'
-        : 'Otimização pronta: treino 70% / teste 30% (top-10).');
-    }
-    chunk();
+      showFormErrors(['Sem dados reais para otimizar (' + e.message + ').']);
+    });
   }
   function renderOptTable(sortKey) {
     var rows = btState.optRows.slice();
@@ -1161,52 +1383,71 @@
     });
   }
   function runWalkForward() {
-    if (btState.running || !btState.bars.length) { toast('Carregue os dados primeiro.'); return; }
-    var specs = optSpecs(), combos = specs.length ? gridCombos(specs) : [];
+    if (btState.running) { toast('Já está rodando — aguarde ou cancele.'); return; }
+    var specs = optSpecs(true);
+    if (showFormErrors(optSpecs.lastErrs || [])) return;
+    var combos = specs.length ? gridCombos(specs) : [];
     if (!combos.length || combos.length > 200) {
-      toast('Walk-forward: grade de até 200 combinações.'); return;
+      showFormErrors(['Walk-forward: marque parâmetros com grade de até 200 combinações' +
+        (combos.length ? ' (atual: ' + combos.length + ')' : '') + '.']);
+      return;
     }
-    var base = readConfig(), p = periodIdx();
-    var ctx = global.LabEngine.buildContext(btState.bars);
-    var minTrades = Math.max(1, parseInt($('btOptMinTrades').value, 10) || 10);
-    var folds = 3, seg = Math.floor((p.to - p.from + 1) / (folds + 1));
-    var out = [], oosNet = 0, oosTrades = 0;
     btState.running = true;
     $('btOptProgressWrap').hidden = false;
-    var f = 0;
-    function step() {
-      if (f >= folds) {
+    ensureData().then(function () {
+      var cfgErrs = validateNumFields($('panel-configurar'));
+      if (cfgErrs.length) {
         btState.running = false; $('btOptProgressWrap').hidden = true;
-        $('btWfResult').innerHTML = '<b>Walk-forward (' + folds + ' folds, janela expansível):</b><br>' +
-          out.join('<br>') + '<br><b>Fora da amostra total: ' + fmtBRL(oosNet) +
-          ' em ' + oosTrades + ' trades</b> (capital por fold = capital configurado).';
-        return;
+        switchTab('configurar'); showFormErrors(cfgErrs); return;
       }
-      var trainTo = p.from + seg * (f + 1) - 1;
-      var testTo = Math.min(p.to, trainTo + seg);
-      var best = null;
-      combos.forEach(function (c) {
-        var cfg = Object.assign({}, base, {
-          params: Object.assign({}, base.params, c), fromIdx: p.from, toIdx: trainTo });
-        var r = runMoney(btState.bars, curStrategy(), cfg, ctx);
-        var sc = objective(r.metrics, minTrades);
-        if (!best || sc > best.sc) best = { c: c, sc: sc, m: r.metrics };
-      });
-      var cfgT = Object.assign({}, base, {
-        params: Object.assign({}, base.params, best.c),
-        fromIdx: trainTo + 1, toIdx: testTo });
-      var rt = runMoney(btState.bars, curStrategy(), cfgT, ctx);
-      oosNet += rt.metrics.net; oosTrades += rt.metrics.trades;
-      out.push('Fold ' + (f + 1) + ': treino até ' + fmtDay(btState.bars[trainTo].t) +
-        ' → teste ' + fmtDay(btState.bars[trainTo + 1].t) + ' a ' + fmtDay(btState.bars[testTo].t) +
-        ' · params ' + esc(JSON.stringify(best.c)) + ' · treino ' + fmtPct(best.m.netPct) +
-        ' · <b>teste ' + fmtPct(rt.metrics.netPct) + '</b> (' + rt.metrics.trades + ' trades)');
-      f++;
-      $('btOptProgress').value = Math.round(f / folds * 100);
-      $('btOptProgressLabel').textContent = 'Walk-forward fold ' + f + '/' + folds;
-      setTimeout(step, 0);
-    }
-    step();
+      var base = readConfig(), p = periodIdx();
+      var ctx = global.LabEngine.buildContext(btState.bars);
+      var minTrades = Math.max(1, Math.round(parseNumBR($('btOptMinTrades').value)) || 10);
+      var folds = 3, seg = Math.floor((p.to - p.from + 1) / (folds + 1));
+      var out = [], oosNet = 0, oosTrades = 0, f = 0;
+      function step() {
+        try {
+          if (f >= folds) {
+            btState.running = false; $('btOptProgressWrap').hidden = true;
+            $('btWfResult').innerHTML = '<b>Walk-forward (' + folds + ' folds, janela expansível):</b><br>' +
+              out.join('<br>') + '<br><b>Fora da amostra total: ' + fmtBRL(oosNet) +
+              ' em ' + oosTrades + ' trades</b> (capital por fold = capital configurado).';
+            return;
+          }
+          var trainTo = p.from + seg * (f + 1) - 1;
+          var testTo = Math.min(p.to, trainTo + seg);
+          var best = null;
+          combos.forEach(function (c) {
+            var cfg = Object.assign({}, base, {
+              params: Object.assign({}, base.params, c), fromIdx: p.from, toIdx: trainTo });
+            var r = runMoney(btState.bars, curStrategy(), cfg, ctx);
+            var sc = objective(r.metrics, minTrades);
+            if (!best || sc > best.sc) best = { c: c, sc: sc, m: r.metrics };
+          });
+          var cfgT = Object.assign({}, base, {
+            params: Object.assign({}, base.params, best.c),
+            fromIdx: trainTo + 1, toIdx: testTo });
+          var rt = runMoney(btState.bars, curStrategy(), cfgT, ctx);
+          oosNet += rt.metrics.net; oosTrades += rt.metrics.trades;
+          out.push('Fold ' + (f + 1) + ': treino até ' + fmtDay(btState.bars[trainTo].t) +
+            ' → teste ' + fmtDay(btState.bars[trainTo + 1].t) + ' a ' + fmtDay(btState.bars[testTo].t) +
+            ' · params ' + esc(JSON.stringify(best.c)) + ' · treino ' + fmtPct(best.m.netPct) +
+            ' · <b>teste ' + fmtPct(rt.metrics.netPct) + '</b> (' + rt.metrics.trades + ' trades)');
+          f++;
+          $('btOptProgress').value = Math.round(f / folds * 100);
+          $('btOptProgressLabel').textContent = 'Walk-forward fold ' + f + '/' + folds;
+          setTimeout(step, 0);
+        } catch (e) {
+          btState.running = false; $('btOptProgressWrap').hidden = true;
+          showFormErrors(['Erro no walk-forward: ' + e.message]);
+        }
+      }
+      step();
+    }).catch(function (e) {
+      btState.running = false;
+      $('btOptProgressWrap').hidden = true;
+      showFormErrors(['Sem dados reais para o walk-forward (' + e.message + ').']);
+    });
   }
   /* ---------- salvar / comparar / exportar ---------- */
   function loadSaved() {
@@ -1259,10 +1500,11 @@
       btn.addEventListener('click', function () {
         var r = btState.saved.find(function (x) { return x.id === btn.dataset.dup; });
         if (!r) return;
+        saveParamCache();
         $('btStrategy').value = r.strategyId; renderParams(); renderStrategyInfo();
         applyParams(r.cfg.params || {});
         $('btTicker').value = r.ticker; $('btTf').value = r.tf;
-        $('btCapital').value = r.cfg.capital;
+        $('btCapital').value = fmtInputNum(r.cfg.capital);
         switchTab('configurar');
         loadData().then(function () { toast('Configuração duplicada: ' + r.name); });
       });
@@ -1419,17 +1661,23 @@
       b.addEventListener('click', function () { switchTab(b.dataset.tab); });
     });
     $('btStrategy').addEventListener('change', function () {
+      saveParamCache(); /* valores digitados voltam ao retornar à estratégia */
       renderParams(); renderStrategyInfo();
+    });
+    root.addEventListener('input', function (e) {
+      if (e.target && e.target.classList &&
+          e.target.classList.contains('bt-invalid'))
+        setFieldError(e.target, '');
+      var box = $('btFormError');
+      if (box && !box.hidden) box.hidden = true;
     });
     $('btLoad').addEventListener('click', function () {
       loadData().catch(function () {});
     });
     $('btTicker').addEventListener('change', function () {
-      $('btStart').value = ''; $('btEnd').value = '';
-      loadData().catch(function () {});
+      loadData().catch(function () {}); /* período preservado, só ajusta à faixa */
     });
     $('btTf').addEventListener('change', function () {
-      $('btStart').value = ''; $('btEnd').value = '';
       loadData().catch(function () {});
     });
     $('btRun').addEventListener('click', runBacktestUI);

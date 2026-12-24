@@ -78,6 +78,6 @@ test('celular mantém alvos de toque apesar do visual enxuto', () => {
   assert.match(mobile, /\.warren-q\{min-height:44px\}/);
 });
 
-test('cache bump v36', () => {
-  assert.match(read('sw.js'), /flow-ia-terminal-v36/);
+test('cache bump v37', () => {
+  assert.match(read('sw.js'), /flow-ia-terminal-v37/);
 });
