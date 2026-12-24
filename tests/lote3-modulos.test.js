@@ -176,7 +176,7 @@ test('lote3 geral: Esc fecha +Adicionar, papel mobile foca busca, erros pt-BR', 
     assert.ok(read(f).includes('friendlyError('), f + ' usa friendlyError');
   assert.ok(search.includes('search._radarTried'),
     'busca nao entra em loop se o snapshot do Radar falhar');
-  assert.match(read('sw.js'), /flow-ia-terminal-v30/);
+  assert.match(read('sw.js'), /flow-ia-terminal-v31/);
 });
 
 test('lote3: sintaxe de todos os módulos e sw', async () => {

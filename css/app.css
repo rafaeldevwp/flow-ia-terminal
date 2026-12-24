@@ -2071,3 +2071,17 @@ body.app-shell .popover .menu-item:hover{background:#12325A;color:var(--txt)}
   #structPanelHead{min-height:44px}
   #structPanel .st-seg button{min-height:40px;padding:0 12px}
 }
+
+/* Warren IA: bloco enxuto de fundamentos e eventos (semáforo) */
+.warren-fund{border:1px solid var(--line);border-left:3px solid var(--mut);border-radius:10px;padding:8px 10px;margin:0 0 8px;font-size:12px;line-height:1.45}
+.warren-fund.verde{border-left-color:#16C784}
+.warren-fund.amarelo{border-left-color:#F59E0B}
+.warren-fund.vermelho{border-left-color:#FF3B5C}
+.warren-fund-head{font-weight:700;margin-bottom:2px}
+.warren-fund p{margin:2px 0}
+.warren-fund-chips{display:flex;flex-wrap:wrap;gap:4px 10px;margin:4px 0;color:var(--mut)}
+.warren-fund-chips b{color:var(--txt)}
+.warren-fund-news{margin:4px 0 2px;padding-left:16px}
+.warren-fund-news li{margin:2px 0}
+.warren-fund-news a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.warren-fund-news span,.warren-fund-src{color:var(--mut);font-size:11px}

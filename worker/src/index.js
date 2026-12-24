@@ -6,6 +6,7 @@
  *   - Yahoo Finance chart (query1/query2, /v8/finance/chart/<símbolo>,
  *     interval/range de conjuntos fechados, includePrePost=false)
  *   - Calendário econômico semanal (nfs.faireconomy.media, arquivo fixo)
+ *   - Manchetes por empresa (news.google.com RSS, busca limitada)
  * IBGE/BCB/brapi têm CORS próprio e continuam diretos no cliente.
  *
  * Cache de borda por URL normalizada (TTL curto; dado tem delay ~15min
@@ -87,6 +88,19 @@ export function validateInnerUrl(raw) {
     clean.searchParams.set('range', range);
     clean.searchParams.set('includePrePost', 'false');
     return { url: clean.toString(), ttl: interval === '1d' ? 300 : 45, source: 'yahoo' };
+  }
+
+  if (u.hostname === 'news.google.com' && u.pathname === '/rss/search') {
+    const q = u.searchParams.get('q') || '';
+    if (!q || q.length > 80 || /[<>"']/.test(q)) return null;
+    for (const k of u.searchParams.keys())
+      if (!['q', 'hl', 'gl', 'ceid'].includes(k)) return null;
+    const clean = new URL('https://news.google.com/rss/search');
+    clean.searchParams.set('q', q);
+    clean.searchParams.set('hl', 'pt-BR');
+    clean.searchParams.set('gl', 'BR');
+    clean.searchParams.set('ceid', 'BR:pt-419');
+    return { url: clean.toString(), ttl: 1800, source: 'googlenews' };
   }
 
   if (u.hostname === 'nfs.faireconomy.media' &&

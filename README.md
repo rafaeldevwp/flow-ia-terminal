@@ -7,6 +7,19 @@ Laboratório de Backtest) **continua no ar e intocado** até este estar melhor.
 Dados reais do Yahoo Finance com **delay ~15 min** — nunca tempo real, nunca
 simulação disfarçada de cotação. O selo de fonte/delay/erro fica sempre na tela.
 
+> **v31 — Warren fundamentos e eventos:** bloco enxuto com semáforo
+> (verde/amarelo/vermelho/cinza) antes do plano, sem proibir compra:
+> janela de balanço estimada pela regra CVM, qualidade (lucro, ROE,
+> dívida), preço esticado (P/L, Graham rotulado) e manchetes recentes;
+> vermelho só para manchete grave recente. Fundamentos do snapshot
+> `data-fundamentos/fundamentos.json` (CVM dados abertos FCA+ITR/DFP,
+> 138/253 papéis líquidos; BDR/ETF/FII sem dados, declarado), gerado
+> por `scripts/build_fundamentos.py` — rode a cada temporada de
+> balanços. Manchetes do Google Notícias (RSS) sob demanda no
+> aparelho, via proxy próprio (allowlist atualizada em
+> `worker/src/index.js`; republicar o Worker para ativar essa rota)
+> com fallback público. Código em `js/modules/22-fundamentos.js`.
+>
 > **v30 — agressão:** ferramenta ⚡ no menu lateral, abaixo da
 > estrutura (começa desligada, padrão enxuto 1 zona/lado, bloco
 > fino, etiqueta preço·saldo; compra ciano/venda laranja).

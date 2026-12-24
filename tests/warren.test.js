@@ -80,7 +80,7 @@ test('Warren: intenções e honestidade sobre fundamento', () => {
   assert.equal(WarrenCore.intentOf('Vale comprar agora?'), 'comprar');
   const fund = WarrenCore.answer('Qual o preço-alvo dos analistas e o P/L?', a);
   assert.equal(fund.intent, 'fundamento');
-  assert.match(fund.lines.join(' '), /Não tenho base fundamentalista/);
+  assert.match(fund.lines.join(' '), /Fundamentos da CVM/);
   const buy = WarrenCore.answer('Vale comprar agora?', a);
   assert.match(buy.lines.join(' '), /Não dou recomendação/);
   const full = WarrenCore.answer('Analise este gráfico', a);
@@ -128,12 +128,12 @@ test('Warren UI: botão, módulo, aba mobile, chat e ações', () => {
                    'warrenCopy','warrenInd','warrenDraw','warrenToggleDraw','warrenClearDraw',
                    'warrenFixDraw','warrenDensity','warrenClear',
                    'flowia:warren:msgs','assistente do FlowGraph',
-                   'Sem base fundamentalista'])
+                   'semáforo de fundamentos'])
     assert.ok(src.includes(m), 'faltando: ' + m);
   for (const m of ['#warrenTopBtn','#sidePanel.warren-panel','.warren-msgs',
                    '.warren-q{min-height:44px}','86dvh'])
     assert.ok(css.includes(m), 'css faltando: ' + m);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v29/);
+  assert.match(sw, /flow-ia-terminal-v31/);
   assert.ok(sw.includes('js/modules/13-warren.js'), 'sw shell warren');
 });

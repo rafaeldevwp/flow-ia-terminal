@@ -2,8 +2,9 @@
    Conceito inspirado em assistentes de análise de plataformas de gráfico,
    mas próprio deste sistema: lê SOMENTE os candles reais já carregados
    (Yahoo, delay ~15 min), o padrão detectado pelo motor da casa e as
-   estratégias ativas. Não acessa base/API de terceiros, não inventa
-   fundamento, notícia, valuation nem probabilidade. Sem ordem real. */
+   estratégias ativas. Fundamentos vêm do snapshot CVM e manchetes do
+   Google Notícias (módulo 22, semáforo); não inventa valuation de
+   analista nem probabilidade. Sem ordem real. */
 /*WARREN-CORE-START*/
 /* Núcleo puro e testável (sem DOM): indicadores, suporte/resistência,
    viés por evidências, cenários, plano geométrico paper e intenções. */
@@ -467,9 +468,12 @@ const WarrenCore=(()=>{
     const intent=intentOf(q);
     if(!a||!a.ok)return{intent,title:'Warren IA',
       lines:[a?a.summary:'Sem análise disponível agora.']};
-    if(intent==='fundamento')return{intent,title:'Base não conectada',
-      lines:['Não tenho base fundamentalista, notícias nem preço-alvo de analista conectada neste terminal — não vou inventar esses números.',
-        'O que eu leio de verdade são os candles reais carregados (delay ~15 min): tendência, momentum, volume/fluxo, níveis e padrão.',
+    if(intent==='fundamento')return{intent,title:'Fundamentos e eventos',
+      lines:['Fundamentos da CVM (dados abertos) e manchetes recentes '+
+        'estão no bloco do semáforo acima da conversa; pergunte de novo '+
+        'se ele ainda estiver carregando.',
+        'Não tenho preço-alvo de analista — o valor justo citado é '+
+        'estimativa grosseira (Graham), rotulada como tal.',
         a.summary]};
     if(intent==='comprar')return{intent,title:'Vale operar agora?',
       lines:['Não dou recomendação de compra/venda — entrego a leitura técnica para você decidir e validar em paper.',
@@ -955,7 +959,7 @@ const WarrenCore=(()=>{
 /* ---------- UI do Warren IA (painel chat no sidePanel) ---------- */
 const WARREN_QUICK=['Analise este gráfico','Está em tendência?',
   'Onde estão suporte e resistência?','Qual o padrão?','Vale comprar agora?',
-  'Monte um plano paper','Compare os tempos gráficos'];
+  'Fundamentos e eventos?','Monte um plano paper','Compare os tempos gráficos'];
 const warrenState={msgs:{},key:'',analysis:null,draft:'',drafts:{},busy:false,
   loaded:false,density:'simples',clearedKey:'',clearedKeys:{},
   drawPrefsLoaded:false};
@@ -1266,6 +1270,15 @@ async function warrenAsk(q){
     if(intent==='multitf'){await warrenCompareTfs();return;}
     const ans=WarrenCore.answer(q,a);
     let lines=ans.lines;
+    if(['fundamento','comprar','analise','plano'].includes(intent)&&
+       typeof fundLoad==='function'){
+      try{
+        const price=state.bars.length?state.bars[state.bars.length-1].c:null;
+        const fd=await fundLoad(state.ticker,price);
+        lines=intent==='fundamento'?fundLines(fd)
+          :[...lines,'— Fundamentos e eventos (semáforo)',...fundLines(fd)];
+      }catch(e){/* semáforo é contexto; falha não quebra a análise */}
+    }
     if(['analise','plano','comprar','niveis','padrao'].includes(intent)){
       const drawn=warrenApplyDrawings(a,{force:intent==='analise'||intent==='plano'});
       if(drawn&&drawn.summary)lines=[...lines,drawn.summary];
@@ -1334,7 +1347,7 @@ function renderWarrenPanel(panel){
     '<div class="sub">assistente do FlowGraph — lê os candles reais carregados '+
     '(Yahoo, delay ~15 min), o padrão detectado e suas estratégias, e '+
     '<b>desenha só o mais relevante no gráfico</b> (padrão forte, nível-chave '+
-    'e entrada/stop/alvo editáveis; o resto fica no texto). Sem base fundamentalista/notícias e sem ordem real.</div>'+
+    'e entrada/stop/alvo editáveis; o resto fica no texto). Abaixo, o semáforo de fundamentos (CVM) e eventos. Sem ordem real.</div>'+
     '<div class="warren-ctx" role="status">'+
       '<span class="warren-chip"><b>'+escHtml(state.ticker)+'</b> · '+tfLabelOf(state.tf)+'</span>'+
       (a.ok?'<span class="warren-chip '+biasCls+'">Viés '+a.bias+' · confiança '+a.confidence+'</span>'+
@@ -1359,6 +1372,7 @@ function renderWarrenPanel(panel){
         '</select></label>'+
       '<button class="pbtn danger" id="warrenClear">Limpar conversa</button>'+
     '</div>'+
+    '<div id="warrenFund"></div>'+
     '<div id="warrenMsgs" class="warren-msgs" role="log" aria-live="polite" '+
       'aria-label="Conversa com o Warren IA">'+
       msgs.map(warrenMsgHtml).join('')+'</div>'+
@@ -1370,7 +1384,8 @@ function renderWarrenPanel(panel){
       '<input id="warrenInput" type="text" maxlength="240" autocomplete="off" '+
         'placeholder="Pergunte sobre '+escHtml(state.ticker)+' '+tfLabelOf(state.tf)+'…">'+
       '<button type="submit" id="warrenSend">Enviar</button></form>'+
-    '<div class="warren-foot">Fonte: candles reais Yahoo (delay ~15 min) · '+
+    '<div class="warren-foot">Fontes: candles Yahoo (delay ~15 min) · '+
+      'fundamentos CVM · manchetes Google Notícias · '+
       state.bars.length+' candles neste TF · projeção geométrica não é garantia · '+
       'validação é paper com regra congelada.</div>';
   const input=$('warrenInput');
@@ -1379,6 +1394,7 @@ function renderWarrenPanel(panel){
       warrenState.drafts[state.ticker]=input.value;
       warrenState.draft=input.value;warrenSaveDrawPrefs();});}
   warrenSyncBusy();
+  if(typeof fundMountWarren==='function')fundMountWarren(panel);
   const box=$('warrenMsgs');
   if(needAnalysis){
     warrenPush('assistant','Análise de '+state.ticker+' · '+tfLabelOf(state.tf),
