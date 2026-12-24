@@ -60,9 +60,303 @@
       noticias: 'Notícias' }[div.module] || 'Módulo';
     return mod + ' ' + div.ticker + ' ≠ gráfico ' + chartTicker;
   }
+  /* ---------- REPLAY de swing (núcleo puro, testável) ----------
+     Adaptação sem tick/book: a unidade é o candle FECHADO real.
+     Nada aqui inventa caminho intra-candle: ordem a mercado executa
+     na abertura do próximo candle revelado; limite executa ao tocar
+     (abertura se o gap for melhor); stop e alvo no mesmo candle =
+     regra conservadora "stop primeiro", registrada no diário. No
+     candle do fill só o stop é avaliado (alvo a partir do próximo).
+     Seek para frente marca a sessão exploratória; voltar reconstrói
+     por reexecução determinística das ações até o cursor. */
+  var ReplayCore = (function () {
+    var TF_SEC = { '15m': 900, '30m': 1800, '60m': 3600 };
+    function barEnd(tf, bar) {
+      if (!bar) return 0;
+      if (TF_SEC[tf]) return bar.t + TF_SEC[tf];
+      if (tf === '1wk') return bar.t + 4 * 86400 + 7 * 3600;
+      return bar.t + 7 * 3600; /* 1d: t=10h SP, fecha 17h */
+    }
+    function cursorInstant(tf, bars, idx) {
+      return bars && bars[idx] ? barEnd(tf, bars[idx]) : 0;
+    }
+    /* último candle do TF alvo já fechado no instante-cursor */
+    function indexAtInstant(tf, bars, instant) {
+      var lo = 0, hi = (bars || []).length - 1, ans = -1;
+      while (lo <= hi) {
+        var mid = (lo + hi) >> 1;
+        if (barEnd(tf, bars[mid]) <= instant + 1) { ans = mid; lo = mid + 1; }
+        else hi = mid - 1;
+      }
+      return ans;
+    }
+    function firstIndexAtOrAfter(bars, tsSec) {
+      for (var i = 0; i < (bars || []).length; i++)
+        if (bars[i].t >= tsSec) return i;
+      return -1;
+    }
+    function lastIndexAtOrBefore(bars, tsSec) {
+      var ans = -1;
+      for (var i = 0; i < (bars || []).length; i++)
+        if (bars[i].t <= tsSec) ans = i; else break;
+      return ans;
+    }
+    /* semanal agregado só com diários até o instante (sem futuro) */
+    function weeklyUntil(daily, instant) {
+      var out = [], cur = null, key = null;
+      (daily || []).forEach(function (b) {
+        if (barEnd('1d', b) > instant + 1) return;
+        var k = Math.floor((b.t + 3 * 86400) / (7 * 86400));
+        if (k !== key) {
+          key = k;
+          cur = { t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v || 0 };
+          out.push(cur);
+        } else {
+          cur.h = Math.max(cur.h, b.h); cur.l = Math.min(cur.l, b.l);
+          cur.c = b.c; cur.v += b.v || 0;
+        }
+      });
+      return out;
+    }
+    function gapNotice(tf, prev, bar) {
+      if (!prev || !bar) return '';
+      var gapDays = (bar.t - prev.t) / 86400;
+      var limit = tf === '1wk' ? 10 : tf === '1d' ? 4 : 3.2;
+      if (gapDays > limit)
+        return 'Lacuna de ' + Math.round(gapDays) +
+          ' dias entre candles (feriado/falta de dado na fonte) — ' +
+          'nada foi interpolado.';
+      return '';
+    }
+    function newPaper(capital, costPct) {
+      return { capital: capital, costPct: costPct, cash: capital,
+        position: null, pending: [], journal: [], realized: 0,
+        trades: 0, wins: 0 };
+    }
+    function equity(paper, price) {
+      var eq = paper.cash;
+      if (paper.position && isFinite(price))
+        eq += paper.position.side * paper.position.qty * price;
+      return eq;
+    }
+    function log(paper, entry) { paper.journal.push(entry); }
+    function applyFill(paper, order, price, bar, idx, rule) {
+      var qty = order.qty, side = order.side; /* +1 compra, -1 venda */
+      var cost = Math.abs(qty * price) * paper.costPct / 100;
+      var pos = paper.position;
+      var closed = 0, realizedNow = 0;
+      if (pos && pos.side !== side) {
+        closed = Math.min(qty, pos.qty);
+        realizedNow = pos.side * closed * (price - pos.avg);
+        paper.realized += realizedNow;
+        paper.cash += pos.side * closed * price;
+        pos.qty -= closed;
+        if (pos.qty <= 0) paper.position = null;
+        qty -= closed;
+        paper.trades++;
+        if (realizedNow > 0) paper.wins++;
+      }
+      if (qty > 0) {
+        paper.cash -= side * qty * price;
+        if (paper.position && paper.position.side === side) {
+          var p = paper.position;
+          p.avg = (p.avg * p.qty + price * qty) / (p.qty + qty);
+          p.qty += qty;
+          if (order.stop) p.stop = order.stop;
+          if (order.target) p.target = order.target;
+        } else {
+          paper.position = { side: side, qty: qty, avg: price,
+            stop: order.stop || null, target: order.target || null,
+            entryIdx: idx, entryT: bar.t };
+        }
+      }
+      paper.cash -= cost;
+      paper.realized -= cost;
+      log(paper, { kind: 'fill', idx: idx, t: bar.t,
+        side: side > 0 ? 'compra' : 'venda', qty: order.qty,
+        price: price, cost: cost, rule: rule,
+        realized: realizedNow - cost,
+        note: order.note || '' });
+      return { closed: closed, opened: qty };
+    }
+    function exitPosition(paper, price, bar, idx, rule) {
+      var pos = paper.position;
+      if (!pos) return;
+      var order = { side: -pos.side, qty: pos.qty, note: rule };
+      /* limpa stop/alvo para o fill de saída não reabrir posição */
+      paper.position = pos;
+      applyFill(paper, order, price, bar, idx, rule);
+    }
+    /* revela um candle: executa pendências e stop/alvo da posição.
+       Retorna eventos para a UI anunciar. */
+    function revealBar(paper, bar, idx) {
+      var events = [];
+      var justFilled = false;
+      var stillPending = [];
+      paper.pending.forEach(function (order) {
+        var fillPrice = null, rule = '';
+        if (order.type === 'market') {
+          fillPrice = bar.o; rule = 'mercado: abertura do candle';
+        } else if (order.type === 'limit') {
+          if (order.side > 0 && bar.l <= order.limit) {
+            fillPrice = Math.min(order.limit, bar.o);
+            rule = bar.o < order.limit
+              ? 'limite: gap melhor, executou na abertura'
+              : 'limite: tocou o preço';
+          } else if (order.side < 0 && bar.h >= order.limit) {
+            fillPrice = Math.max(order.limit, bar.o);
+            rule = bar.o > order.limit
+              ? 'limite: gap melhor, executou na abertura'
+              : 'limite: tocou o preço';
+          }
+        }
+        if (fillPrice == null) { stillPending.push(order); return; }
+        var notional = order.qty * fillPrice;
+        var pos = paper.position;
+        var closing = pos && pos.side !== order.side;
+        if (!closing && notional > Math.max(0, equity(paper, bar.o)) &&
+            order.qty > 0) {
+          log(paper, { kind: 'rejeitada', idx: idx, t: bar.t,
+            side: order.side > 0 ? 'compra' : 'venda', qty: order.qty,
+            price: fillPrice, rule: 'sem capital paper suficiente' });
+          events.push('Ordem rejeitada: sem capital paper suficiente.');
+          return;
+        }
+        var before = paper.position;
+        applyFill(paper, order, fillPrice, bar, idx, rule);
+        if (!before || paper.position !== before) justFilled = true;
+        events.push((order.side > 0 ? 'Compra' : 'Venda') + ' paper: ' +
+          order.qty + ' a R$ ' + fillPrice.toFixed(2).replace('.', ',') +
+          ' (' + rule + ').');
+      });
+      paper.pending = stillPending;
+      var pos2 = paper.position;
+      if (pos2 && (pos2.stop || pos2.target)) {
+        var stopHit = pos2.stop && (pos2.side > 0
+          ? bar.l <= pos2.stop : bar.h >= pos2.stop);
+        var targetHit = pos2.target && (pos2.side > 0
+          ? bar.h >= pos2.target : bar.l <= pos2.target);
+        if (stopHit) {
+          var sp = pos2.side > 0 ? Math.min(pos2.stop, bar.o)
+            : Math.max(pos2.stop, bar.o);
+          var both = targetHit && !justFilled;
+          exitPosition(paper, sp, bar, idx,
+            both ? 'stop primeiro (stop e alvo no mesmo candle)'
+              : 'stop atingido');
+          events.push('Stop paper executado a R$ ' +
+            sp.toFixed(2).replace('.', ',') +
+            (both ? ' — stop e alvo tocaram no mesmo candle; valeu a ' +
+              'regra conservadora "stop primeiro".' : '.'));
+        } else if (targetHit && !justFilled) {
+          var tp = pos2.side > 0 ? Math.max(pos2.target, bar.o)
+            : Math.min(pos2.target, bar.o);
+          exitPosition(paper, tp, bar, idx, 'alvo atingido');
+          events.push('Alvo paper executado a R$ ' +
+            tp.toFixed(2).replace('.', ',') + '.');
+        }
+      }
+      return events;
+    }
+    /* sessão determinística: ações têm atIdx (cursor ao colocar);
+       rebuild(cursor) reexecuta do início até o cursor. */
+    function createSession(cfg) {
+      return { cfg: cfg, cursor: cfg.startIdx - 1, actions: [],
+        exploratory: false,
+        paper: newPaper(cfg.capital, cfg.costPct) };
+    }
+    function placeAction(session, action) {
+      /* ramificar: ações "futuras" (após voltar) são descartadas */
+      session.actions = session.actions.filter(function (a) {
+        return a.atIdx <= session.cursor;
+      });
+      action.atIdx = session.cursor;
+      session.actions.push(action);
+      applyAction(session, action);
+    }
+    function applyAction(session, action) {
+      var paper = session.paper;
+      if (action.kind === 'order') {
+        paper.pending.push({ type: action.type, side: action.side,
+          qty: action.qty, limit: action.limit || null,
+          stop: action.stop || null, target: action.target || null,
+          note: action.note || '', placedIdx: action.atIdx });
+        log(paper, { kind: 'ordem', idx: action.atIdx,
+          t: action.t || null,
+          side: action.side > 0 ? 'compra' : 'venda', qty: action.qty,
+          price: action.type === 'limit' ? action.limit : null,
+          rule: action.type === 'limit'
+            ? 'limite aguardando toque'
+            : 'mercado: executa na abertura do próximo candle',
+          note: action.note || '' });
+      } else if (action.kind === 'cancel') {
+        paper.pending = [];
+        log(paper, { kind: 'cancelamento', idx: action.atIdx,
+          t: action.t || null, rule: 'ordens pendentes canceladas' });
+      } else if (action.kind === 'levels') {
+        if (paper.position) {
+          paper.position.stop = action.stop || null;
+          paper.position.target = action.target || null;
+        }
+        paper.pending.forEach(function (o) {
+          o.stop = action.stop || null;
+          o.target = action.target || null;
+        });
+        log(paper, { kind: 'niveis', idx: action.atIdx,
+          t: action.t || null,
+          rule: 'stop/alvo ajustados (stop R$ ' +
+            (action.stop ? action.stop.toFixed(2).replace('.', ',') : '—') +
+            ', alvo R$ ' +
+            (action.target ? action.target.toFixed(2).replace('.', ',')
+              : '—') + ')' });
+      }
+    }
+    function rebuild(session, bars, targetCursor) {
+      var cfg = session.cfg;
+      session.paper = newPaper(cfg.capital, cfg.costPct);
+      var acts = session.actions.slice()
+        .sort(function (a, b) { return a.atIdx - b.atIdx; });
+      var ai = 0;
+      var applyUpTo = function (idx) {
+        while (ai < acts.length && acts[ai].atIdx <= idx) {
+          applyAction(session, acts[ai]); ai++;
+        }
+      };
+      applyUpTo(cfg.startIdx - 1);
+      for (var i = cfg.startIdx; i <= targetCursor; i++) {
+        revealBar(session.paper, bars[i], i);
+        applyUpTo(i);
+      }
+      session.cursor = targetCursor;
+      return session;
+    }
+    function summary(session, bars) {
+      var paper = session.paper;
+      var last = bars[session.cursor];
+      var price = last ? last.c : null;
+      var eq = equity(paper, price);
+      var open = 0;
+      if (paper.position && price != null)
+        open = paper.position.side * paper.position.qty *
+          (price - paper.position.avg);
+      return { equity: eq, cash: paper.cash, realized: paper.realized,
+        open: open, trades: paper.trades, wins: paper.wins,
+        winRate: paper.trades ? paper.wins / paper.trades : null,
+        returnPct: session.cfg.capital
+          ? (eq / session.cfg.capital - 1) * 100 : null,
+        exploratory: session.exploratory };
+    }
+    return { barEnd: barEnd, cursorInstant: cursorInstant,
+      indexAtInstant: indexAtInstant,
+      firstIndexAtOrAfter: firstIndexAtOrAfter,
+      lastIndexAtOrBefore: lastIndexAtOrBefore,
+      weeklyUntil: weeklyUntil, gapNotice: gapNotice,
+      newPaper: newPaper, equity: equity, revealBar: revealBar,
+      createSession: createSession, placeAction: placeAction,
+      rebuild: rebuild, summary: summary };
+  })();
   var api = { WORKSPACES: WORKSPACES, planMetrics: planMetrics,
     alertTriggered: alertTriggered, freshness: freshness,
-    divergenceLabel: divergenceLabel };
+    divergenceLabel: divergenceLabel, ReplayCore: ReplayCore };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.FlowProfitProto = api;
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -109,6 +403,7 @@
     return (innerWidth <= 900 && innerHeight > innerWidth) ? 'celular'
       : 'mesa';
   }
+  var replay = null; /* sessão de replay ativa (ver seção 6) */
 
   /* badge do protótipo */
   var badge = $('wsProtoBadge');
@@ -431,7 +726,9 @@
     }
   }, true);
   /* salva o estado do workspace atual conforme o uso */
-  setInterval(function () { saveWorkspaceState(currentWs); }, 4000);
+  setInterval(function () {
+    if (!replay) saveWorkspaceState(currentWs);
+  }, 4000);
 
   /* ================= 3) ALERTAS A PARTIR DO GRÁFICO ================= */
   var alerts = ppGet('alertas', []);
@@ -743,6 +1040,7 @@
     return null;
   }
   function checkAlerts(override) {
+    if (replay) return []; /* alertas reais pausados no replay */
     var fired = [];
     alerts.forEach(function (a) {
       var price = override && override.ticker === a.ticker
@@ -815,6 +1113,7 @@
     return mine.length ? mine[0] : null;
   }
   function renderPlanLines() {
+    if (replay) { planLayer.innerHTML = ''; return; }
     var plan = activePlan();
     if (!plan || typeof geom === 'undefined' || !geom) {
       planLayer.innerHTML = '';
@@ -1122,6 +1421,15 @@
   if (radarList) radarList.before(radarFresh);
 
   function renderFreshness() {
+    if (replay) {
+      freshPill.textContent = 'REPLAY · histórico Yahoo · sem ordem real';
+      freshPill.classList.remove('pp-stale');
+      if (wrap) wrap.classList.remove('pp-chart-stale');
+      radarFresh.textContent =
+        '⏪ Replay: Radar pausado (não mostra o futuro do cursor)';
+      radarFresh.classList.add('pp-stale');
+      return;
+    }
     var now = Date.now();
     /* gráfico */
     if (typeof state !== 'undefined' && state.bars &&
@@ -1243,7 +1551,8 @@
       extra.innerHTML =
         '<button type="button" data-pp-more-ws>▦ Workspaces</button>' +
         '<button type="button" data-pp-more-alert>🔔 Alertas</button>' +
-        '<button type="button" data-pp-more-plan>🎯 Plano paper</button>';
+        '<button type="button" data-pp-more-plan>🎯 Plano paper</button>' +
+        '<button type="button" data-pp-more-replay>⏪ Replay</button>';
       menu.appendChild(extra);
       var go = function (fn) {
         return function () {
@@ -1257,7 +1566,1010 @@
         go(function () { alertBtn.click(); });
       extra.querySelector('[data-pp-more-plan]').onclick =
         go(function () { planBtn.click(); });
+      extra.querySelector('[data-pp-more-replay]').onclick =
+        go(function () { replayBtn.click(); });
     }).observe(document.body, { childList: true });
+  }
+
+  /* ================= 6) REPLAY DE SWING =================
+     Candle fechado real (Yahoo), futuro escondido: durante a sessão
+     state.bars é a série TRUNCADA no cursor, então indicadores,
+     estratégias/coloração, Warren, liquidez, BOS/CHoCH e agressão
+     inferida recalculam sem lookahead. Radar/Notícias/alertas reais
+     ficam pausados e rotulados; fundamentos do Warren idem (são do
+     presente). Desenhos com âncora no futuro somem e voltam ao sair;
+     desenho criado no replay é guardado e somado ao sair (só neste
+     protótipo). Paper do replay é conta separada, sem ordem real. */
+  var replayBtn = document.createElement('button');
+  replayBtn.id = 'ppReplayBtn';
+  replayBtn.type = 'button';
+  replayBtn.className = 'ws-topbtn';
+  replayBtn.innerHTML = '⏪ <span class="btn-txt">Replay</span>';
+  replayBtn.title = 'Replay de swing: reproduzir candles históricos ' +
+    'fechados sem ver o futuro, com paper separado (sem ordem real)';
+  replayBtn.setAttribute('aria-label', 'Replay de swing');
+  if (planBtn) planBtn.after(replayBtn);
+  else topbar.appendChild(replayBtn);
+
+  var replayBar = document.createElement('div');
+  replayBar.id = 'ppReplayBar';
+  replayBar.hidden = true;
+  replayBar.setAttribute('aria-label', 'Controles do replay');
+  var rangeBarEl = $('rangeBar');
+  if (rangeBarEl) rangeBarEl.after(replayBar);
+  var replaySeal = document.createElement('div');
+  replaySeal.id = 'ppReplaySeal';
+  replaySeal.hidden = true;
+  if (wrap) wrap.appendChild(replaySeal);
+  var replayPaperLayer = document.createElement('div');
+  replayPaperLayer.id = 'ppReplayPaperLayer';
+  if (wrap) wrap.appendChild(replayPaperLayer);
+
+  function tfLabel(tf) {
+    return ({ '15m': '15m', '30m': '30m', '60m': '60m', '1d': '1D',
+      '1wk': '1S' })[tf] || tf;
+  }
+  function fmtBarTime(t, tf) {
+    var d = new Date(t * 1000);
+    var base = d.toLocaleDateString('pt-BR', {
+      timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit',
+      year: 'numeric' });
+    if (tf === '1d' || tf === '1wk') return base;
+    return base + ' ' + d.toLocaleTimeString('pt-BR', {
+      timeZone: 'America/Sao_Paulo', hour: '2-digit',
+      minute: '2-digit' });
+  }
+  function toLocalInput(tSec) {
+    var d = new Date(tSec * 1000);
+    var parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit',
+      day: '2-digit', hour: '2-digit', minute: '2-digit',
+      hourCycle: 'h23' }).formatToParts(d);
+    var o = {};
+    parts.forEach(function (p) { o[p.type] = p.value; });
+    return o.year + '-' + o.month + '-' + o.day + 'T' +
+      o.hour + ':' + o.minute;
+  }
+  function fromLocalInput(v) {
+    /* interpreta como horário de São Paulo (UTC-3, sem horário de verão) */
+    var m = String(v || '').match(
+      /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/);
+    if (!m) return null;
+    return Date.UTC(+m[1], +m[2] - 1, +m[3], (+m[4] || 10) + 3,
+      +m[5] || 0) / 1000;
+  }
+  /* série completa disponível para papel/TF (sem inventar dado) */
+  function fullSeries(ticker, tf) {
+    if (typeof state === 'undefined') return [];
+    var live = state.liveCache && state.liveCache[ticker + '|' + tf];
+    if (live && live.length) return live.slice();
+    if (ticker === state.ticker && tf === state.tf && !replay &&
+        state.bars.length) return state.bars.slice();
+    if (state.data && state.ticker === ticker && state.data.series) {
+      var rows = state.data.series[tf === '1wk' ? '1d' : tf] || [];
+      var bars = rows.map(function (r) {
+        var b = { t: r[0], o: r[1], h: r[2], l: r[3], c: r[4],
+          v: r[5] || 0 };
+        if (isFinite(r[6])) b.n = r[6];
+        return b;
+      });
+      if (tf === '1wk' && typeof toWeekly === 'function')
+        return toWeekly(rows);
+      return bars;
+    }
+    if (typeof loadImportedCache === 'function') {
+      var cached = loadImportedCache(ticker, tf);
+      if (cached) return cached.bars.slice();
+    }
+    return [];
+  }
+  function seriesInfo(ticker, tf) {
+    var bars = fullSeries(ticker, tf);
+    return { bars: bars, count: bars.length,
+      first: bars.length ? bars[0].t : null,
+      last: bars.length ? bars[bars.length - 1].t : null };
+  }
+
+  function openReplayConfig() {
+    if (replay) { renderReplayBar(); return; }
+    var ticker = chartTicker();
+    var tf = typeof state !== 'undefined' ? state.tf : '1d';
+    var info = seriesInfo(ticker, tf);
+    if (!info.count) {
+      toast('Sem candles carregados de ' + ticker + ' em ' +
+        tfLabel(tf) + ' para o replay. Abra o papel e aguarde o dado.');
+      return;
+    }
+    var saved = ppGet('replay-config', {});
+    var defStartIdx = Math.max(1,
+      info.count - (saved.candles || 100));
+    var defStart = info.bars[defStartIdx].t;
+    var rangeTxt = 'Disponível neste aparelho: ' + info.count +
+      ' candles de ' + fmtBarTime(info.first, tf) + ' a ' +
+      fmtBarTime(info.last, tf) + ' (Yahoo, atraso ~15 min na coleta; ' +
+      'intradiário tem histórico curto na fonte).';
+    openSheet('⏪ Replay de swing — ' + ticker + ' · ' + tfLabel(tf),
+      '<form id="ppReplayForm" novalidate>' +
+      '<p class="pp-note">Reproduz candles <b>fechados reais</b> um a ' +
+      'um, com o futuro escondido: indicadores, Warren, liquidez, ' +
+      'estrutura e agressão inferida recalculam só até o cursor. ' +
+      'Radar, Notícias e alertas reais ficam pausados. Paper ' +
+      'separado, <b>sem ordem real</b> e sem tick/book.</p>' +
+      '<p class="pp-note" id="ppReplayRange">' + esc(rangeTxt) + '</p>' +
+      '<label class="pp-field"><span>Início (primeiro candle a ' +
+      'revelar)</span><input id="ppReplayStart" type="datetime-local" ' +
+      'value="' + toLocalInput(defStart) + '" required></label>' +
+      '<label class="pp-field"><span>Fim (opcional)</span>' +
+      '<input id="ppReplayEnd" type="datetime-local" value="' +
+      toLocalInput(info.last) + '"></label>' +
+      '<label class="pp-field"><span>Candles de contexto antes do ' +
+      'início</span><input id="ppReplayContext" type="number" min="0" ' +
+      'max="400" step="10" value="' + (saved.context || 80) +
+      '"></label>' +
+      '<label class="pp-field"><span>Capital paper (R$)</span>' +
+      '<input id="ppReplayCapital" inputmode="decimal" value="' +
+      fmtP(saved.capital || 100000) + '"></label>' +
+      '<label class="pp-field"><span>Custo por lado (% do valor)</span>' +
+      '<input id="ppReplayCost" inputmode="decimal" value="' +
+      String(saved.costPct != null ? saved.costPct : 0.05)
+        .replace('.', ',') + '"></label>' +
+      '<div class="pp-error" id="ppReplayError" role="alert" hidden>' +
+      '</div>' +
+      '<div class="pp-actions"><button type="submit" ' +
+      'class="pp-primary">Iniciar replay</button></div>' +
+      '<p class="pp-note">Regras paper: mercado executa na abertura ' +
+      'do próximo candle revelado; limite ao tocar (abertura se o ' +
+      'gap for melhor); stop e alvo no mesmo candle = stop primeiro. ' +
+      'Arrastar o progresso para frente marca a sessão como ' +
+      'exploratória.</p></form>');
+    $('ppReplayForm').onsubmit = function (e) {
+      e.preventDefault();
+      var err = $('ppReplayError');
+      var fail = function (msg) {
+        err.hidden = false; err.textContent = msg;
+      };
+      var startTs = fromLocalInput($('ppReplayStart').value);
+      var endTs = fromLocalInput($('ppReplayEnd').value);
+      var context = Math.max(0, Math.min(400,
+        parseInt($('ppReplayContext').value, 10) || 0));
+      var capital = parseFloat(String($('ppReplayCapital').value)
+        .replace(/\./g, '').replace(',', '.'));
+      var costPct = parseFloat(String($('ppReplayCost').value)
+        .replace(',', '.'));
+      if (startTs == null) return fail('Informe a data/hora de início.');
+      if (!(capital > 0)) return fail('Capital paper precisa ser ' +
+        'maior que zero.');
+      if (!(costPct >= 0 && costPct <= 5))
+        return fail('Custo por lado entre 0% e 5%.');
+      var startIdx = ReplayCore.firstIndexAtOrAfter(info.bars, startTs);
+      if (startIdx < 0 || startTs < info.first - 1)
+        return fail('Início fora do histórico disponível. ' + rangeTxt);
+      var endIdx = endTs == null ? info.count - 1
+        : ReplayCore.lastIndexAtOrBefore(info.bars, endTs + 86399);
+      if (endIdx < startIdx)
+        return fail('O fim precisa ser depois do início. ' + rangeTxt);
+      ppSet('replay-config', { context: context, capital: capital,
+        costPct: costPct, candles: endIdx - startIdx + 1 });
+      closeSheet();
+      startReplay({ ticker: ticker, tf: tf, bars: info.bars,
+        startIdx: startIdx, endIdx: endIdx, context: context,
+        capital: capital, costPct: costPct });
+    };
+  }
+  replayBtn.onclick = openReplayConfig;
+
+  function snapshotPreReplay() {
+    return {
+      ticker: chartTicker(),
+      tf: state.tf,
+      bars: state.bars.slice(),
+      view: { end: state.view.end, count: state.view.count },
+      priceScale: { zoom: state.priceScale.zoom,
+        center: state.priceScale.center },
+      drawings: JSON.parse(JSON.stringify(state.drawings || [])),
+      compare: state.compare,
+      module: body.classList.contains('ws-news-open') ? 'noticias'
+        : (!body.classList.contains('module-hidden')
+          ? state.rpModule : null),
+      mobile: body.dataset.mobile,
+      indInstances: JSON.parse(JSON.stringify(state.indInstances || []))
+    };
+  }
+  function startReplay(cfg) {
+    var snap = snapshotPreReplay();
+    var session = ReplayCore.createSession(cfg);
+    replay = {
+      cfg: cfg, session: session, snap: snap,
+      fullBars: cfg.bars, tf: cfg.tf, ticker: cfg.ticker,
+      playing: false, timer: null,
+      speed: ppGet('replay-velocidade', 1),
+      qty: ppGet('replay-qty', 100),
+      plan: null, ended: false, notice: ''
+    };
+    if ([0.25, 0.5, 1, 2, 4, 8].indexOf(replay.speed) < 0)
+      replay.speed = 1;
+    body.classList.add('pp-replaying');
+    /* pausa o que vazaria futuro ou presente */
+    if (typeof stopReplay === 'function') stopReplay();
+    state.compare = null;
+    if (typeof renderCompareTag === 'function') renderCompareTag();
+    applyReplayCursor(true);
+    renderReplayBar();
+    toast('⏪ Replay iniciado: ' + cfg.ticker + ' · ' +
+      tfLabel(cfg.tf) + ' · ' + (cfg.endIdx - cfg.startIdx + 1) +
+      ' candles para revelar. Futuro escondido, sem ordem real.');
+  }
+  function replayCursorBar() {
+    return replay.fullBars[replay.session.cursor] || null;
+  }
+  function applyReplayCursor(first) {
+    var s = replay.session, cfg = replay.cfg;
+    var from = Math.max(0, cfg.startIdx - cfg.context);
+    var upto = Math.max(from, s.cursor);
+    state.bars = replay.fullBars.slice(from, upto + 1);
+    state.replay = { on: false, idx: 0, playing: false, timer: null };
+    /* desenhos: só âncoras até o cursor */
+    var cursorT = replayCursorBar() ? replayCursorBar().t : 0;
+    var kept = (replay.snap.drawings || []).filter(function (d) {
+      return (d.pts || []).every(function (q) { return q.t <= cursorT; });
+    });
+    var created = (state.drawings || []).filter(function (d) {
+      return !(replay.snap.drawings || []).some(function (o) {
+        return JSON.stringify(o) === JSON.stringify(d);
+      });
+    });
+    replay.createdDrawings = created;
+    state.drawings = kept.concat(created);
+    state.selDraw = -1;
+    if (state.selEl && state.selEl.kind === 'drawing')
+      state.selEl = null;
+    /* janela: contexto + revelados, cursor sempre visível */
+    var visibleCount = Math.min(160,
+      Math.max(40, cfg.context + (s.cursor - cfg.startIdx + 1)));
+    state.view = { end: state.bars.length,
+      count: Math.min(visibleCount, state.bars.length) };
+    state.priceScale = { zoom: 1, center: null };
+    state.cross = -1;
+    if (typeof computeIndicators === 'function') computeIndicators();
+    if (typeof computeStrategies === 'function') computeStrategies();
+    if (typeof refreshPatternScan === 'function') refreshPatternScan();
+    if (typeof buildControls === 'function') buildControls();
+    updateReplayQuote();
+    renderFreshness();
+    renderPlanLines();
+    if (typeof draw === 'function') draw();
+    renderReplayPaperLines();
+    if (!first) renderReplayBar();
+  }
+  function updateReplayQuote() {
+    var bar = replayCursorBar();
+    var prev = replay.fullBars[replay.session.cursor - 1];
+    var q = $('quote');
+    if (!q || !bar) return;
+    var chg = prev ? (bar.c / prev.c - 1) * 100
+      : (bar.c / bar.o - 1) * 100;
+    q.innerHTML = '<span class="qt">' + esc(replay.ticker) +
+      '</span><span class="qp">R$ ' + fmtP(bar.c) +
+      '</span><span class="qc" style="color:' +
+      (chg >= 0 ? '#16C784' : '#FF3B5C') + '">' +
+      (chg >= 0 ? '+' : '') + fmtP(chg) +
+      '%</span><span class="pp-quote-replay">replay</span>';
+    var foot = $('status');
+    if (foot) foot.innerHTML = '<b>REPLAY · ' + esc(replay.ticker) +
+      ' · ' + tfLabel(replay.tf) + '</b> · dados históricos Yahoo · ' +
+      'cursor em <b>' + fmtBarTime(bar.t, replay.tf) + '</b> · ' +
+      'sem ordem real · Radar/Notícias/alertas reais pausados';
+  }
+  function replayProgress() {
+    var s = replay.session, cfg = replay.cfg;
+    var total = cfg.endIdx - cfg.startIdx + 1;
+    var done = Math.max(0, s.cursor - cfg.startIdx + 1);
+    return { done: done, total: total,
+      pct: total ? done / total * 100 : 100 };
+  }
+  function setReplayPlaying(on) {
+    if (!replay) return;
+    replay.playing = !!on && replay.session.cursor < replay.cfg.endIdx;
+    clearInterval(replay.timer);
+    replay.timer = null;
+    if (replay.playing) {
+      replay.timer = setInterval(function () {
+        stepReplay(1);
+      }, Math.max(60, 1000 / replay.speed));
+    }
+    renderReplayBar();
+  }
+  function stepReplay(n, opts) {
+    if (!replay) return;
+    opts = opts || {};
+    var s = replay.session, cfg = replay.cfg;
+    var target = Math.max(cfg.startIdx - 1,
+      Math.min(cfg.endIdx, s.cursor + n));
+    if (target === s.cursor) {
+      if (n > 0 && s.cursor >= cfg.endIdx) endReplay();
+      return;
+    }
+    if (opts.seek && target > s.cursor && !s.exploratory) {
+      s.exploratory = true;
+      replay.notice = 'Sessão exploratória: você avançou pelo ' +
+        'progresso/data, então o diário paper não vale como teste ' +
+        'limpo (spoiler).';
+    }
+    var prevBar = replay.fullBars[s.cursor];
+    if (target > s.cursor) {
+      var events = [];
+      for (var i = s.cursor + 1; i <= target; i++) {
+        events = events.concat(
+          ReplayCore.revealBar(s.paper, replay.fullBars[i], i));
+        var gap = ReplayCore.gapNotice(replay.tf,
+          replay.fullBars[i - 1], replay.fullBars[i]);
+        if (gap) replay.notice = gap;
+      }
+      s.cursor = target;
+      if (events.length) replay.notice = events[events.length - 1];
+    } else {
+      ReplayCore.rebuild(s, replay.fullBars, target);
+    }
+    replay.ended = s.cursor >= cfg.endIdx;
+    if (replay.ended && replay.playing) setReplayPlaying(false);
+    applyReplayCursor();
+    if (replay.ended) showReplaySummary();
+  }
+  function endReplay() {
+    if (!replay) return;
+    setReplayPlaying(false);
+    replay.ended = true;
+    renderReplayBar();
+    showReplaySummary();
+  }
+  function showReplaySummary() {
+    var sum = ReplayCore.summary(replay.session, replay.fullBars);
+    replay.notice = 'Fim dos dados do replay. Paper: patrimônio R$ ' +
+      fmtP(sum.equity) + ' (' + (sum.returnPct >= 0 ? '+' : '') +
+      fmtP(sum.returnPct) + '%), realizado R$ ' + fmtP(sum.realized) +
+      ', ' + sum.trades + ' fechamento(s)' +
+      (sum.winRate != null
+        ? ', acerto ' + Math.round(sum.winRate * 100) + '%' : '') +
+      (sum.exploratory ? ' · sessão exploratória' : ' · teste limpo') +
+      '.';
+    renderReplayBar();
+  }
+  function restartReplay() {
+    if (!replay) return;
+    setReplayPlaying(false);
+    replay.session = ReplayCore.createSession(replay.cfg);
+    replay.plan = null;
+    replay.ended = false;
+    replay.notice = 'Sessão reiniciada: paper zerado, mesma ' +
+      'configuração.';
+    applyReplayCursor();
+  }
+  function exitReplay() {
+    if (!replay) return;
+    var pos = replay.session.paper.position;
+    var pending = replay.session.paper.pending.length;
+    if ((pos || pending) && !replay.confirmExit) {
+      replay.confirmExit = true;
+      replay.notice = 'Há ' + (pos ? 'posição paper aberta' : '') +
+        (pos && pending ? ' e ' : '') +
+        (pending ? pending + ' ordem(ns) pendente(s)' : '') +
+        ' no replay. Toque em Sair de novo para encerrar a sessão ' +
+        '(o paper do replay é descartado; posição real não é tocada).';
+      renderReplayBar();
+      return;
+    }
+    setReplayPlaying(false);
+    var snap = replay.snap;
+    var created = replay.createdDrawings || [];
+    replay = null;
+    body.classList.remove('pp-replaying');
+    replayBar.hidden = true;
+    replaySeal.hidden = true;
+    replayPaperLayer.innerHTML = '';
+    /* restaura snapshot pré-replay */
+    state.ticker = snap.ticker;
+    state.tf = snap.tf;
+    state.bars = snap.bars;
+    state.view = snap.view;
+    state.priceScale = snap.priceScale;
+    state.compare = snap.compare;
+    state.indInstances = snap.indInstances;
+    var merged = snap.drawings.slice();
+    created.forEach(function (d) {
+      if (!merged.some(function (o) {
+        return JSON.stringify(o) === JSON.stringify(d);
+      })) merged.push(d);
+    });
+    state.drawings = merged;
+    document.querySelectorAll('#tfs button').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.tf === snap.tf);
+    });
+    if (typeof saveDrawings === 'function') saveDrawings();
+    if (typeof computeIndicators === 'function') computeIndicators();
+    if (typeof computeStrategies === 'function') computeStrategies();
+    if (typeof refreshPatternScan === 'function') refreshPatternScan();
+    if (typeof buildControls === 'function') buildControls();
+    if (typeof renderCompareTag === 'function') renderCompareTag();
+    if (typeof updateStatus === 'function') updateStatus();
+    if (typeof draw === 'function') draw();
+    onDataUpdate();
+    toast('Replay encerrado. Tela restaurada como estava antes' +
+      (created.length
+        ? ' (desenho criado no replay foi mantido neste protótipo).'
+        : '.'));
+  }
+  function switchReplayTf(tf) {
+    if (!replay || tf === replay.tf) return;
+    var instant = ReplayCore.cursorInstant(replay.tf, replay.fullBars,
+      replay.session.cursor);
+    var bars;
+    if (tf === '1wk') {
+      var daily = fullSeries(replay.ticker, '1d');
+      bars = ReplayCore.weeklyUntil(daily, instant)
+        .concat(ReplayCore.weeklyUntil(daily, Infinity)
+          .slice(ReplayCore.weeklyUntil(daily, instant).length));
+      /* série completa p/ continuar revelando: semanal do diário todo */
+      bars = ReplayCore.weeklyUntil(daily, Infinity);
+    } else {
+      bars = fullSeries(replay.ticker, tf);
+    }
+    if (!bars.length) {
+      replay.notice = 'Sem candles de ' + replay.ticker + ' em ' +
+        tfLabel(tf) + ' neste aparelho — replay continua em ' +
+        tfLabel(replay.tf) + '.';
+      renderReplayBar();
+      return;
+    }
+    var cursor = ReplayCore.indexAtInstant(tf, bars, instant);
+    if (cursor < 0) {
+      replay.notice = 'O instante do cursor é anterior ao histórico ' +
+        'de ' + tfLabel(tf) + ' disponível (' +
+        fmtBarTime(bars[0].t, tf) + '). Replay continua em ' +
+        tfLabel(replay.tf) + '.';
+      renderReplayBar();
+      return;
+    }
+    /* ações paper são por índice do TF antigo: sessão paper recomeça
+       no novo TF a partir do mesmo instante (declarado) */
+    var hadPaper = replay.session.actions.length > 0;
+    replay.tf = tf;
+    state.tf = tf;
+    document.querySelectorAll('#tfs button').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.tf === tf);
+    });
+    replay.fullBars = bars;
+    replay.cfg = { ticker: replay.ticker, tf: tf,
+      startIdx: Math.min(cursor + 1, bars.length - 1),
+      endIdx: bars.length - 1, context: replay.cfg.context,
+      capital: replay.cfg.capital, costPct: replay.cfg.costPct };
+    replay.session = ReplayCore.createSession(replay.cfg);
+    replay.session.cursor = cursor;
+    replay.plan = null;
+    replay.ended = cursor >= bars.length - 1;
+    replay.notice = 'TF trocado para ' + tfLabel(tf) +
+      ' mantendo o instante-cursor (' +
+      fmtBarTime(bars[cursor].t, tf) + '), sem candle parcial com ' +
+      'futuro.' + (hadPaper
+        ? ' O paper recomeçou neste TF (ações eram por candle do TF ' +
+          'anterior).' : '');
+    applyReplayCursor();
+  }
+
+  /* paper do replay: ordens e plano com linhas arrastáveis */
+  function replayPlaceOrder(side, type) {
+    if (!replay || replay.ended) return;
+    var qty = Math.max(1, parseInt(replay.qty, 10) || 100);
+    var plan = replay.plan;
+    var action = { kind: 'order', type: type, side: side, qty: qty,
+      t: replayCursorBar() ? replayCursorBar().t : null,
+      limit: type === 'limit' && plan ? plan.entry : null,
+      stop: plan ? plan.stop : null,
+      target: plan ? plan.target : null,
+      note: type === 'limit' ? 'plano do replay' : '' };
+    if (type === 'limit' && !plan) {
+      replay.notice = 'Monte o plano (entrada/stop/alvo) antes da ' +
+        'ordem limite.';
+      renderReplayBar();
+      return;
+    }
+    ReplayCore.placeAction(replay.session, action);
+    replay.confirmExit = false;
+    replay.notice = (side > 0 ? 'Compra' : 'Venda') + ' paper de ' +
+      qty + (type === 'limit'
+        ? ' limite a R$ ' + fmtP(action.limit) +
+          ' aguardando toque.'
+        : ' a mercado: executa na abertura do próximo candle ' +
+          'revelado.');
+    renderReplayBar();
+    renderReplayPaperLines();
+  }
+  function replayZero() {
+    if (!replay) return;
+    var pos = replay.session.paper.position;
+    if (!pos) {
+      replay.notice = 'Sem posição paper aberta para zerar.';
+      renderReplayBar();
+      return;
+    }
+    ReplayCore.placeAction(replay.session, { kind: 'order',
+      type: 'market', side: -pos.side, qty: pos.qty,
+      t: replayCursorBar() ? replayCursorBar().t : null,
+      note: 'zerar posição paper' });
+    replay.notice = 'Zeragem paper a mercado: executa na abertura ' +
+      'do próximo candle revelado.';
+    renderReplayBar();
+  }
+  function openReplayPlanForm() {
+    if (!replay) return;
+    var cur = replayCursorBar() ? replayCursorBar().c : null;
+    if (!cur) return;
+    var pos = replay.session.paper.position;
+    var plan = replay.plan || (pos
+      ? { side: pos.side > 0 ? 'compra' : 'venda', entry: pos.avg,
+          stop: pos.stop || Math.round(cur * 0.97 * 100) / 100,
+          target: pos.target || Math.round(cur * 1.06 * 100) / 100 }
+      : { side: 'compra', entry: Math.round(cur * 100) / 100,
+          stop: Math.round(cur * 0.97 * 100) / 100,
+          target: Math.round(cur * 1.06 * 100) / 100 });
+    replay.plan = plan;
+    renderReplayPaperLines();
+    openSheet('Plano do replay — ' + replay.ticker,
+      '<form id="ppReplayPlanForm" novalidate>' +
+      '<div class="pp-seg" role="group" aria-label="Lado">' +
+      '<button type="button" data-rp-side="compra">Compra</button>' +
+      '<button type="button" data-rp-side="venda">Venda</button></div>' +
+      ['entry|Entrada limite', 'stop|Stop', 'target|Alvo']
+        .map(function (f) {
+          var p = f.split('|');
+          return '<label class="pp-field"><span>' + p[1] +
+            ' (R$)</span><input data-rp-plan="' + p[0] +
+            '" inputmode="decimal" value="' + fmtP(plan[p[0]]) +
+            '"></label>';
+        }).join('') +
+      '<div class="pp-plan-metrics" id="ppReplayPlanMetrics"></div>' +
+      '<p class="pp-note pp-paper-warn">Paper do replay — nenhuma ' +
+      'ordem real. Limite executa ao tocar; stop e alvo no mesmo ' +
+      'candle = stop primeiro. Arraste as linhas no gráfico.</p>' +
+      '<div class="pp-actions">' +
+      '<button type="submit" class="pp-primary">Aplicar plano</button>' +
+      '<button type="button" id="ppReplayPlanLimit">' +
+      'Enviar limite paper</button></div></form>');
+    var sync = function () {
+      sheet.querySelectorAll('[data-rp-side]').forEach(function (b) {
+        b.classList.toggle('on', b.dataset.rpSide === plan.side);
+      });
+      sheet.querySelectorAll('[data-rp-plan]').forEach(function (i) {
+        if (document.activeElement !== i)
+          i.value = fmtP(plan[i.dataset.rpPlan]);
+      });
+      var m = planMetrics({ side: plan.side, entry: plan.entry,
+        stop: plan.stop, target: plan.target, qty: replay.qty });
+      $('ppReplayPlanMetrics').innerHTML = !m
+        ? 'Preencha entrada, stop e alvo.'
+        : !m.valid
+          ? '⚠ Ordem dos preços não fecha para ' + plan.side + '.'
+          : 'Risco <b>R$ ' + fmtP(m.riskBRL) + '</b> · alvo <b>' +
+            m.r.toFixed(2).replace('.', ',') + 'R</b> · ganho ' +
+            'potencial R$ ' + fmtP(m.rewardBRL) + ' (' + replay.qty +
+            ' papéis)';
+    };
+    sheet.querySelectorAll('[data-rp-side]').forEach(function (b) {
+      b.onclick = function () {
+        plan.side = b.dataset.rpSide;
+        if (plan.side === 'venda' && plan.stop < plan.entry) {
+          var s = plan.stop; plan.stop = plan.target; plan.target = s;
+        }
+        if (plan.side === 'compra' && plan.stop > plan.entry) {
+          var s2 = plan.stop; plan.stop = plan.target; plan.target = s2;
+        }
+        renderReplayPaperLines(); sync();
+      };
+    });
+    sheet.querySelectorAll('[data-rp-plan]').forEach(function (i) {
+      i.addEventListener('input', function () {
+        var v = parseFloat(String(i.value).replace(/\./g, '')
+          .replace(',', '.'));
+        if (isFinite(v) && v > 0) {
+          plan[i.dataset.rpPlan] = Math.round(v * 100) / 100;
+          renderReplayPaperLines(); sync();
+        }
+      });
+    });
+    replay.syncPlanForm = sync;
+    sync();
+    $('ppReplayPlanForm').onsubmit = function (e) {
+      e.preventDefault();
+      ReplayCore.placeAction(replay.session, { kind: 'levels',
+        stop: plan.stop, target: plan.target,
+        t: replayCursorBar() ? replayCursorBar().t : null });
+      closeSheet();
+      replay.notice = 'Plano aplicado: stop R$ ' + fmtP(plan.stop) +
+        ', alvo R$ ' + fmtP(plan.target) + ' (paper do replay).';
+      renderReplayBar();
+      renderReplayPaperLines();
+    };
+    $('ppReplayPlanLimit').onclick = function () {
+      ReplayCore.placeAction(replay.session, { kind: 'levels',
+        stop: plan.stop, target: plan.target,
+        t: replayCursorBar() ? replayCursorBar().t : null });
+      closeSheet();
+      replayPlaceOrder(plan.side === 'venda' ? -1 : 1, 'limit');
+    };
+  }
+  function renderReplayPaperLines() {
+    if (!replay || typeof geom === 'undefined' || !geom) {
+      replayPaperLayer.innerHTML = '';
+      return;
+    }
+    var pos = replay.session.paper.position;
+    var plan = replay.plan;
+    var lines = [];
+    if (pos) {
+      lines.push(['entry', 'Paper ' + (pos.side > 0 ? 'comprado ' :
+        'vendido ') + pos.qty + ' · médio', pos.avg, '#38BDF8']);
+      if (pos.stop) lines.push(['stop', 'Stop paper', pos.stop,
+        '#FF3B5C']);
+      if (pos.target) lines.push(['target', 'Alvo paper', pos.target,
+        '#16C784']);
+    } else if (plan) {
+      lines.push(['entry', 'Entrada limite', plan.entry, '#38BDF8']);
+      lines.push(['stop', 'Stop', plan.stop, '#FF3B5C']);
+      lines.push(['target', 'Alvo', plan.target, '#16C784']);
+    }
+    replayPaperLayer.innerHTML = lines.map(function (cfg, i) {
+      var yRaw = geom.Y(cfg[2]);
+      var y = Math.max(22, Math.min(geom.priceH - 22, yRaw));
+      var off = yRaw < 22 ? '↑ ' : yRaw > geom.priceH - 22 ? '↓ ' : '';
+      return '<div class="pp-plan-line" style="top:' + Math.round(y) +
+        'px;--pp-c:' + cfg[3] + '">' +
+        '<span class="pp-plan-tag">' + off + cfg[1] + ' R$ ' +
+        fmtP(cfg[2]) + '</span>' +
+        (plan && !pos || cfg[0] !== 'entry'
+          ? '<button type="button" class="pp-plan-handle" style="right:' +
+            (2 + i * 48) + 'px" data-rp-handle="' + cfg[0] +
+            '" aria-label="Arrastar ' + cfg[1] +
+            '" title="Arraste para ajustar">⠿</button>' : '') +
+        '</div>';
+    }).join('');
+    replayPaperLayer.querySelectorAll('[data-rp-handle]')
+      .forEach(function (h) {
+        h.addEventListener('pointerdown', function (e) {
+          e.preventDefault(); e.stopPropagation();
+          var key = h.dataset.rpHandle;
+          var move = function (ev) {
+            var r = wrap.getBoundingClientRect();
+            var price = geom.priceAt(ev.clientY - r.top);
+            if (!(price > 0)) return;
+            price = Math.round(price * 100) / 100;
+            if (!replay.plan) {
+              var p = replay.session.paper.position;
+              replay.plan = { side: p && p.side < 0 ? 'venda' : 'compra',
+                entry: p ? p.avg : price,
+                stop: p && p.stop ? p.stop : price,
+                target: p && p.target ? p.target : price };
+            }
+            replay.plan[key] = price;
+            renderReplayPaperLines();
+            if (replay.syncPlanForm) replay.syncPlanForm();
+          };
+          var up = function () {
+            document.removeEventListener('pointermove', move);
+            document.removeEventListener('pointerup', up);
+            if (replay.plan) {
+              ReplayCore.placeAction(replay.session, {
+                kind: 'levels', stop: replay.plan.stop,
+                target: replay.plan.target,
+                t: replayCursorBar() ? replayCursorBar().t : null });
+              replay.notice = 'Stop/alvo do paper ajustados: stop R$ ' +
+                fmtP(replay.plan.stop) + ', alvo R$ ' +
+                fmtP(replay.plan.target) + '.';
+              renderReplayBar();
+            }
+          };
+          document.addEventListener('pointermove', move);
+          document.addEventListener('pointerup', up);
+        });
+      });
+  }
+  function openReplayJournal() {
+    if (!replay) return;
+    var sum = ReplayCore.summary(replay.session, replay.fullBars);
+    var rows = replay.session.paper.journal.slice().reverse()
+      .map(function (j) {
+        return '<div class="pp-alert-row"><div class="pp-alert-main">' +
+          '<b>' + esc(j.kind) + '</b>' +
+          (j.side ? ' ' + esc(j.side) + ' ' + (j.qty || '') : '') +
+          (j.price != null ? ' a R$ ' + fmtP(j.price) : '') +
+          '<span class="pp-alert-state">' +
+          (j.t ? fmtBarTime(j.t, replay.tf) + ' · ' : '') +
+          esc(j.rule || '') +
+          (j.cost ? ' · custo R$ ' + fmtP(j.cost) : '') +
+          (j.realized ? ' · resultado R$ ' + fmtP(j.realized) : '') +
+          '</span>' +
+          (j.note ? '<span class="pp-alert-note">' + esc(j.note) +
+            '</span>' : '') + '</div></div>';
+      }).join('');
+    openSheet('Diário paper do replay',
+      '<p class="pp-note">Conta paper separada · capital inicial R$ ' +
+      fmtP(replay.cfg.capital) + ' · custo ' +
+      String(replay.cfg.costPct).replace('.', ',') +
+      '% por lado · fonte Yahoo (histórico real) · ' +
+      (sum.exploratory
+        ? '<b>sessão exploratória — não vale como teste limpo</b>'
+        : 'teste limpo (sem seek para frente)') + '.</p>' +
+      '<div class="pp-plan-metrics">Patrimônio <b>R$ ' +
+      fmtP(sum.equity) + '</b> (' + (sum.returnPct >= 0 ? '+' : '') +
+      fmtP(sum.returnPct) + '%) · realizado R$ ' + fmtP(sum.realized) +
+      ' · aberto R$ ' + fmtP(sum.open) + ' · caixa R$ ' +
+      fmtP(sum.cash) + ' · ' + sum.trades + ' fechamento(s)' +
+      (sum.winRate != null ? ' · acerto ' +
+        Math.round(sum.winRate * 100) + '%' : '') + '</div>' +
+      (rows || '<p class="pp-empty">Nenhuma ordem ainda nesta ' +
+        'sessão.</p>'));
+  }
+  function renderReplayBar() {
+    if (!replay) { replayBar.hidden = true; replaySeal.hidden = true;
+      return; }
+    var s = replay.session, prog = replayProgress();
+    var bar = replayCursorBar();
+    var sum = ReplayCore.summary(s, replay.fullBars);
+    var pos = s.paper.position;
+    replaySeal.hidden = false;
+    replaySeal.innerHTML = '⏪ REPLAY · dados históricos · sem ordem ' +
+      'real' + (s.exploratory ? ' · <b>exploratória</b>' : '');
+    replayBar.hidden = false;
+    replayBar.innerHTML =
+      '<div class="pp-rp-row pp-rp-main">' +
+      '<span class="pp-rp-clock" title="Relógio simulado: candle do ' +
+      'cursor">⏪ ' + (bar ? fmtBarTime(bar.t, replay.tf) : '—') +
+      '</span>' +
+      '<span class="pp-rp-prog">' + prog.done + ' de ' + prog.total +
+      ' candles</span>' +
+      '<button type="button" data-rp="back10" aria-label="Voltar 10 ' +
+      'candles" title="Voltar 10 candles (Shift+←)">−10</button>' +
+      '<button type="button" data-rp="back1" aria-label="Voltar 1 ' +
+      'candle" title="Voltar 1 candle (←)">⏮</button>' +
+      '<button type="button" data-rp="play" class="pp-rp-play" ' +
+      'aria-label="' + (replay.playing ? 'Pausar' : 'Reproduzir') +
+      '" title="Play/pause (Espaço)">' +
+      (replay.playing ? '❚❚' : '▶') + '</button>' +
+      '<button type="button" data-rp="fwd1" aria-label="Avançar 1 ' +
+      'candle" title="Avançar 1 candle (→)">⏭</button>' +
+      '<button type="button" data-rp="fwd10" aria-label="Avançar 10 ' +
+      'candles" title="Avançar 10 candles (Shift+→)">+10</button>' +
+      '<select data-rp="speed" aria-label="Velocidade em candles por ' +
+      'segundo" title="Velocidade ([ e ])">' +
+      [0.25, 0.5, 1, 2, 4, 8].map(function (v) {
+        return '<option value="' + v + '"' +
+          (v === replay.speed ? ' selected' : '') + '>' +
+          String(v).replace('.', ',') + ' candle/s</option>';
+      }).join('') + '</select>' +
+      '<input type="range" data-rp="seek" min="0" max="' + prog.total +
+      '" step="1" value="' + prog.done + '" aria-label="Progresso do ' +
+      'replay (avançar por aqui marca sessão exploratória)">' +
+      '<input type="date" data-rp="date" aria-label="Ir para data ' +
+      '(avançar marca sessão exploratória)" title="Ir para data">' +
+      '<button type="button" data-rp="restart" title="Reiniciar ' +
+      'sessão (zera o paper, mantém a configuração)">↺ Reiniciar' +
+      '</button>' +
+      '<button type="button" data-rp="exit" class="pp-rp-exit" ' +
+      'title="Sair do replay e restaurar a tela (Esc)">✕ Sair</button>' +
+      '</div>' +
+      '<div class="pp-rp-row pp-rp-paper">' +
+      '<span class="pp-rp-acct" title="Conta paper separada do ' +
+      'replay">Paper R$ ' + fmtP(sum.equity) + ' (' +
+      (sum.returnPct >= 0 ? '+' : '') + fmtP(sum.returnPct) + '%)' +
+      (pos ? ' · ' + (pos.side > 0 ? 'comprado ' : 'vendido ') +
+        pos.qty + ' a R$ ' + fmtP(pos.avg) + ' · aberto R$ ' +
+        fmtP(sum.open) : ' · sem posição') +
+      (s.paper.pending.length
+        ? ' · ' + s.paper.pending.length + ' pendente(s)' : '') +
+      '</span>' +
+      '<label class="pp-rp-qty">Qtd <input type="number" data-rp="qty" ' +
+      'min="1" step="100" value="' + replay.qty +
+      '" aria-label="Quantidade paper"></label>' +
+      '<button type="button" data-rp="buy" class="pp-rp-buy">Comprar' +
+      '</button>' +
+      '<button type="button" data-rp="sell" class="pp-rp-sell">Vender' +
+      '</button>' +
+      '<button type="button" data-rp="plan">🎯 Plano</button>' +
+      '<button type="button" data-rp="zero">Zerar</button>' +
+      '<button type="button" data-rp="cancel">Cancelar ordens</button>' +
+      '<button type="button" data-rp="journal">Diário</button>' +
+      (s.exploratory
+        ? '<span class="pp-rp-exploratory">exploratória</span>' : '') +
+      '</div>' +
+      (replay.notice
+        ? '<div class="pp-rp-notice" role="status">' +
+          esc(replay.notice) + '</div>' : '');
+    var on = function (name, ev, fn) {
+      var el = replayBar.querySelector('[data-rp="' + name + '"]');
+      if (el) el.addEventListener(ev, fn);
+    };
+    on('play', 'click', function () {
+      setReplayPlaying(!replay.playing);
+    });
+    on('back1', 'click', function () { stepReplay(-1); });
+    on('back10', 'click', function () { stepReplay(-10); });
+    on('fwd1', 'click', function () { stepReplay(1); });
+    on('fwd10', 'click', function () { stepReplay(10); });
+    on('speed', 'change', function (e) {
+      replay.speed = parseFloat(e.target.value) || 1;
+      ppSet('replay-velocidade', replay.speed);
+      if (replay.playing) setReplayPlaying(true);
+      else renderReplayBar();
+    });
+    on('seek', 'change', function (e) {
+      var done = parseInt(e.target.value, 10) || 0;
+      var target = replay.cfg.startIdx + done - 1;
+      stepReplay(target - replay.session.cursor, { seek: true });
+    });
+    on('date', 'change', function (e) {
+      if (!e.target.value) return;
+      var ts = fromLocalInput(e.target.value + 'T10:00');
+      var idx = ReplayCore.lastIndexAtOrBefore(replay.fullBars,
+        ts + 86399);
+      if (idx < replay.cfg.startIdx - 1) {
+        replay.notice = 'Data anterior ao início da sessão (' +
+          fmtBarTime(replay.fullBars[replay.cfg.startIdx].t,
+            replay.tf) + ').';
+        renderReplayBar();
+        return;
+      }
+      idx = Math.min(idx, replay.cfg.endIdx);
+      stepReplay(idx - replay.session.cursor, { seek: true });
+    });
+    on('restart', 'click', restartReplay);
+    on('exit', 'click', exitReplay);
+    on('qty', 'change', function (e) {
+      replay.qty = Math.max(1, parseInt(e.target.value, 10) || 100);
+      ppSet('replay-qty', replay.qty);
+      renderReplayBar();
+    });
+    on('buy', 'click', function () { replayPlaceOrder(1, 'market'); });
+    on('sell', 'click', function () { replayPlaceOrder(-1, 'market'); });
+    on('plan', 'click', openReplayPlanForm);
+    on('zero', 'click', replayZero);
+    on('cancel', 'click', function () {
+      ReplayCore.placeAction(replay.session, { kind: 'cancel',
+        t: replayCursorBar() ? replayCursorBar().t : null });
+      replay.notice = 'Ordens pendentes do replay canceladas.';
+      renderReplayBar();
+    });
+    on('journal', 'click', openReplayJournal);
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!replay) return;
+    var tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA')
+      return;
+    if (!sheet.hidden) return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      setReplayPlaying(!replay.playing);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault(); stepReplay(e.shiftKey ? 10 : 1);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault(); stepReplay(e.shiftKey ? -10 : -1);
+    } else if (e.key === '[' || e.key === ']') {
+      var speeds = [0.25, 0.5, 1, 2, 4, 8];
+      var i = speeds.indexOf(replay.speed);
+      i = Math.max(0, Math.min(speeds.length - 1,
+        i + (e.key === ']' ? 1 : -1)));
+      replay.speed = speeds[i];
+      ppSet('replay-velocidade', replay.speed);
+      if (replay.playing) setReplayPlaying(true);
+      else renderReplayBar();
+    } else if (e.key === 'Escape') {
+      exitReplay();
+    }
+  });
+
+  /* bloqueios anti-futuro durante o replay */
+  if (typeof refreshLive === 'function') {
+    var origRefreshLive = refreshLive;
+    refreshLive = function (reason) {
+      if (replay) return Promise.resolve();
+      return origRefreshLive(reason);
+    };
+  }
+  if (typeof applyTf === 'function') {
+    var origApplyTf = applyTf;
+    applyTf = function (tf) {
+      if (replay) { switchReplayTf(tf); return; }
+      return origApplyTf(tf);
+    };
+  }
+  if (typeof drawPositionLines === 'function') {
+    var origDrawPosLines = drawPositionLines;
+    drawPositionLines = function () {
+      if (replay) return; /* posição real fora do replay */
+      return origDrawPosLines();
+    };
+  }
+  if (typeof positionPriceLevels === 'function') {
+    var origPosLevels = positionPriceLevels;
+    positionPriceLevels = function () {
+      return replay ? [] : origPosLevels();
+    };
+  }
+  if (typeof saveDrawings === 'function') {
+    var origSaveDrawings = saveDrawings;
+    saveDrawings = function () {
+      if (replay) return; /* não grava a lista filtrada por cima */
+      return origSaveDrawings();
+    };
+  }
+  if (typeof warrenBarsForTf === 'function') {
+    var origWarrenBars = warrenBarsForTf;
+    warrenBarsForTf = function (tf) {
+      if (!replay) return origWarrenBars(tf);
+      var instant = ReplayCore.cursorInstant(replay.tf,
+        replay.fullBars, replay.session.cursor);
+      if (tf === '1wk')
+        return ReplayCore.weeklyUntil(fullSeries(replay.ticker, '1d'),
+          instant);
+      var bars = tf === replay.tf ? replay.fullBars
+        : fullSeries(replay.ticker, tf);
+      var idx = ReplayCore.indexAtInstant(tf, bars, instant);
+      return idx < 0 ? [] : bars.slice(0, idx + 1);
+    };
+  }
+  if (typeof fundLoad === 'function') {
+    var origFundLoad = fundLoad;
+    fundLoad = function (ticker, price) {
+      if (replay) {
+        return Promise.resolve({ ticker: ticker, rec: null, news: [],
+          newsError: 'Fundamentos e manchetes pausados no replay ' +
+            '(são informação do presente, vazaria o futuro).',
+          sem: { cor: 'cinza', motivos: ['replay: fundamentos ' +
+            'pausados para não vazar o futuro'] } });
+      }
+      return origFundLoad(ticker, price);
+    };
+  }
+  /* trocar de papel no replay: confirmação clara, sem misturar */
+  var origSelectForReplay = selectTicker;
+  selectTicker = function (ticker, keepTf) {
+    var t = String(ticker || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (replay && t && t !== replay.ticker) {
+      if (!replay.confirmTicker || replay.confirmTicker !== t) {
+        replay.confirmTicker = t;
+        replay.notice = 'Trocar para ' + t + ' encerra o replay de ' +
+          replay.ticker + ' (paper da sessão é descartado). Toque ' +
+          'de novo em ' + t + ' para confirmar.';
+        renderReplayBar();
+        toast(replay.notice);
+        return Promise.resolve();
+      }
+      exitReplay();
+    }
+    return origSelectForReplay(ticker, keepTf);
+  };
+  /* redraw mantém linhas do paper do replay e selo */
+  if (typeof draw === 'function') {
+    var origDrawReplay = draw;
+    draw = function () {
+      origDrawReplay();
+      if (replay) renderReplayPaperLines();
+    };
+  }
+
+
+
+  if (typeof checkArmedSignals === 'function') {
+    var origCheckArmed = checkArmedSignals;
+    checkArmedSignals = function () {
+      if (replay) return; /* execução paper armada pausada no replay */
+      return origCheckArmed();
+    };
+  }
+  if (typeof updateStatus === 'function') {
+    var origUpdateStatusReplay = updateStatus;
+    updateStatus = function () {
+      if (replay) { updateReplayQuote(); renderFreshness(); return; }
+      return origUpdateStatusReplay();
+    };
   }
 
   /* API para auditoria/teste (disparo rotulado como teste) */
@@ -1267,6 +2579,28 @@
   api.openAlertForm = openAlertForm;
   api.openAlertCentral = openAlertCentral;
   api.newPlan = newPlan;
+  api.openReplayConfig = openReplayConfig;
+  api.startReplay = startReplay;
+  api.stepReplay = stepReplay;
+  api.exitReplay = exitReplay;
+  api.restartReplay = restartReplay;
+  api.replayState = function () {
+    if (!replay) return null;
+    var prog = replayProgress();
+    return { ticker: replay.ticker, tf: replay.tf,
+      cursor: replay.session.cursor, startIdx: replay.cfg.startIdx,
+      endIdx: replay.cfg.endIdx, done: prog.done, total: prog.total,
+      playing: replay.playing, speed: replay.speed,
+      exploratory: replay.session.exploratory, ended: replay.ended,
+      barsVisible: state.bars.length,
+      lastVisibleT: state.bars.length
+        ? state.bars[state.bars.length - 1].t : null,
+      cursorT: replayCursorBar() ? replayCursorBar().t : null,
+      position: replay.session.paper.position,
+      pending: replay.session.paper.pending.length,
+      journal: replay.session.paper.journal.length,
+      summary: ReplayCore.summary(replay.session, replay.fullBars) };
+  };
   api.state = function () {
     return { linked: linked, divergence: divergence,
       workspace: currentWs, alerts: alerts.length, plans: plans.length,

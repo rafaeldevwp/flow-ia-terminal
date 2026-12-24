@@ -187,3 +187,90 @@ body.proto-profit #wsLayoutBtn,body.proto-profit #delayBadge{
 @media(max-width:900px){
   body.proto-profit .ws-spacer{display:none}
 }
+
+/* ===== REPLAY de swing ===== */
+#ppReplaySeal{position:absolute;left:8px;top:8px;z-index:9;
+  padding:4px 10px;border:1px solid #F59E0B;border-radius:999px;
+  background:#2A1D05E6;color:#FDE68A;font:800 11px Inter,sans-serif;
+  white-space:nowrap;pointer-events:none}
+#ppReplaySeal[hidden]{display:none}
+#ppReplayPaperLayer{position:absolute;inset:0;z-index:7;
+  pointer-events:none;overflow:hidden}
+.pp-quote-replay{margin-left:6px;padding:1px 7px;border:1px solid
+  #F59E0B88;border-radius:999px;color:#FCD34D;
+  font:800 10px Inter,sans-serif;vertical-align:middle}
+#ppReplayBar{flex:0 0 auto;border-top:1px solid #F59E0B66;
+  background:#171106;padding:6px 8px;display:flex;flex-direction:column;
+  gap:6px}
+#ppReplayBar[hidden]{display:none}
+.pp-rp-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pp-rp-row button{min-height:40px;min-width:44px;padding:0 10px;
+  border:1px solid var(--line);border-radius:10px;background:var(--panel2);
+  color:var(--txt);font:700 12.5px Inter,sans-serif;cursor:pointer}
+.pp-rp-row button.pp-rp-play{background:#14532D;border-color:#16C784;
+  color:#DCFCE7;min-width:52px;font-size:15px}
+.pp-rp-row button.pp-rp-buy{background:#052E16;border-color:#16C784;
+  color:#86EFAC}
+.pp-rp-row button.pp-rp-sell{background:#3B0A14;border-color:#FF3B5C;
+  color:#FDA4AF}
+.pp-rp-row button.pp-rp-exit{border-color:#F59E0B88;color:#FDE68A}
+.pp-rp-clock{font:800 13px 'JetBrains Mono',monospace;color:#FDE68A;
+  white-space:nowrap;font-variant-numeric:tabular-nums}
+.pp-rp-prog{color:var(--mut);font:700 11.5px Inter,sans-serif;
+  white-space:nowrap}
+.pp-rp-row select,.pp-rp-row input[type="date"]{min-height:40px;
+  border:1px solid var(--line);border-radius:10px;background:var(--panel2);
+  color:var(--txt);font:600 12px Inter,sans-serif;padding:0 6px}
+.pp-rp-row input[type="range"]{flex:1 1 140px;min-width:100px;
+  min-height:40px;accent-color:#F59E0B}
+.pp-rp-acct{font:700 12.5px Inter,sans-serif;color:var(--txt);
+  font-variant-numeric:tabular-nums}
+.pp-rp-qty{display:inline-flex;align-items:center;gap:5px;color:var(--mut);
+  font:700 11.5px Inter,sans-serif}
+.pp-rp-qty input{width:76px;min-height:40px;border:1px solid var(--line);
+  border-radius:10px;background:var(--panel2);color:var(--txt);
+  font:600 13px Inter,sans-serif;padding:0 8px;box-sizing:border-box}
+.pp-rp-exploratory{padding:2px 9px;border:1px solid #F59E0B;
+  border-radius:999px;color:#FDE68A;font:800 11px Inter,sans-serif}
+.pp-rp-notice{color:#FDE68A;font-size:12.5px;line-height:1.45}
+/* durante o replay: presente não vaza */
+body.pp-replaying #replayBtn,body.pp-replaying #replayPlay,
+body.pp-replaying #replayStep,body.pp-replaying .replay-info,
+body.pp-replaying #countdown,body.pp-replaying #candleClock,
+body.pp-replaying #candleClockTag{display:none!important}
+body.pp-replaying #rpRadar,body.pp-replaying #rpNoticias,
+body.pp-replaying #rpPosicoes,body.pp-replaying #watchlist{
+  opacity:.42;pointer-events:none}
+body.pp-replaying #ppReplayBtn{background:#2A1D05;border-color:#F59E0B;
+  color:#FDE68A}
+@media(min-width:901px) and (max-width:1440px){
+  #ppReplayBtn .btn-txt{display:none}
+}
+@media(max-width:900px){
+  #ppReplayBtn{display:none!important}
+  .pp-rp-row input[type="range"]{flex:1 1 100%;order:20}
+  .pp-rp-clock{font-size:12px}
+  #ppReplaySeal{max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+}
+
+/* replay compacto: gráfico continua mandando */
+body.pp-replaying #rangeBar{display:none!important}
+@media(min-width:901px){
+  #ppReplayBar{flex-direction:row;flex-wrap:wrap;align-items:center}
+  .pp-rp-row{display:contents}
+  .pp-rp-notice{flex:1 1 100%}
+  .pp-rp-row input[type="range"]{flex:1 1 160px}
+}
+@media(max-width:900px){
+  #ppReplayBar{padding:4px 6px;gap:4px}
+  .pp-rp-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;
+    padding-bottom:2px}
+  .pp-rp-row::-webkit-scrollbar{display:none}
+  .pp-rp-row>*{flex:0 0 auto}
+  .pp-rp-row input[type="range"]{flex:0 0 150px;order:0}
+  .pp-rp-notice{font-size:11.5px;max-height:30px;overflow:auto}
+}
+@media(max-width:900px){
+  .pp-rp-acct{max-width:44vw;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap}
+}
