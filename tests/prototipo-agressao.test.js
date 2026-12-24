@@ -314,3 +314,73 @@ test('B3: URL direta da tabela Tick by tick', () => {
   assert.match(js, /tickercsv\/<dd-mm-yyyy>/,
     'padrão do CSV documentado no código');
 });
+
+test('B3: layout real NEGOCIOSAVISTA_RV (preço 3 casas, leilão)', () => {
+  const core = loadB3();
+  /* fixture SINTÉTICA no layout exato do arquivo real de
+     22/12/2026: cabeçalho com TipoDoCanal, preço 31,570,
+     quantidade com milhar e print do leilão às 18h05 */
+  const head = B3_HEADER + ';TipoDoCanal';
+  const line = (price, qty, time, buyer, seller) =>
+    ['2026-12-22', 'UGPA3', 0, price, qty, time, '1', '1',
+      '2026-12-22', buyer, seller, '2'].join(';');
+  const text = [head,
+    line('31,570', '1.000', '100000004', '90', '90'),
+    line('31,600', '2.000', '100100000', '10', '20'),
+    line('31,570', '3.000', '100200000', '30', '20'),
+    line('31,570', '2.500.000', '165845601', '127', '127'),
+    line('32,280', '571.500', '180544910', '85', '238')
+  ].join('\n');
+  const r = core.parseText(text, 'UGPA3');
+  assert.equal(r.firstPrice, 31.57, '31,570 é preço, não milhar');
+  assert.equal(r.buyQty, 2000);
+  assert.equal(r.sellQty, 3000);
+  assert.equal(r.auctionQty, 571500, 'leilão contado à parte');
+  assert.equal(r.directQty, 2501000, 'direto contado à parte');
+  assert.equal(r.auctionTrades, 1);
+  assert.equal(r.lastPrice, 32.28, 'fechamento do leilão mantido');
+  assert.ok(r.saldoFin < 0, 'leilão não distorce o saldo');
+  assert.ok(r.zones.every(z => z.price < 32),
+    'zona do leilão fora das zonas de agressão');
+  assert.equal(core.parseNumber('31,570', true), 31.57);
+  assert.equal(core.parseNumber('571.500'), 571500);
+});
+
+test('B3: zonas não fundem o pregão inteiro', () => {
+  const core = loadB3();
+  const lines = [B3_HEADER];
+  /* sobe de 40,00 a 41,00 em degraus: cada nível vizinho está
+     dentro da faixa, mas a zona tem largura máxima */
+  for (let i = 0; i <= 50; i++) {
+    const price = (40 + i * 0.02).toFixed(2).replace('.', ',');
+    lines.push(b3Line('PETR4', price, 1000,
+      '10' + String(i).padStart(2, '0') + '00000', '10', '20'));
+  }
+  const r = core.parseText(lines.join('\n'), 'PETR4');
+  assert.ok(r.zones.length > 2, 'várias zonas, não uma só');
+  assert.ok(r.zones.every(z => z.hi - z.lo <= 41 * 0.0025 + 0.021),
+    'largura da zona limitada a ~0,25%');
+});
+
+test('B3: zip grande lido em fluxo pelo parseFile', async () => {
+  const core = loadB3();
+  const { deflateRawSync } = await import('node:zlib');
+  const name = Buffer.from('22-12-2026_NEGOCIOSAVISTA_RV.txt');
+  const data = Buffer.from([B3_HEADER,
+    b3Line('UGPA3', 31.57, 1000, '100000000', '10', '20'),
+    b3Line('UGPA3', 31.60, 2000, '100100000', '10', '20')
+  ].join('\n'), 'latin1');
+  const comp = deflateRawSync(data);
+  const head = Buffer.alloc(30);
+  head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(8, 8);
+  head.writeUInt32LE(comp.length, 18);
+  head.writeUInt32LE(data.length, 22);
+  head.writeUInt16LE(name.length, 26);
+  const zip = Buffer.concat([head, name, comp]);
+  const file = new Blob([zip]);
+  Object.defineProperty(file, 'name',
+    { value: '22-12-2026_NEGOCIOSAVISTA_RV.zip' });
+  const r = await core.parseFile(file, 'UGPA3');
+  assert.equal(r.trades, 2, 'zip via fluxo, sem montar tudo');
+  assert.equal(r.buyQty, 2000);
+});

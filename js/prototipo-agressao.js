@@ -193,7 +193,7 @@ const B3Core = (() => {
   const norm = s => String(s || '').trim().toLowerCase()
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]/g, '');
-  function parseNumber(s) {
+  function parseNumber(s, isPrice) {
     if (s == null) return NaN;
     let t = String(s).trim().replace(/\s/g, '');
     if (!t) return NaN;
@@ -202,11 +202,13 @@ const B3Core = (() => {
       if (t.lastIndexOf(',') > t.lastIndexOf('.'))
         t = t.replace(/\./g, '').replace(',', '.');
       else t = t.replace(/,/g, '');
-    } else if (/^\d{1,3}(,\d{3})+$/.test(t))
-      t = t.replace(/,/g, ''); /* milhar en-US: 1,000 = 1000 */
+    } else if (isPrice) {
+      /* preço B3 vem com 3 casas: 31,570 = 31.57 (não é milhar);
+         em inglês, 40.10 já é decimal com ponto */
+      if (t.includes(',')) t = t.replace(',', '.');
+    } else if (/^\d{1,3}([.,]\d{3})+$/.test(t))
+      t = t.replace(/[.,]/g, ''); /* quantidade: 2.000 ou 2,000 */
     else if (t.includes(',')) t = t.replace(',', '.');
-    else if (/^\d{1,3}(\.\d{3})+$/.test(t))
-      t = t.replace(/\./g, ''); /* milhar pt-BR: 2.000 = 2000 */
     return Number(t);
   }
   function detectSep(headerLine) {
@@ -251,6 +253,8 @@ const B3Core = (() => {
     const agg = {
       ticker: want, date: null, trades: 0, skipped: 0,
       buyQty: 0, sellQty: 0, unknownQty: 0, finVol: 0,
+      auctionTrades: 0, auctionQty: 0,
+      directTrades: 0, directQty: 0,
       saldoFin: 0, firstPrice: null, lastPrice: null,
       high: null, low: null,
       levels: new Map(), buckets: new Map(), brokers: new Map(),
@@ -276,11 +280,27 @@ const B3Core = (() => {
       if (tick !== want) { agg.skipped++; return; }
       if (m.action != null && String(f[m.action]).trim() === '2')
         return; /* negócio excluído */
-      const price = parseNumber(f[m.price]);
+      const price = parseNumber(f[m.price], true);
       const qty = parseNumber(f[m.qty]);
       if (!(price > 0) || !(qty > 0)) return;
       if (!agg.date && m.date != null) agg.date = fmtDate(f[m.date]);
       const secs = m.time != null ? parseTime(f[m.time]) : null;
+      /* leilão de fechamento (print único ~18h05, preço único):
+         tick rule não vale ali — conta no volume/corretora, mas
+         fica fora do saldo estimado, das zonas e dos buckets */
+      const buyerCode = m.buyer != null ?
+        String(f[m.buyer] || '').trim() : '';
+      const sellerCode = m.seller != null ?
+        String(f[m.seller] || '').trim() : '';
+      /* negócio direto (mesma corretora dos dois lados): não há
+         agressor — fora do saldo estimado e das zonas */
+      const direct = !!buyerCode && buyerCode === sellerCode;
+      if (direct) { agg.directTrades++; agg.directQty += qty; }
+      const auction = direct ||
+        (secs != null && secs >= 18 * 3600);
+      if (!direct && secs != null && secs >= 18 * 3600) {
+        agg.auctionTrades++; agg.auctionQty += qty;
+      }
       /* tick rule: lado estimado do agressor */
       let side = null;
       if (agg._prevPrice != null) {
@@ -296,12 +316,21 @@ const B3Core = (() => {
       agg.lastPrice = price;
       agg.high = agg.high == null ? price : Math.max(agg.high, price);
       agg.low = agg.low == null ? price : Math.min(agg.low, price);
-      if (side === 'compra') { agg.buyQty += qty; agg.saldoFin += fin; }
-      else if (side === 'venda') {
+      if (auction) { /* sem lado estimado no leilão */ }
+      else if (side === 'compra') {
+        agg.buyQty += qty; agg.saldoFin += fin;
+      } else if (side === 'venda') {
         agg.sellQty += qty; agg.saldoFin -= fin;
       } else agg.unknownQty += qty;
-      const signed = side === 'compra' ? fin :
+      const signed = auction ? 0 : side === 'compra' ? fin :
         side === 'venda' ? -fin : 0;
+      if (auction) {
+        const bA = m.buyer != null ? String(f[m.buyer] || '').trim() : '';
+        const sA = m.seller != null ? String(f[m.seller] || '').trim() : '';
+        if (bA) agg.brokers.set(bA, (agg.brokers.get(bA) || 0) + qty);
+        if (sA) agg.brokers.set(sA, (agg.brokers.get(sA) || 0) - qty);
+        return;
+      }
       const lvlKey = Math.round(price * 100);
       let lv = agg.levels.get(lvlKey);
       if (!lv) {
@@ -356,8 +385,10 @@ const B3Core = (() => {
     const zones = [];
     for (const lv of levels) {
       const band = Math.max(0.02, lv.price * 0.0012);
+      const maxWidth = Math.max(0.05, lv.price * 0.0025);
       const z = zones[zones.length - 1];
-      if (z && lv.price - z.hi <= band) {
+      if (z && lv.price - z.hi <= band &&
+          lv.price - z.lo <= maxWidth) {
         z.hi = lv.price; z.buyFin += lv.buyFin;
         z.sellFin += lv.sellFin; z.saldoFin += lv.saldoFin;
         z.finVol += lv.finVol; z.qty += lv.qty; z.trades += lv.trades;
@@ -421,6 +452,8 @@ const B3Core = (() => {
       ticker: agg.ticker, date: agg.date, trades: agg.trades,
       skipped: agg.skipped, buyQty: agg.buyQty, sellQty: agg.sellQty,
       unknownQty: agg.unknownQty,
+      auctionTrades: agg.auctionTrades, auctionQty: agg.auctionQty,
+      directTrades: agg.directTrades, directQty: agg.directQty,
       saldoQty: agg.buyQty - agg.sellQty, saldoFin: agg.saldoFin,
       finVol: agg.finVol, firstPrice: agg.firstPrice,
       lastPrice: agg.lastPrice, high: agg.high, low: agg.low,
@@ -475,24 +508,65 @@ const B3Core = (() => {
     throw new Error('zip-metodo');
   }
 
+  async function zipEntry(file) {
+    try {
+      const head = await file.slice(0, Math.min(file.size, 1 << 20))
+        .arrayBuffer();
+      const view = new DataView(head);
+      const bytes = new Uint8Array(head);
+      let off = 0;
+      while (off + 30 <= bytes.length &&
+          view.getUint32(off, true) === 0x04034b50) {
+        const method = view.getUint16(off + 8, true);
+        const compSize = view.getUint32(off + 18, true);
+        const nameLen = view.getUint16(off + 26, true);
+        const extraLen = view.getUint16(off + 28, true);
+        const name = new TextDecoder().decode(
+          bytes.subarray(off + 30, off + 30 + nameLen));
+        const start = off + 30 + nameLen + extraLen;
+        if (/\.(txt|csv)$/i.test(name) && compSize > 0)
+          return { method, start, size: compSize, name };
+        if (!compSize) return null;
+        off = start + compSize;
+        if (off >= bytes.length) return null;
+      }
+    } catch (e) { /* cai no caminho antigo */ }
+    return null;
+  }
+
   /* leitura em fluxo, sem travar: processa em blocos e cede a tela */
   async function parseFile(file, ticker, onProgress) {
     if (/\.pdf$/i.test(file.name)) throw new Error('pdf');
-    let bytes = null;
+    let bytes = null, sourceStream = null, zipTotal = 0;
     if (/\.zip$/i.test(file.name)) {
       if (onProgress) onProgress(0.02, 'Abrindo o zip…');
-      bytes = await unzipFirstText(await file.arrayBuffer());
+      const entry = await zipEntry(file);
+      if (entry && file.slice && file.stream &&
+          (entry.method === 0 ||
+           (entry.method === 8 &&
+            typeof DecompressionStream !== 'undefined'))) {
+        /* fluxo: descomprime e lê em blocos, sem montar o .txt
+           inteiro (236 MB no arquivo real) na memória do celular */
+        const comp = file.slice(entry.start, entry.start + entry.size);
+        sourceStream = entry.method === 8
+          ? comp.stream().pipeThrough(
+              new DecompressionStream('deflate-raw'))
+          : comp.stream();
+        zipTotal = entry.size;
+      } else {
+        bytes = await unzipFirstText(await file.arrayBuffer());
+      }
     }
     const agg = createAggregator(ticker);
-    const total = bytes ? bytes.length : file.size;
+    const total = bytes ? bytes.length : (zipTotal || file.size);
     let done = 0, buffer = '', lines = 0;
     const decoder = new TextDecoder('iso-8859-1');
     const feed = async text => {
       buffer += text;
-      let idx;
-      while ((idx = buffer.indexOf('\n')) >= 0) {
-        agg.feedLine(buffer.slice(0, idx).replace(/\r$/, ''));
-        buffer = buffer.slice(idx + 1);
+      const parts = buffer.split('\n');
+      buffer = parts.pop();
+      for (const part of parts) {
+        agg.feedLine(part.replace(/\r$/, ''));
         if (++lines % 30000 === 0) {
           if (onProgress)
             onProgress(Math.min(0.99, done / Math.max(1, total)),
@@ -509,8 +583,8 @@ const B3Core = (() => {
         await feed(decoder.decode(bytes.subarray(i, done),
           { stream: true }));
       }
-    } else if (file.stream) {
-      const reader = file.stream().getReader();
+    } else if (sourceStream || file.stream) {
+      const reader = (sourceStream || file.stream()).getReader();
       for (;;) {
         const { done: eof, value } = await reader.read();
         if (eof) break;
@@ -659,6 +733,12 @@ function b3SummaryHtml(r) {
         ' (+' + fmt(r.topBuyer.saldo, 0) + ' ações) · ' +
         'mais vendedora: cód. ' + r.topSeller.code + ' (' +
         fmt(r.topSeller.saldo, 0) + ')<br>' : '') +
+    (r.directQty ? 'Negócios diretos fora do saldo: ' +
+      fmt(r.directQty, 0) + ' ações em ' +
+      fmt(r.directTrades, 0) + ' negócios.<br>' : '') +
+    (r.auctionQty ? 'Leilão de fechamento fora do saldo: ' +
+      fmt(r.auctionQty, 0) + ' ações em ' +
+      fmt(r.auctionTrades, 0) + ' negócios.<br>' : '') +
     '<span style="color:var(--mut)">Lado do agressor estimado ' +
     'pela tick rule — o arquivo da B3 não traz esse campo. ' +
     'Zonas ranqueadas por saldo financeiro × persistência.</span>';
