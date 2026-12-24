@@ -1,0 +1,229 @@
+/* FlowGraph — PROTÓTIPO workspace (separado da oficial v33).
+   Barra única fina, preço dominante, trilho direito de módulos,
+   coluna encaixada, gaveta de consulta, cabeçalho único 32px,
+   listas densas tabulares, cor só semântica. */
+:root{--ws-col:300px;--ws-rail:56px;--ws-top:44px}
+body.proto-workspace{padding:0!important;gap:0!important}
+.ws-hidden{display:none!important}
+.ws-spacer{flex:1 1 8px;min-width:4px}
+
+/* ---------- barra superior única ---------- */
+body.proto-workspace header#topbar{
+  min-height:var(--ws-top);height:var(--ws-top);padding:0 8px;gap:6px;
+  flex-wrap:nowrap;border-bottom:1px solid var(--line);border-radius:0}
+@media(min-width:901px) and (max-width:1440px){:root{--ws-top:40px}}
+#wsProtoBadge{flex:0 0 auto;font:800 11px Inter,sans-serif;letter-spacing:.06em;
+  color:#FDE68A;border:1px solid #F59E0B88;background:#3A2A08;
+  border-radius:999px;padding:4px 8px}
+body.proto-workspace .app-name{display:none}
+body.proto-workspace #addBtn{min-height:36px;padding:0 10px;font-size:12px}
+body.proto-workspace .top-center{flex:0 1 240px;min-width:0}
+body.proto-workspace .search{min-width:0}
+body.proto-workspace .search input{height:36px;font-size:13px}
+body.proto-workspace #clearSearch{width:36px;height:36px}
+/* preço: maior número da tela */
+body.proto-workspace #quote{margin-left:2px;padding:0 4px;min-height:0;
+  display:flex;align-items:baseline;gap:8px;background:transparent;border:0}
+body.proto-workspace #quote .qt{font:800 13px Inter,sans-serif;color:var(--mut)}
+body.proto-workspace #quote .qp{font:700 26px 'JetBrains Mono',monospace;
+  font-variant-numeric:tabular-nums;line-height:1}
+body.proto-workspace #quote .qc{font:700 13px 'JetBrains Mono',monospace;
+  font-variant-numeric:tabular-nums}
+body.proto-workspace #tfs{flex:0 0 auto;display:flex;gap:2px;padding:2px;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+body.proto-workspace #tfs::-webkit-scrollbar{display:none}
+body.proto-workspace .tfs button{min-width:44px;height:36px;font-size:12.5px;
+  padding:0 8px;border-radius:999px}
+body.proto-workspace #indTopBtn,body.proto-workspace #stratTopBtn,
+body.proto-workspace .ws-topbtn,body.proto-workspace #moreBtn,
+body.proto-workspace #helpBtn{
+  display:inline-flex!important;align-items:center;justify-content:center;gap:5px;
+  flex:0 0 auto;min-width:40px;min-height:36px;height:36px;padding:0 10px;
+  border:1px solid var(--line);border-radius:999px;background:transparent;
+  color:var(--txt);font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+body.proto-workspace #indTopBtn .btn-txt,
+body.proto-workspace #stratTopBtn .btn-txt,
+body.proto-workspace #moreBtn .btn-txt{display:none!important}
+@media(min-width:1600px){
+  body.proto-workspace #indTopBtn .btn-txt,
+  body.proto-workspace #stratTopBtn .btn-txt{display:inline!important}
+}
+body.proto-workspace #installBtn{display:none!important}
+#wsLayoutMenu{position:fixed;z-index:95;min-width:260px}
+
+/* barra do gráfico some: tudo subiu ou foi para o trilho/Mais */
+body.proto-workspace #chartHead{display:none!important}
+body.proto-workspace #main{gap:0;padding:0}
+body.proto-workspace #chartcol{border:0;border-radius:0}
+body.proto-workspace #fgLegendBar{min-height:32px}
+body.proto-workspace #rangeBar{min-height:36px}
+body.proto-workspace #rangeBar button{height:32px;min-height:32px}
+
+/* ---------- trilho direito de módulos ---------- */
+#wsRail{flex:0 0 var(--ws-rail);width:var(--ws-rail);display:flex;
+  flex-direction:column;align-items:stretch;gap:2px;padding:6px 3px;
+  background:var(--panel);border-left:1px solid var(--line);z-index:20}
+#wsRail button{display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:2px;min-height:52px;padding:5px 1px;border:0;
+  border-radius:10px;background:transparent;color:var(--mut);cursor:pointer}
+#wsRail button:hover{color:var(--txt);background:var(--panel2)}
+#wsRail button.on{color:var(--txt);background:#12325A;
+  box-shadow:inset 2px 0 0 var(--acc)}
+.ws-rail-ico{font-size:17px;line-height:1}
+.ws-rail-label{font:700 11px Inter,sans-serif;line-height:1.1}
+
+/* ---------- coluna encaixada Radar|Posições ---------- */
+body.proto-workspace #rightPanel{
+  flex:0 0 var(--ws-col)!important;width:var(--ws-col);
+  max-width:440px!important;min-width:0!important;
+  border:0;border-left:1px solid var(--line);border-radius:0}
+body.proto-workspace.module-hidden #rightPanel{display:none!important}
+#wsColHead{flex:0 0 32px;height:32px;display:flex;align-items:center;gap:4px;
+  padding:0 4px 0 8px;border-bottom:1px solid var(--line);
+  background:var(--panel)}
+.ws-col-tabs{display:flex;gap:2px;flex:1;min-width:0}
+.ws-col-tabs button{min-height:28px;padding:0 10px;border:0;border-radius:7px;
+  background:transparent;color:var(--mut);font:700 12px Inter,sans-serif;
+  cursor:pointer}
+.ws-col-tabs button.on{color:var(--txt);background:#12325A}
+#wsColClose{flex:0 0 auto;width:36px;height:28px;border:0;border-radius:7px;
+  background:transparent;color:var(--mut);font-size:16px;cursor:pointer}
+#wsColClose:hover{color:var(--txt);background:var(--panel2)}
+/* cabeçalho interno do módulo vira só ações (título já está na aba) */
+body.proto-workspace .radar-head{min-height:32px;margin-bottom:4px}
+body.proto-workspace .radar-head .ttl{display:none}
+body.proto-workspace .rp-body{padding:8px 10px 12px}
+body.proto-workspace #rpTabs{display:none!important}
+
+/* gaveta de Notícias: sobre a coluna, abaixo da barra (TF livre) */
+@media(min-width:901px){
+  body.proto-workspace.ws-news-open #rightPanel{
+    position:fixed;top:var(--ws-top);right:var(--ws-rail);bottom:24px;
+    width:min(420px,calc(100vw - var(--ws-rail) - 120px))!important;
+    flex:none!important;z-index:70;border:1px solid var(--line);
+    border-radius:0 0 0 12px;box-shadow:-18px 18px 48px #000B}
+  /* gaveta de consulta (Warren/Indicadores/Estratégias) encaixada */
+  body.proto-workspace #sidePanel.fg-docked{
+    flex:0 0 min(400px,34vw);max-width:420px;border-radius:0;
+    border:0;border-left:1px solid var(--line);padding:10px 12px 14px}
+}
+
+/* ---------- listas densas tabulares ---------- */
+body.proto-workspace .radar-row{min-height:48px;padding:6px 8px;margin-bottom:3px}
+body.proto-workspace .radar-row .pr,
+body.proto-workspace .radar-row .chg,
+body.proto-workspace .wl-card .pr,
+body.proto-workspace .pos-row .pr{font-variant-numeric:tabular-nums;
+  text-align:right}
+body.proto-workspace .radar-row .why{font-size:11px}
+body.proto-workspace .news-row{min-height:48px;padding:8px 4px}
+@media(max-width:900px){
+  body.proto-workspace .radar-row{min-height:52px}
+  body.proto-workspace .news-row{min-height:56px}
+}
+
+/* ---------- rodapé de status fino ---------- */
+@media(min-width:901px){
+  body.proto-workspace footer#status{display:block!important;min-height:24px;
+    padding:3px 10px;font-size:11px;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis}
+}
+.ws-foot-src{color:var(--mut)}
+
+/* estado vazio/erro com ação */
+.ws-msg-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;
+  margin-top:14px}
+.ws-msg-actions .pbtn{min-height:44px;padding:10px 18px}
+
+/* ---------- celular ≤900: topo compacto + 5 destinos ---------- */
+@media(max-width:900px){
+  :root{--ws-top:auto}
+  #wsRail{display:none}
+  body.proto-workspace header#topbar{height:auto;min-height:0;flex-wrap:wrap;
+    padding:6px 6px 4px;row-gap:4px}
+  body.proto-workspace #appBrand,body.proto-workspace #addBtn{display:none!important}
+  #wsProtoBadge{order:0}
+  body.proto-workspace .top-center{order:1;flex:1 1 120px}
+  body.proto-workspace .search input{height:44px;font-size:16px}
+  body.proto-workspace #quote{order:2}
+  body.proto-workspace #quote .qt{display:none}
+  body.proto-workspace #quote .qp{font-size:20px}
+  body.proto-workspace #quote .qc{font-size:12px}
+  body.proto-workspace #indTopBtn,body.proto-workspace #stratTopBtn,
+  body.proto-workspace .ws-topbtn,body.proto-workspace #moreBtn,
+  body.proto-workspace #helpBtn{min-width:44px;min-height:44px;height:44px;
+    padding:0 8px}
+  body.proto-workspace #indTopBtn{order:3}
+  body.proto-workspace #stratTopBtn{order:4}
+  #wsLayoutBtn{order:5}
+  #wsFsBtn{display:none!important}
+  body.proto-workspace #moreBtn{order:6}
+  body.proto-workspace #helpBtn{order:7}
+  body.proto-workspace #tfs{order:8;flex:1 1 100%;min-width:0}
+  body.proto-workspace .tfs button{min-width:52px;height:44px;flex:1 0 auto}
+  body.proto-workspace #rightPanel{flex:1 1 auto!important;width:auto;
+    max-width:none!important;border-left:0}
+  body.proto-workspace #mobileTabs{display:flex}
+  body.proto-workspace #mobileTabs button{min-height:52px;font-size:11.5px}
+  body.proto-workspace footer#status{display:none!important}
+}
+/* paisagem baixa: trilho volta, coluna encaixa sem trocar de tela */
+@media(max-width:900px) and (max-height:560px){
+  body.proto-workspace header#topbar{flex-wrap:nowrap;height:44px;
+    min-height:44px;padding:0 6px}
+  body.proto-workspace #tfs{order:0;flex:0 1 auto}
+  body.proto-workspace .tfs button{min-width:44px;height:36px;flex:0 0 auto}
+  body.proto-workspace #quote .qp{font-size:18px}
+  body.proto-workspace #indTopBtn,body.proto-workspace #stratTopBtn,
+  body.proto-workspace .ws-topbtn,body.proto-workspace #moreBtn,
+  body.proto-workspace #helpBtn{min-width:40px;min-height:40px;height:40px}
+  body.proto-workspace #mobileTabs{display:none!important}
+  #wsRail{display:flex}
+  body.proto-workspace.ws-col-open #rightPanel{display:flex!important;
+    flex:0 0 300px!important;width:300px;border-left:1px solid var(--line)}
+  body.proto-workspace.ws-col-open #chartcol{display:flex!important}
+  body.proto-workspace.ws-news-open #rightPanel{display:flex!important;
+    flex:0 0 340px!important;width:340px;border-left:1px solid var(--line)}
+  body.proto-workspace.ws-news-open #chartcol{display:flex!important}
+}
+@media(max-width:640px){
+  #wsProtoBadge{display:none}
+  body.proto-workspace #quote .qc{display:none}
+}
+
+/* ajustes medidos na 1ª passada: celular sem 3ª fileira no topo */
+@media(max-width:900px){
+  body.proto-workspace #wsLayoutBtn .btn-txt{display:none}
+  body.proto-workspace #fgLegendBar{overflow:hidden}
+  body.proto-workspace #legend{min-width:0;overflow:hidden}
+  body.proto-workspace #delayBadge{max-width:104px;overflow:hidden;
+    text-overflow:ellipsis}
+  body.proto-workspace #legendToggle{min-width:0;padding:0 8px}
+  body.proto-workspace #rangeBar{min-height:36px}
+  body.proto-workspace #mobileTabs{padding:2px 2px calc(2px + env(safe-area-inset-bottom))}
+  body.proto-workspace #mobileTabs button{min-height:48px}
+}
+@media(max-width:640px){
+  /* Layouts e Ajuda saem do topo do celular: Layouts entra no menu ⋯
+     (injetado pelo JS do protótipo), Ajuda segue no menu ⋯/desktop */
+  body.proto-workspace #wsLayoutBtn,body.proto-workspace #helpBtn{display:none!important}
+  body.proto-workspace .top-center{flex:1 1 96px}
+  body.proto-workspace #quote .qp{font-size:19px}
+}
+@media(max-width:900px) and (max-height:560px){
+  body.proto-workspace #addBtn,#wsProtoBadge{display:none!important}
+  body.proto-workspace .top-center{flex:0 1 150px}
+  body.proto-workspace #quote .qt,body.proto-workspace #quote .qc{display:none}
+  body.proto-workspace #quote .qp{font-size:18px}
+  body.proto-workspace #tfs{flex:0 0 auto}
+  body.proto-workspace .tfs button{min-width:42px;padding:0 5px}
+  body.proto-workspace #indTopBtn,body.proto-workspace #stratTopBtn,
+  body.proto-workspace .ws-topbtn,body.proto-workspace #moreBtn,
+  body.proto-workspace #helpBtn{min-width:38px;padding:0 6px}
+}
+@media(max-width:640px){
+  body.proto-workspace #indTopBtn,body.proto-workspace #stratTopBtn,
+  body.proto-workspace #moreBtn{min-width:40px;padding:0 6px}
+  body.proto-workspace #quote .qp{font-size:18px}
+  body.proto-workspace .top-center{flex:1 1 130px}
+}
