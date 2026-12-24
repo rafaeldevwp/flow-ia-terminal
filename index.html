@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 </head>
-<body data-mobile="grafico" class="app-shell">
+<body data-mobile="grafico" class="app-shell fg-workspace fg-p0">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="flagClip"><rect width="24" height="16" rx="2"/></clipPath></defs></svg>
 <header id="topbar">
   <a class="back" href="./" title="FlowGraph" aria-label="FlowGraph">←</a>
@@ -45,7 +45,7 @@
   <div class="popover" id="addMenu" hidden role="menu" aria-label="Adicionar módulo"></div>
   <div class="popover" id="helpPop" hidden>
     <h3>FlowGraph — gráfico B3</h3>
-    <p><b>Layout por faixas de tela (v33):</b> o gráfico manda em celular, notebook e desktop; módulo recolhido por padrão em telas menores (botão Módulo mostra), painéis empurram o gráfico em vez de cobrir, ferramentas recolhíveis na régua ☰. Desenhos, posições, layouts e tema salvos neste aparelho são preservados.</p>
+    <p><b>Layout workspace (v34):</b> barra única fina com preço dominante, trilho de módulos à direita, coluna Radar|Posições encaixada e gaveta de consulta; <b>faixas de tela:</b> o gráfico manda em celular, notebook e desktop; módulo recolhido por padrão em telas menores (botão Módulo mostra), painéis empurram o gráfico em vez de cobrir, ferramentas recolhíveis na régua ☰. Desenhos, posições, layouts e tema salvos neste aparelho são preservados.</p>
     <p>Candles <b>reais</b> do Yahoo Finance com <b>delay ~15 min</b>: o gráfico atualiza sozinho no intervalo escolhido (botão ↻ ao lado de Estratégias); se a busca falhar, mantém o snapshot gravado e o selo mostra SNAPSHOT. <b>Não há ordem real</b> nesta tela.</p>
     <p>No celular: arraste para navegar, pinça para zoom e <b>toque longo</b> para o crosshair de inspeção. No computador: arraste o gráfico para navegar (tempo e preço), roda do mouse ou pinça para zoom. <b>Arraste a escala de preços</b> (direita) para zoom vertical, <b>o eixo de tempo</b> para espaçar os candles, duplo clique reseta. Painéis de indicadores embaixo (RSI, MACD, estocástico, ADX): arraste a alça “⠿ arraste” para cima para expandir e para baixo para reduzir, duplo clique/toque expande/restaura; botões −/+ ajustam a altura, ⛶ maximiza o painel, a barra “Indicadores ⤢ Expandir” expande o conjunto (o gráfico encolhe) e ↺ Padrão restaura as alturas. Se os painéis não couberem, a pilha rola por dentro (roda/arrasto sobre eles ou barra lateral) sem comprimir os níveis. Título reordena, escala própria arrasta. Legenda, painéis, lista e boleta são movíveis/redimensionáveis. Desenhos e etiquetas arrastam pelo corpo e pelas alças.</p>
     <p>O contador <b>⏱</b> no cabeçalho e sob a tag do último preço mostra o tempo para fechar o candle do TF atual pelo relógio do pregão B3 (10h–17h, São Paulo; fora do pregão, tempo para abrir). É contagem do relógio — o dado continua com delay de ~15 min. Feriados são uma lista simplificada (nacionais + 24 e 31/12 sem pregão; Quarta de Cinzas abre 13h), então pregões especiais podem variar.</p>
@@ -55,7 +55,9 @@
     <p><b>Posições</b> (+ Adicionar, aba Posições no celular ou resumo na boleta): cadastre manualmente uma compra/venda já feita e acompanhe resultado aberto em R$ e %, stop/alvo e linhas no gráfico. Fica só neste aparelho; preço Yahoo com delay ~15 min, sem ordem real.</p>
     <p><b>Estrutura BOS/CHoCH</b> (⌁ no menu lateral, abaixo da liquidez): BOS é o rompimento a favor da tendência e CHoCH o primeiro rompimento contra ela — só conta no fechamento, pavio além e volta é varredura. Sensibilidade interna/externa na legenda recolhível sobre o gráfico. É leitura de estrutura, não garantia.</p>
     <p><b>Agressão</b> (⚡ no menu lateral, abaixo da estrutura): zonas onde o fluxo comprador (ciano) ou vendedor (laranja) se concentrou — 1 por lado no padrão enxuto. Sem arquivo, é inferência de volume/deslocamento dos candles (delay ~15 min), não agressão real. Importando o negócio a negócio da B3 (Tick by tick, download manual no portal), negócios, preços, quantidades e saldo por corretora são reais; o lado do agressor continua estimado pela tick rule, e leilão de fechamento e negócios diretos ficam fora do saldo. É leitura de contexto, não garantia nem recomendação.</p>
-    <p>Versão do app: <b id="appVersion">v33</b>. Se algo parecer desatualizado, Ajustes do gráfico (⚙) → <b>Forçar atualização</b> limpa o cache do app sem apagar desenhos, posições nem layouts.</p>
+    <p><b>Vínculo, workspaces, alertas e plano (v34):</b> vínculo global por ativo (chip 🔗 no topo; desvinculado mostra a divergência, nunca silenciosa), workspaces por contexto (Swing — análise, Posições, Revisão, Só gráfico, Gráfico + Radar) salvando papel, TF, módulo e indicadores por dispositivo, alertas criados do gráfico (toque longo/clique direito num preço ou botão 🔔 Alerta) com central única, plano paper com entrada/stop/alvo arrastáveis no gráfico (nenhuma ordem real é enviada) e carimbo de frescor com fonte, horário real do dado e atraso. Alertas só disparam com esta página aberta (notificação do navegador é opcional e pede permissão). Dado com mais de 45 min (intradiário) ou de pregão anterior (1D/1S) aparece esmaecido como velho.</p>
+    <p><b>Replay de swing</b> (botão ⏪ Replay, no menu ⋯ no celular): reproduz candles fechados reais um a um com o futuro escondido — indicadores, Warren, liquidez, BOS/CHoCH e agressão inferida recalculam só até o cursor; Radar, Notícias, alertas reais e fundamentos ficam pausados. Controles: play/pause, ±1/±10 candles, 0,25–8 candles/s, progresso, ir para data, reiniciar e sair (Espaço, setas, Shift+setas, [ ] e Esc no notebook). Paper separado sem ordem real: mercado executa na abertura do próximo candle revelado, limite ao tocar, stop e alvo no mesmo candle = stop primeiro. Arrastar o progresso para frente marca a sessão como exploratória. Sem tick/book: a unidade é o candle fechado, e o histórico intradiário do Yahoo é curto (a faixa disponível aparece antes de iniciar).</p>
+    <p>Versão do app: <b id="appVersion">v34</b>. Se algo parecer desatualizado, Ajustes do gráfico (⚙) → <b>Forçar atualização</b> limpa o cache do app sem apagar desenhos, posições nem layouts.</p>
     <p>Atalhos: <b>Ctrl+K</b> busca, <b>Ctrl+\</b> mostra/esconde a área do módulo (Radar, Notícias, Posições, boleta), <b>Ctrl+Z</b> desfaz desenho, <b>Delete/Backspace</b> apaga o elemento selecionado (desenho, indicador, estratégia, padrão ou comparação), ou use a lixeira que aparece na tela, <b>Esc</b> fecha painéis.</p>
   </div>
 </header>
@@ -305,6 +307,7 @@
 </div>
 <footer id="status">Carregando dados reais…</footer>
 <div id="stratToast" role="status" aria-live="polite" hidden></div>
+<script src="js/modules/00-migracao-v34.js"></script>
 <script src="js/modules/18-app-shell.js"></script>
 <script src="js/vendor/indicators.js"></script>
 <script src="js/vendor/strategies.js"></script>
@@ -332,5 +335,7 @@
 <script src="js/modules/22-fundamentos.js"></script>
 <script src="js/modules/12-radar-boot.js"></script>
 <script src="js/modules/23-layout-faixas.js"></script>
+<script src="js/modules/24-workspace.js"></script>
+<script src="js/modules/25-profit-p0.js"></script>
 </body>
 </html>

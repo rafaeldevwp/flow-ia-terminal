@@ -9,8 +9,8 @@ const modules = fs.readdirSync(path.join(root, 'js/modules')).sort();
 const allJs = modules.map((m) => read('js/modules/' + m)).join('\n');
 const index = read('index.html');
 
-test('estrutura modular: 23 módulos + vendor, sem HTML gigante', () => {
-  assert.equal(modules.length, 23);
+test('estrutura modular: 26 módulos + vendor, sem HTML gigante', () => {
+  assert.equal(modules.length, 26);
   for (const f of ['indicators.js','strategies.js','engine.js','radar-core.js'])
     assert.ok(fs.existsSync(path.join(root, 'js/vendor', f)), f);
   assert.ok(index.length < 34000, 'index enxuto: ' + index.length);
@@ -38,9 +38,9 @@ test('dados: índice de líquidos e radar presentes', () => {
   assert.ok((radar.rows || []).length > 1000, 'linhas radar');
 });
 
-test('sw cache v33 lista todos os módulos', () => {
+test('sw cache v34 lista todos os módulos', () => {
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v33/);
+  assert.match(sw, /flow-ia-terminal-v34/);
   for (const m of modules) assert.ok(sw.includes('js/modules/' + m), m);
 });
 

@@ -30,15 +30,15 @@
 <main>
   <h1>FlowGraph</h1>
   <p id="status" role="status" aria-live="polite">Limpando o cache…</p>
-  <a class="botao" id="abrir" href="prototipo-workspace.html">Abrir protótipo</a>
-  <noscript><p style="margin-top:20px">Sem JavaScript não dá para limpar o cache por esta página. Toque em “Abrir protótipo”.</p></noscript>
+  <a class="botao" id="abrir" href="./">Abrir o FlowGraph</a>
+  <noscript><p style="margin-top:20px">Sem JavaScript não dá para limpar o cache por esta página. Toque em “Abrir o FlowGraph”.</p></noscript>
 </main>
 <script id="limpar-cache-script">
 (function () {
   'use strict';
   var statusEl = document.getElementById('status');
   var botao = document.getElementById('abrir');
-  var destino = 'prototipo-workspace.html?v=' + Date.now();
+  var destino = './?v=' + Date.now();
   if (botao) botao.href = destino;
 
   function redirecionar() {
@@ -51,7 +51,7 @@
       !!window.navigator.serviceWorker;
     if (!temCache && !temSW) {
       statusEl.textContent = 'Este navegador não permite limpar o cache por aqui. ' +
-        'Seus desenhos, posições e layouts foram mantidos. Abrindo o protótipo…';
+        'Seus desenhos, posições e layouts foram mantidos. Abrindo o FlowGraph…';
       redirecionar();
       return;
     }
@@ -78,7 +78,7 @@
        desenhos, posições, layouts e tema vivem lá. */
     if (falhas > 0) {
       statusEl.textContent = 'Não deu para apagar tudo do cache neste navegador. ' +
-        'Seus desenhos, posições e layouts foram mantidos. Abrindo o protótipo…';
+        'Seus desenhos, posições e layouts foram mantidos. Abrindo o FlowGraph…';
     } else {
       statusEl.textContent = 'Cache limpo. Seus desenhos, posições e layouts foram mantidos.';
     }

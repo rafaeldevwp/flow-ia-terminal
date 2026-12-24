@@ -52,7 +52,7 @@ test('ferramentas agrupadas em Desenho/Análise/Gestão', () => {
   assert.equal(ProtoUX.toolGroup('gearBtn'), 'Gestão');
 });
 
-test('v33 oficial: layout integrado, sem isolamento de protótipo', () => {
+test('v34 oficial: layout integrado, sem isolamento de protótipo', () => {
   assert.ok(!/proto-ux:/.test(html + js), 'sem prefixo de protótipo');
   assert.ok(!/prototipo-ux\.(css|js)/.test(html), 'oficial não carrega arquivos do protótipo');
   assert.match(html, /js\/modules\/23-layout-faixas\.js/);

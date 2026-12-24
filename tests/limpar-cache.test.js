@@ -11,7 +11,7 @@ const script = html.match(/<script id="limpar-cache-script">([\s\S]*?)<\/script>
 
 function rodar({ caches, navigator }) {
   const status = { textContent: '' };
-  const botao = { href: 'prototipo-workspace.html' };
+  const botao = { href: './' };
   const timers = [];
   const redirects = [];
   const localStorage = {
@@ -47,7 +47,7 @@ test('limpar-cache: apaga Cache Storage, desregistra SW, preserva localStorage e
   const desregistrados = [];
   const { status, botao, timers, redirects } = rodar({
     caches: {
-      keys: async () => ['flow-ia-terminal-v32', 'flow-ia-terminal-v33'],
+      keys: async () => ['flow-ia-terminal-v32', 'flow-ia-terminal-v34'],
       delete: async (nome) => { apagados.push(nome); return true; },
     },
     navigator: {
@@ -60,16 +60,16 @@ test('limpar-cache: apaga Cache Storage, desregistra SW, preserva localStorage e
     },
   });
   await espera(); await espera();
-  assert.deepEqual(apagados, ['flow-ia-terminal-v32', 'flow-ia-terminal-v33']);
+  assert.deepEqual(apagados, ['flow-ia-terminal-v32', 'flow-ia-terminal-v34']);
   assert.deepEqual(desregistrados, ['sw1', 'sw2']);
   assert.equal(status.textContent,
     'Cache limpo. Seus desenhos, posições e layouts foram mantidos.');
-  assert.match(botao.href, /^prototipo-workspace\.html\?v=\d+$/);
+  assert.match(botao.href, /^\.\/\?v=\d+$/);
   assert.equal(timers.length, 1);
   assert.equal(timers[0].ms, 1000);
   timers[0].fn();
   assert.equal(redirects.length, 1);
-  assert.match(redirects[0], /^prototipo-workspace\.html\?v=\d+$/);
+  assert.match(redirects[0], /^\.\/\?v=\d+$/);
 });
 
 test('limpar-cache: sem suporte, mensagem honesta e redirect mesmo assim', async () => {
@@ -82,7 +82,7 @@ test('limpar-cache: sem suporte, mensagem honesta e redirect mesmo assim', async
   assert.match(status.textContent, /foram mantidos/);
   assert.equal(timers.length, 1);
   timers[0].fn();
-  assert.match(redirects[0], /^prototipo-workspace\.html\?v=\d+$/);
+  assert.match(redirects[0], /^\.\/\?v=\d+$/);
 });
 
 test('limpar-cache: falha parcial não finge sucesso e ainda redireciona', async () => {
@@ -102,6 +102,6 @@ test('limpar-cache: página não toca em localStorage/IndexedDB nem registra SW'
   assert.ok(!/localStorage\s*\.\s*(clear|removeItem)/.test(script));
   assert.ok(!/indexedDB/.test(script));
   assert.ok(!/serviceWorker\s*\.\s*register/.test(script));
-  assert.match(html, />Abrir protótipo</);
+  assert.match(html, />Abrir o FlowGraph</);
   assert.match(html, /lang="pt-BR"/);
 });

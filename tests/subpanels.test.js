@@ -106,5 +106,5 @@ test('UI: divisória grande, barra da área, botões e rolagem', () => {
   assert.ok(!css.includes('.sub-divider{top:-15px'),
     'divisória não cobre a faixa de datas (arrastar o eixo do tempo)');
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v33/);
+  assert.match(sw, /flow-ia-terminal-v34/);
 });

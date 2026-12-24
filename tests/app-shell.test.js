@@ -10,7 +10,7 @@ const js = fs.readFileSync(path.join(root, 'js/modules/18-app-shell.js'), 'utf8'
 const redirect = fs.readFileSync(path.join(root, 'prototipo-app.html'), 'utf8');
 
 test('Casca do app v25: oficial, integrada sem arquivos de protótipo', () => {
-  assert.match(html, /class="app-shell"/);
+  assert.match(html, /class="app-shell fg-workspace fg-p0"/);
   assert.match(html, /js\/modules\/18-app-shell\.js/);
   assert.doesNotMatch(html, /prototipo-app/, 'oficial sem remendo de protótipo');
   assert.equal(fs.existsSync(path.join(root, 'css/prototipo-app.css')), false);
