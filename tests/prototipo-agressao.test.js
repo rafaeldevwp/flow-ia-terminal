@@ -73,11 +73,11 @@ test('Agressão: teto por lado e sem look-ahead', () => {
       ...b, t: bars.at(-1).t + (i + 1) * 3600 })));
   }
   const enxuta = core.compute(bars, { density: 'enxuta' });
-  assert.ok(enxuta.events.filter(e => e.side === 'compra').length <= 2,
-    'teto enxuto de 2 por lado');
+  assert.ok(enxuta.events.filter(e => e.side === 'compra').length <= 1,
+    'teto enxuto de 1 por lado');
   const completa = core.compute(bars, { density: 'completa' });
-  assert.ok(completa.events.filter(e => e.side === 'compra').length <= 4,
-    'teto completo de 4 por lado');
+  assert.ok(completa.events.filter(e => e.side === 'compra').length <= 3,
+    'teto completo de 3 por lado');
   /* detecção até um corte não muda com candles futuros */
   const cut = 90;
   const full = core.detect(bars).filter(e => e.idx < cut)
@@ -112,7 +112,7 @@ test('Agressão: protótipo isolado, oficial v29 intocada', () => {
 
 test('Ponte Profit: protótipo consome localhost e rotula real vs inferência', () => {
   assert.match(js, /127\.0\.0\.1:8766\/agressao\.json/);
-  assert.match(js, /Agressão real · Profit/);
+  assert.match(js, /'· Profit'/, 'selo curto da ponte no cabeçalho');
   assert.match(js, /Importar JSON/);
   assert.match(js, /aggBridgeEntry/);
   const coletor = fs.readFileSync(
@@ -269,9 +269,9 @@ test('B3: importação local, rotina e selos no protótipo', () => {
   assert.match(js, /proto-agressao-b3/, 'memória da última importação');
   assert.match(js, /arquivo desatualizado/);
   assert.match(js, /baixar → importar → conferir zonas/);
-  assert.match(js, /Negócios reais B3/);
+  assert.match(js, /'· B3 '/, 'selo curto B3 no cabeçalho');
   assert.match(js, /tick rule/, 'lado estimado declarado');
-  assert.match(js, /confluent|confluência|◆/, 'confluência visual');
+  assert.doesNotMatch(js, /◆/, 'sem enfeite de confluência');
   assert.doesNotMatch(js, /arquivos\.b3\.com\.br\/api|rapinegocios/,
     'sem download automatizado da B3');
 });
@@ -383,4 +383,29 @@ test('B3: zip grande lido em fluxo pelo parseFile', async () => {
   const r = await core.parseFile(file, 'UGPA3');
   assert.equal(r.trades, 2, 'zip via fluxo, sem montar tudo');
   assert.equal(r.buyQty, 2000);
+});
+
+test('Agressão: visão limpa — enxuto, bloco fino, etiqueta mínima', () => {
+  assert.match(js, /\{ enxuta: 1, normal: 2, completa: 3 \}/,
+    'padrão enxuto de 1 zona por lado');
+  assert.match(js, /absCap = \{ enxuta: 0/,
+    'absorção fora do padrão enxuto');
+  assert.match(js, /Math\.max\(14, Math\.min\(20/,
+    'bloco fino de 14–20px');
+  assert.doesNotMatch(js, /ponto no candle do evento|ctx\.arc\(/,
+    'sem pontinho no candle');
+  assert.match(js, /text: fmt\(z\.price\) \+ ' · ' \+ fmtBRL\(z\.saldoFin\)/,
+    'etiqueta B3 só preço e saldo curto');
+  assert.doesNotMatch(js, /B3 ' \+ z\.side|% do financeiro'\) \}\);/,
+    'sem texto longo na etiqueta da zona');
+  assert.match(js, /aggPanelOpen = false/,
+    'painel recolhido por padrão');
+  assert.match(js, /<details class="agg-details"><summary>O que é<\/summary>/,
+    'legenda escondida atrás de toque');
+  assert.match(js, /<details class="agg-details"><summary>Como importar<\/summary>/,
+    'passos de importação atrás de toque');
+  assert.match(js, /<summary>Detalhes<\/summary>/,
+    'resumo longo atrás de toque');
+  assert.doesNotMatch(js, /<span class="agg-buy">compra<\/span>/,
+    'cabeçalho sem palavras compra/venda');
 });

@@ -106,10 +106,11 @@ const AggressionCore = (() => {
     return out;
   }
 
-  /* density: 'enxuta' | 'normal' | 'completa' (teto por lado) */
+  /* density: 'enxuta' (padrão, 1/lado) | 'normal' (2) |
+     'completa' (3) — teto por lado, só apresentação */
   function compute(bars, opts) {
     opts = opts || {};
-    const cap = { enxuta: 2, normal: 3, completa: 4 }[opts.density] || 2;
+    const cap = { enxuta: 1, normal: 2, completa: 3 }[opts.density] || 1;
     if (!bars || bars.length < 45)
       return { events: [], cap, atr: 0 };
     const n = bars.length;
@@ -713,18 +714,14 @@ function b3SummaryHtml(r) {
   const buy = r.zones.find(z => z.side === 'compra');
   const sell = r.zones.find(z => z.side === 'venda');
   const zoneTxt = z => z
-    ? fmt(z.price) + ' · saldo ' + fmtBRL(z.saldoFin) + ' (' +
-      fmt(z.pctFin, 1).replace('.', ',') + '% do financeiro)'
-    : '—';
-  return '<b>' + r.ticker + ' · pregão ' +
-    (r.date ? r.date.br : '?') + '</b> · ' +
-    r.trades.toLocaleString('pt-BR') + ' negócios reais<br>' +
-    'Saldo estimado: <b>' + fmtBRL(r.saldoFin) + '</b> · ' +
+    ? fmt(z.price) + ' · ' + fmtBRL(z.saldoFin) : '—';
+  return '<b>' + r.ticker + ' · ' + (r.date ? r.date.br : '?') +
+    '</b> · saldo <b>' + fmtBRL(r.saldoFin) + '</b><br>' +
+    '<span class="agg-buy">Compra</span> ' + zoneTxt(buy) +
+    ' &nbsp; <span class="agg-sell">Venda</span> ' + zoneTxt(sell) +
+    '<details class="agg-details"><summary>Detalhes</summary>' +
+    r.trades.toLocaleString('pt-BR') + ' negócios reais · ' +
     'financeiro ' + fmtBRL(r.finVol) + '<br>' +
-    '<span class="agg-buy">Maior zona compradora:</span> ' +
-    zoneTxt(buy) + '<br>' +
-    '<span class="agg-sell">Maior zona vendedora:</span> ' +
-    zoneTxt(sell) + '<br>' +
     (r.peak ? 'Maior agressão: ' + fmtHourMin(r.peak.startMin) +
       '–' + fmtHourMin(r.peak.startMin + 15) + ' · saldo ' +
       fmtBRL(r.peak.saldoFin) + '<br>' : '') +
@@ -741,7 +738,8 @@ function b3SummaryHtml(r) {
       fmt(r.auctionTrades, 0) + ' negócios.<br>' : '') +
     '<span style="color:var(--mut)">Lado do agressor estimado ' +
     'pela tick rule — o arquivo da B3 não traz esse campo. ' +
-    'Zonas ranqueadas por saldo financeiro × persistência.</span>';
+    'Zonas ranqueadas por saldo financeiro × persistência.</span>' +
+    '</details>';
 }
 async function importB3File(file) {
   const status = document.getElementById('aggB3Status');
@@ -810,7 +808,8 @@ function b3RoutineHtml() {
           (stale ? ' — <b>arquivo desatualizado</b>, já deve haver ' +
             'pregão mais recente.' : '.')
         : 'Nenhum arquivo importado ainda.') + '</div>' +
-    '<p style="margin:8px 0 0;color:var(--mut)">O download é ' +
+    '<details class="agg-details"><summary>Como importar</summary>' +
+    '<p style="margin:4px 0 0;color:var(--mut)">O download é ' +
     'manual por regra da B3; o resto a aplicação faz sozinha.</p>' +
     '<ol class="agg-steps">' +
     '<li>Toque em <b>Abrir Tick by tick na B3</b>: abre direto ' +
@@ -830,63 +829,60 @@ function b3RoutineHtml() {
     '<li>Volte aqui e toque em <b>Importar arquivo da B3</b> ' +
     '(ou arraste o .csv para este painel). Tudo é lido só ' +
     'neste aparelho. Confira as zonas ciano/laranja e o ' +
-    'resumo acima. Rotina: baixar → importar → conferir zonas.</li></ol>';
+    'resumo acima. Rotina: baixar → importar → conferir zonas.</li></ol></details>';
 }
 function drawB3Zones(col, light, blockH, labels) {
-  const cap = { enxuta: 2, normal: 3, completa: 4 }
-    [state.aggression.density] || 2;
+  const cap = { enxuta: 1, normal: 2, completa: 3 }
+    [state.aggression.density] || 1;
   const kept = [];
   ['compra', 'venda'].forEach(side => {
     kept.push(...aggB3.zones.filter(z => z.side === side)
       .slice(0, cap));
   });
-  const liq = (window.__liquidityInfo || {}).levels || [];
-  const struct = (window.__structureInfo || {}).events || [];
-  const confluent = price =>
-    liq.some(l => Math.abs(l.price - price) / price < 0.003) ||
-    struct.some(e => Math.abs(e.level - price) / price < 0.003);
+  /* bloco fino e curto, encostado na borda direita */
+  const blockW = Math.min(200, Math.max(90, geom.plotW * 0.34));
+  const x0 = geom.plotW - blockW;
   let count = 0;
   kept.forEach(z => {
     const y = geom.Y(z.price);
     if (y < -40 || y > geom.priceH + 40) return;
     count++;
     const color = col[z.side];
-    const conf = confluent(z.price);
     const top = z.side === 'compra' ? y - blockH : y;
-    ctx.globalAlpha = 0.10 + Math.min(0.14, z.persistence * 0.16);
+    ctx.globalAlpha = 0.07;
     ctx.fillStyle = color;
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(0, top, geom.plotW, blockH, 5);
-    else ctx.rect(0, top, geom.plotW, blockH);
+    if (ctx.roundRect) ctx.roundRect(x0, top, blockW, blockH, 4);
+    else ctx.rect(x0, top, blockW, blockH);
     ctx.fill();
-    ctx.globalAlpha = conf ? 1 : 0.8;
-    ctx.strokeStyle = color; ctx.lineWidth = conf ? 2 : 1.3;
-    ctx.beginPath(); ctx.moveTo(0, Math.round(y) + 0.5);
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = color; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, Math.round(y) + 0.5);
     ctx.lineTo(geom.plotW, Math.round(y) + 0.5); ctx.stroke();
     labels.push({ y, top, color,
-      text: (conf ? '◆ ' : '') + 'B3 ' + z.side + ' · ' +
-        fmt(z.price) + ' · saldo ' + fmtBRL(z.saldoFin) + ' · ' +
-        fmt(z.pctFin, 1).replace('.', ',') + '%' });
+      text: fmt(z.price) + ' · ' + fmtBRL(z.saldoFin) });
   });
-  aggB3.absorption.slice(0, 2).forEach(ab => {
+  /* absorção só aparece fora do padrão enxuto */
+  const absCap = { enxuta: 0, normal: 1, completa: 2 }
+    [state.aggression.density] || 0;
+  aggB3.absorption.slice(0, absCap).forEach(ab => {
     const y = geom.Y(ab.price);
     if (y < -40 || y > geom.priceH + 40) return;
     count++;
     const color = col[ab.side];
     const top = ab.side === 'compra' ? y - blockH : y;
-    ctx.globalAlpha = 0.07; ctx.fillStyle = color;
+    ctx.globalAlpha = 0.05; ctx.fillStyle = color;
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(0, top, geom.plotW, blockH, 5);
-    else ctx.rect(0, top, geom.plotW, blockH);
+    if (ctx.roundRect) ctx.roundRect(x0, top, blockW, blockH, 4);
+    else ctx.rect(x0, top, blockW, blockH);
     ctx.fill();
-    ctx.globalAlpha = 0.6; ctx.strokeStyle = color; ctx.lineWidth = 1.2;
+    ctx.globalAlpha = 0.45; ctx.strokeStyle = color; ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
-    ctx.beginPath(); ctx.moveTo(0, Math.round(y) + 0.5);
+    ctx.beginPath(); ctx.moveTo(x0, Math.round(y) + 0.5);
     ctx.lineTo(geom.plotW, Math.round(y) + 0.5); ctx.stroke();
     ctx.setLineDash([]);
     labels.push({ y, top, color,
-      text: 'Absorção B3 ' + ab.side + ' · ' + fmt(ab.price) +
-        ' · ' + fmtHourMin(ab.startMin) });
+      text: 'Absorção ' + fmt(ab.price) });
   });
   return count;
 }
@@ -901,7 +897,7 @@ function aggressionStyle() {
     '#aggRailBtn.on::after{content:"";position:absolute;right:3px;top:3px;' +
     'width:6px;height:6px;border-radius:50%;background:#22D3EE}' +
     '#aggPanel{position:absolute;left:10px;bottom:10px;z-index:10;' +
-    'max-width:min(320px,calc(100% - 20px));overflow-y:auto;' +
+    'max-width:min(280px,calc(100% - 20px));overflow-y:auto;' +
     'border-radius:12px;border:1px solid var(--line);' +
     'background:color-mix(in srgb,var(--panel) 86%,transparent);' +
     'backdrop-filter:blur(8px);color:var(--txt);' +
@@ -914,7 +910,6 @@ function aggressionStyle() {
     'text-align:left}' +
     '#aggPanelHead .agg-chev{margin-left:auto;color:var(--mut);' +
     'font-size:13px}' +
-    '#aggCount{color:var(--mut);font-weight:400}' +
     '#aggPanel .agg-buy{color:#22D3EE}' +
     '#aggPanel .agg-sell{color:#FB923C}' +
     '#aggPanelBody{padding:0 12px 10px}' +
@@ -931,6 +926,9 @@ function aggressionStyle() {
     '#aggPanel .agg-clear{min-height:44px;border:0;background:none;color:var(--mut);cursor:pointer;text-decoration:underline}' +
     '#aggPanel .agg-steps{margin:8px 0 0;padding-left:18px;color:var(--mut)}' +
     '#aggPanel .agg-steps li{margin:3px 0}' +
+    '#aggPanel .agg-details{margin-top:6px;color:var(--mut)}' +
+    '#aggPanel .agg-details summary{cursor:pointer;min-height:32px;' +
+    'display:flex;align-items:center;font-weight:600}' +
     '#aggPanel a{color:#22D3EE}' +
     '#aggPanel .agg-seg button.on{color:#22D3EE;' +
     'box-shadow:inset 0 -2px 0 #22D3EE}' +
@@ -950,12 +948,10 @@ function aggressionPanel() {
     '<button id="aggPanelHead" aria-expanded="false" ' +
     'aria-label="Legenda da agressão de grandes players">' +
     '<span>⚡ Agressão</span>' +
-    '<span class="agg-buy">compra</span>' +
-    '<span class="agg-sell">venda</span>' +
-    '<span id="aggCount"></span>' +
     '<span id="aggSeal" style="color:var(--mut);font-weight:600"></span>' +
     '<span class="agg-chev" aria-hidden="true">⌄</span></button>' +
     '<div id="aggPanelBody" hidden>' +
+    '<details class="agg-details"><summary>O que é</summary>' +
     '<p><span class="agg-buy">Agressão compra</span> (ciano) e ' +
     '<span class="agg-sell">venda</span> (laranja): onde volume ' +
     'relativo alto deslocou o preço e fechou no extremo — ' +
@@ -963,7 +959,7 @@ function aggressionPanel() {
     '(volume alto, pouco deslocamento, pavio de rejeição). ' +
     '<b>Não é leitura real de agressão</b>: sem tick a tick nem ' +
     'book, não dá para identificar grande player; isso exigiria ' +
-    'feed negócio a negócio. Não é garantia nem recomendação.</p>' +
+    'feed negócio a negócio. Não é garantia nem recomendação.</p></details>' +
     '<div class="agg-row"><span>Densidade</span>' +
     '<span class="agg-seg" role="group" ' +
     'aria-label="Densidade das marcas de agressão">' +
@@ -1029,17 +1025,15 @@ function syncAggressionPanel(count) {
   panel.querySelector('#aggPanelBody').hidden = !aggPanelOpen;
   panel.querySelector('.agg-chev').textContent =
     aggPanelOpen ? '⌃' : '⌄';
-  const c = document.getElementById('aggCount');
-  if (c && count != null) c.textContent = '· ' + count;
   const entry = typeof state !== 'undefined' ? aggBridgeEntry() : null;
   const seal = document.getElementById('aggSeal');
   const b3on = aggB3 && aggB3.ticker ===
     String(state.ticker || '').toUpperCase();
   if (seal) seal.textContent = b3on
-    ? '· Negócios reais B3 · ' + (aggB3.date ? aggB3.date.br : '') +
+    ? '· B3 ' + (aggB3.date ? aggB3.date.br : '') +
       (b3IsStale(aggB3.date && aggB3.date.iso)
         ? ' · desatualizado' : '')
-    : entry ? '· Agressão real · Profit' : '· inferência';
+    : entry ? '· Profit' : '· inferência';
   const b3box = document.getElementById('aggB3Box');
   if (b3box && !aggB3Busy) {
     const key = (aggB3 ? aggB3.ticker + aggB3.trades : 'none') +
@@ -1165,10 +1159,9 @@ function drawAggression() {
     idx: ev.idx, price: ev.price, relVol: +ev.relVol.toFixed(2),
     strength: ev.strength, breakout: ev.breakout }));
   syncAggressionPanel(res.events.length);
-  /* bloco maior, como o da liquidez: faixa alta e translúcida
-     ao redor da zona do candle, do evento até a borda direita */
+  /* bloco fino e curto, translúcido e discreto */
   const atrPx = Math.abs(geom.Y(res.atr) - geom.Y(0)) || 24;
-  const blockH = Math.max(26, Math.min(42, atrPx * 0.75));
+  const blockH = Math.max(14, Math.min(20, atrPx * 0.4));
   info.blockH = Math.round(blockH);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, geom.plotW, geom.priceH); ctx.clip();
@@ -1177,40 +1170,34 @@ function drawAggression() {
     const y = geom.Y(ev.price);
     const color = col[ev.side];
     const absorption = ev.kind === 'absorcao';
-    const minW = Math.min(170, geom.plotW * 0.45);
+    const blockW = Math.min(190, Math.max(90, geom.plotW * 0.34));
     let x0 = geom.X(ev.idx);
-    x0 = Math.max(0, Math.min(x0, geom.plotW - minW));
+    x0 = Math.max(0, Math.min(x0, geom.plotW - blockW));
+    const x1 = x0 + blockW;
     const top = ev.side === 'compra' ? y - blockH : y;
-    ctx.globalAlpha = (absorption ? 0.07 : 0.10) + ev.strength * 0.03;
+    ctx.globalAlpha = absorption ? 0.05 : 0.07;
     ctx.fillStyle = color;
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x0, top, geom.plotW - x0, blockH, 5);
-    else ctx.rect(x0, top, geom.plotW - x0, blockH);
+    if (ctx.roundRect) ctx.roundRect(x0, top, blockW, blockH, 4);
+    else ctx.rect(x0, top, blockW, blockH);
     ctx.fill();
-    ctx.globalAlpha = absorption ? 0.55 : 0.75;
-    ctx.strokeStyle = color; ctx.lineWidth = 1.2;
+    ctx.globalAlpha = absorption ? 0.45 : 0.55;
+    ctx.strokeStyle = color; ctx.lineWidth = 1;
     ctx.setLineDash(absorption ? [4, 4] : []);
     ctx.beginPath();
     ctx.moveTo(x0, Math.round(y) + 0.5);
-    ctx.lineTo(geom.plotW, Math.round(y) + 0.5);
+    ctx.lineTo(x1, Math.round(y) + 0.5);
     ctx.stroke(); ctx.setLineDash([]);
-    /* ponto no candle do evento */
-    ctx.globalAlpha = 0.95; ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(Math.max(3, Math.min(geom.plotW - 3, geom.X(ev.idx))),
-      y, 2.6, 0, Math.PI * 2);
-    ctx.fill();
     labels.push({ ev, y, top, color,
-      text: (absorption ? 'Absorção ' : 'Agressão ') + ev.side +
-        ' · ' + fmt(ev.price) + ' · vol ' +
-        fmt(ev.relVol, 1).replace('.', ',') + 'x' });
+      text: (absorption ? 'Absorção ' : '') + fmt(ev.price) +
+        ' · vol ' + fmt(ev.relVol, 1).replace('.', ',') + 'x' });
   });
   if (b3on) info.count = drawB3Zones(col, light, blockH, labels);
-  ctx.font = '600 9.5px Inter,sans-serif';
+  ctx.font = '600 9px Inter,sans-serif';
   labels.sort((a, b) => a.y - b.y);
   let prevBottom = -Infinity;
   labels.forEach(lb => {
-    lb.w = ctx.measureText(lb.text).width + 12; lb.h = 15;
+    lb.w = ctx.measureText(lb.text).width + 10; lb.h = 14;
     lb.x = Math.max(4, geom.plotW - lb.w - 5);
     lb.topL = Math.max(2, Math.min(geom.priceH - lb.h - 2,
       lb.top + (blockH - lb.h) / 2));
@@ -1224,16 +1211,15 @@ function drawAggression() {
     if (labels[i].topL > maxTop) labels[i].topL = Math.max(2, maxTop);
   }
   labels.forEach(lb => {
-    ctx.globalAlpha = 0.92;
+    ctx.globalAlpha = 0.72;
     ctx.fillStyle = light ? '#FFFFFF' : '#0B1220';
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(lb.x, lb.topL, lb.w, lb.h, 7);
     else ctx.rect(lb.x, lb.topL, lb.w, lb.h);
     ctx.fill();
-    ctx.strokeStyle = lb.color; ctx.lineWidth = 1; ctx.stroke();
     ctx.globalAlpha = 1; ctx.fillStyle = lb.color;
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(lb.text, lb.x + 6, lb.topL + lb.h / 2 + 0.5);
+    ctx.fillText(lb.text, lb.x + 5, lb.topL + lb.h / 2 + 0.5);
   });
   if (bridge) {
     const price = bridge.ultimo || state.bars[state.bars.length - 1].c;
@@ -1241,28 +1227,28 @@ function drawAggression() {
     const side = (bridge.saldo || 0) >= 0 ? 'compra' : 'venda';
     const color = col[side];
     const top = side === 'compra' ? y - blockH : y;
-    ctx.globalAlpha = 0.16; ctx.fillStyle = color;
+    const blockW = Math.min(200, Math.max(90, geom.plotW * 0.34));
+    const bx0 = geom.plotW - blockW;
+    ctx.globalAlpha = 0.08; ctx.fillStyle = color;
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(0, top, geom.plotW, blockH, 5);
-    else ctx.rect(0, top, geom.plotW, blockH);
+    if (ctx.roundRect) ctx.roundRect(bx0, top, blockW, blockH, 4);
+    else ctx.rect(bx0, top, blockW, blockH);
     ctx.fill();
-    ctx.globalAlpha = 0.9; ctx.strokeStyle = color; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(0, Math.round(y) + 0.5);
+    ctx.globalAlpha = 0.6; ctx.strokeStyle = color; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(bx0, Math.round(y) + 0.5);
     ctx.lineTo(geom.plotW, Math.round(y) + 0.5); ctx.stroke();
-    const text = 'Agressão real ' + side + ' · ' + fmt(price) +
-      ' · compra ' + fmt(bridge.agressao_compra, 0) + ' · venda ' +
-      fmt(bridge.agressao_venda, 0) + ' · saldo ' + fmt(bridge.saldo, 0);
-    ctx.font = '600 9.5px Inter,sans-serif';
+    const text = fmt(price) + ' · saldo ' + fmt(bridge.saldo, 0);
+    ctx.font = '600 9px Inter,sans-serif';
     const w = Math.min(geom.plotW - 8, ctx.measureText(text).width + 12);
     const x = Math.max(4, geom.plotW - w - 5);
     const ty = Math.max(2, Math.min(geom.priceH - 17,
       top + (blockH - 15) / 2));
-    ctx.globalAlpha = 0.94;
+    ctx.globalAlpha = 0.72;
     ctx.fillStyle = light ? '#FFFFFF' : '#0B1220';
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x, ty, w, 15, 7);
     else ctx.rect(x, ty, w, 15);
-    ctx.fill(); ctx.strokeStyle = color; ctx.stroke();
+    ctx.fill();
     ctx.globalAlpha = 1; ctx.fillStyle = color;
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(text, x + 6, ty + 8);
