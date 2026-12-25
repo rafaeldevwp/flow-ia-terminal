@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FlowGraph — protótipo Smart Money</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="css/prototipo-smart-money.css">
+<link rel="stylesheet" href="css/prototipo-smart-money.css?v=2">
 </head>
 <body>
 <header class="top">
@@ -22,7 +22,11 @@
     <button class="btn small" id="temaBtn" type="button">☀️ Claro</button>
   </div>
 </header>
-<p id="formError" class="form-error" role="alert" hidden></p>
+<div id="errorBox" class="error-box" role="alert" hidden>
+  <p id="formError" class="form-error"></p>
+  <button class="btn small" id="retryBtn" type="button" hidden>
+    Tentar de novo</button>
+</div>
 <main>
   <section class="card controls">
     <div class="row wrap">
@@ -151,6 +155,6 @@
       a validação que falta é paper daqui para frente, sem mudar a regra.</p>
   </section>
 </main>
-<script src="js/prototipo-smart-money.js"></script>
+<script src="js/prototipo-smart-money.js?v=2"></script>
 </body>
 </html>

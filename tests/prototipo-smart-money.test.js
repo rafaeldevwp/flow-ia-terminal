@@ -256,3 +256,43 @@ test('exemplo real: PETR4 snapshot 60m gera marcas e funil', () => {
   assert.equal(s.funnel.candles, get('60m').length);
   assert.ok(s.funnel.sweeps >= s.funnel.vies);
 });
+
+test('regressão 25/12: candle null do Yahoo ao vivo não quebra', () => {
+  /* payload no formato real do Yahoo: feriado/sem negócio = null em
+     OHLC/volume. isFinite(null) é true — o filtro antigo deixava o
+     null entrar e a análise quebrava no aparelho do usuário. */
+  const rows = flat(120);
+  const ts = rows.map((_, i) => 1700000000 + i * 3600);
+  const q = { open: [], high: [], low: [], close: [], volume: [] };
+  rows.forEach((r, i) => {
+    const nulo = i === 30 || i === 31 || i === 77;
+    q.open.push(nulo ? null : r[0]); q.high.push(nulo ? null : r[1]);
+    q.low.push(nulo ? null : r[2]); q.close.push(nulo ? null : r[3]);
+    q.volume.push(nulo ? null : 1000);
+  });
+  const json = { chart: { result: [{ timestamp: ts,
+    indicators: { quote: [q] } }] } };
+  const limpos = C.barsFromYahoo(json);
+  assert.equal(limpos.length, 117, 'nulls descartados');
+  assert.ok(limpos.every(b => [b.t, b.o, b.h, b.l, b.c]
+    .every(v => typeof v === 'number' && isFinite(v) && v > 0)));
+  /* motor também se defende se receber série suja direto */
+  const sujos = rows.map((r, i) => i === 30
+    ? { t: ts[i], o: null, h: null, l: null, c: null, v: null }
+    : { t: ts[i], o: r[0], h: r[1], l: r[2], c: r[3], v: 1000 });
+  const an = C.analyze(sujos, {}, '60m');
+  assert.ok(Array.isArray(an.marks));
+  assert.ok(C.biasDaily(sujos, {}).label);
+  const s = C.strategy(sujos, sujos, {});
+  assert.ok(s.total && s.funnel.candles === 119);
+  assert.equal(C.cleanBars([null, undefined, {}, { t: 1, o: 0,
+    h: 1, l: 1, c: 1 }]).length, 0);
+  assert.throws(() => C.barsFromYahoo({ chart: { result: null } }),
+    /sem candles/);
+  /* página: erro amigável com tentar de novo + assets versionados */
+  const html = fs.readFileSync(
+    new URL('prototipo-smart-money.html', root), 'utf8');
+  assert.match(html, /id="retryBtn"/);
+  assert.match(html, /prototipo-smart-money\.js\?v=\d+/);
+  assert.match(html, /prototipo-smart-money\.css\?v=\d+/);
+});

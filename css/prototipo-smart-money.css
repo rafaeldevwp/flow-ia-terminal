@@ -49,8 +49,10 @@ main{max-width:1280px;margin:0 auto;padding:8px 16px 40px}
 .badge.proto{color:var(--warn);border-color:var(--warn)}
 .info{color:var(--mut)}
 .mut{color:var(--mut);font-size:13px}
-.form-error{max-width:1280px;margin:8px auto 0;padding:10px 16px;
-  color:var(--bad);font-weight:600}
+.error-box{max-width:1280px;margin:8px auto 0;padding:10px 16px;
+  display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.error-box[hidden]{display:none}
+.form-error{margin:0;color:var(--bad);font-weight:600;flex:1 1 240px}
 .layers{border:1px solid var(--line);border-radius:10px;margin:6px 0 10px;
   display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 12px}
 .layers legend{font-size:13px;color:var(--mut);padding:0 6px}

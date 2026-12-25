@@ -36,6 +36,44 @@ const SmartMoneyCore = (() => {
     return isFinite(v) ? v : NaN;
   }
 
+  /* Limpeza de candles: o Yahoo ao vivo devolve null em OHLC/volume
+     (feriado, candle sem negócio) e isFinite(null) é true — sem este
+     filtro o null entrava na série e quebrava a análise inteira
+     (defeito visto no aparelho em 25/12/2026). Só número de verdade,
+     positivo; h/l normalizados; volume inválido vira 0. */
+  function cleanBars(bars) {
+    if (!Array.isArray(bars)) return [];
+    const out = [];
+    bars.forEach(b => {
+      if (!b) return;
+      const { t, o, h, l, c } = b;
+      if (![t, o, h, l, c].every(v =>
+          typeof v === 'number' && isFinite(v))) return;
+      if (t <= 0 || o <= 0 || h <= 0 || l <= 0 || c <= 0) return;
+      out.push({ t, o, c,
+        h: Math.max(h, o, c), l: Math.min(l, o, c),
+        v: typeof b.v === 'number' && isFinite(b.v) && b.v > 0
+          ? b.v : 0 });
+    });
+    return out;
+  }
+  /* payload bruto do Yahoo chart -> candles limpos */
+  function barsFromYahoo(json) {
+    const res = json && json.chart && json.chart.result &&
+      json.chart.result[0];
+    if (!res || !Array.isArray(res.timestamp) ||
+        !res.indicators || !res.indicators.quote ||
+        !res.indicators.quote[0])
+      throw new Error('sem candles');
+    const q = res.indicators.quote[0];
+    const bars = cleanBars(res.timestamp.map((t, i) => ({
+      t, o: q.open && q.open[i], h: q.high && q.high[i],
+      l: q.low && q.low[i], c: q.close && q.close[i],
+      v: q.volume && q.volume[i] })));
+    if (!bars.length) throw new Error('sem candles');
+    return bars;
+  }
+
   /* ATR14 (média simples do TR); atr[i] só é conhecido no fecho de i,
      decisões no candle i usam atr[i-1] ("até o candle anterior") */
   function atrSeries(bars, period) {
@@ -288,12 +326,15 @@ const SmartMoneyCore = (() => {
         : 'equilibrium', fonte };
   }
 
-  const fmtP = v => v.toLocaleString('pt-BR',
-    { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtP = v => typeof v === 'number' && isFinite(v)
+    ? v.toLocaleString('pt-BR',
+      { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : '—';
 
   /* análise completa até o fim da série entregue (replay entrega a
      série truncada: marca só existe se knownIdx <= cursor) */
-  function analyze(bars, params, tf) {
+  function analyze(barsIn, params, tf) {
+    const bars = cleanBars(barsIn);
     const p = Object.assign({}, DEFAULTS, params || {});
     const atr = atrSeries(bars, 14);
     const pivInt = pivots(bars, p.kInt);
@@ -476,7 +517,8 @@ const SmartMoneyCore = (() => {
 
   /* viés diário: HH/HL confirmado (k=5) + posição vs equilibrium
      de 60 sessões. Sem score: devolve os fatos e o conflito. */
-  function biasDaily(daily, params) {
+  function biasDaily(dailyIn, params) {
+    const daily = cleanBars(dailyIn);
     const p = Object.assign({}, DEFAULTS, params || {});
     if (!daily || daily.length < 70)
       return { bias: 0, label: 'sem histórico diário suficiente',
@@ -524,13 +566,19 @@ const SmartMoneyCore = (() => {
      invalidação por fecho além do fundo do FVG; time-stop 10
      sessões; stop antes do alvo no mesmo candle; gap sai na
      abertura; custos/slippage declarados. */
-  function strategy(bars60, daily, params) {
+  function strategy(bars60In, dailyIn, params) {
+    const bars60 = cleanBars(bars60In), daily = cleanBars(dailyIn);
     const p = Object.assign({}, DEFAULTS, params || {});
     const funnel = { candles: bars60.length, vies: 0, sweeps: 0,
       displacementFvg: 0, alvoOk: 0, ordens: 0, fills: 0, trades: 0 };
     const trades = [];
-    if (bars60.length < 80 || !daily || daily.length < 70)
-      return { funnel, trades, note: 'histórico insuficiente' };
+    if (bars60.length < 80 || !daily || daily.length < 70) {
+      const zero = { trades: 0, winRate: 0, netR: 0,
+        profitFactor: 0, maxDD_R: 0 };
+      return { funnel, trades, total: zero, treino: zero,
+        foraAmostra: zero, note: 'histórico insuficiente',
+        premissas: 'histórico insuficiente para testar' };
+    }
     const an = analyze(bars60, p, '60m');
     const sweeps = an.marks.filter(m => m.layer === 'varredura' &&
       m.type.startsWith('Varredura'));
@@ -669,7 +717,8 @@ const SmartMoneyCore = (() => {
         '%/lado + slippage ' + p.slipBps + ' bps/lado' };
   }
 
-  return { DEFAULTS, parseNumBR, atrSeries, atrPrev, pivots,
+  return { DEFAULTS, parseNumBR, cleanBars, barsFromYahoo,
+    atrSeries, atrPrev, pivots,
     isDisplacement, structure, equalLevels, poolOutcome, fvgScan,
     obFromDisplacement, zoneLifecycle, premiumDiscount, analyze,
     biasDaily, strategy, sessionKey };
@@ -731,9 +780,10 @@ if (typeof document !== 'undefined') {
     const e = el.closest('.fld')?.querySelector('.ferr');
     if (e) { e.hidden = !msg; e.textContent = msg || ''; }
   }
-  function showError(msg) {
-    const e = $('formError');
-    e.hidden = !msg; e.textContent = msg || '';
+  function showError(msg, retry) {
+    $('errorBox').hidden = !msg;
+    $('formError').textContent = msg || '';
+    $('retryBtn').hidden = !retry;
   }
   function readParams() {
     const fields = [['pEqAtr', 'eqAtr', 'Equal ×ATR', 0.01, 1],
@@ -771,8 +821,9 @@ if (typeof document !== 'undefined') {
   }
   function barsFromSnapshot(series, tf) {
     const rows = (series && series[tf === '1wk' ? '1d' : tf]) || [];
-    const bars = rows.map(r => ({ t: r[0], o: r[1], h: r[2],
-      l: r[3], c: r[4], v: r[5] || 0 }));
+    const bars = C.cleanBars(rows.map(r => Array.isArray(r)
+      ? { t: r[0], o: r[1], h: r[2], l: r[3], c: r[4], v: r[5] }
+      : null));
     return tf === '1wk' ? toWeekly(bars) : bars;
   }
   function fetchLive(ticker, tf) {
@@ -791,20 +842,9 @@ if (typeof document !== 'undefined') {
       .then(r => { if (timer) clearTimeout(timer);
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json(); })
-      .then(json => {
-        const res = json && json.chart && json.chart.result &&
-          json.chart.result[0];
-        if (!res || !res.timestamp) throw new Error('sem candles');
-        const q = res.indicators.quote[0], bars = [];
-        res.timestamp.forEach((t, i) => {
-          if ([q.open[i], q.hi || q.high[i], q.low[i], q.close[i]]
-              .every(isFinite))
-            bars.push({ t, o: q.open[i], h: q.high[i], l: q.low[i],
-              c: q.close[i], v: (q.volume && q.volume[i]) || 0 });
-        });
-        if (!bars.length) throw new Error('sem candles');
-        return bars;
-      });
+      /* barsFromYahoo descarta candle com null (feriado/sem negócio):
+         isFinite(null) é true e o null quebrava a análise no aparelho */
+      .then(json => C.barsFromYahoo(json));
   }
   function loadData(ticker, tf) {
     return fetch('data-pro/' + ticker + '.json')
@@ -814,14 +854,15 @@ if (typeof document !== 'undefined') {
         const bars = barsFromSnapshot(d.series, tf);
         const daily = barsFromSnapshot(d.series, '1d');
         if (bars.length < 40) throw new Error('poucos candles');
-        return fetchLive(ticker, tf === '1d' || tf === '1wk'
-            ? '1d' : tf)
-          .then(live => {
-            const liveBars = tf === '1wk' ? toWeekly(live)
-              : tf === '1d' ? live : live;
+        return Promise.all([
+            fetchLive(ticker, tf === '1d' || tf === '1wk' ? '1d' : tf),
+            fetchLive(ticker, '1d').catch(() => null)])
+          .then(([live, liveDaily]) => {
+            const liveBars = tf === '1wk' ? toWeekly(live) : live;
             const useLive = liveBars.length > bars.length;
             return { bars: useLive ? liveBars : bars,
-              daily: tf === '1d' && useLive ? liveBars : daily,
+              daily: liveDaily && liveDaily.length > daily.length
+                ? liveDaily : daily,
               fonte: (useLive
                 ? 'Yahoo via proxy próprio (delay ~15 min)'
                 : 'snapshot Yahoo de ' +
@@ -1116,12 +1157,18 @@ if (typeof document !== 'undefined') {
         r.fonte + '.';
       savePrefs(); recompute();
     } catch (e) {
-      showError('Não carregou ' + ticker + ': ' + e.message +
-        '. Confira o código e tente de novo.');
-      $('dataInfo').textContent = 'Sem dados para ' + ticker + '.';
+      /* nunca tela quebrada nem erro cru de JS: mensagem clara,
+         tentar de novo, e o gráfico anterior fica onde estava */
+      showError('Não carregou ' + ticker + ' agora (fonte de dados ' +
+        'indisponível ou código sem histórico). Confira o papel ou ' +
+        'toque em Tentar de novo.', true);
+      $('dataInfo').textContent = state.bars.length
+        ? 'Mantendo os dados anteriores de ' + state.ticker + '.'
+        : 'Sem dados para ' + ticker + ' ainda.';
     } finally { $('loadBtn').disabled = false; }
   }
   $('loadBtn').onclick = load;
+  $('retryBtn').onclick = load;
   $('ticker').addEventListener('keydown', e => {
     if (e.key === 'Enter') load();
   });
@@ -1251,8 +1298,10 @@ if (typeof document !== 'undefined') {
         '. Seleção no mesmo período não é validação; o teste que ' +
         'falta é paper daqui para frente sem mudar a regra.</p>';
     } catch (e) {
-      $('stratStatus').textContent = 'Não executou: ' + e.message;
-      showError('Não executou a estratégia: ' + e.message);
+      $('stratStatus').textContent = 'Não executou: fonte de dados ' +
+        'indisponível agora. Tente de novo em instantes.';
+      showError('Não executou a estratégia agora (dados ' +
+        'indisponíveis). Toque em Tentar de novo.', true);
     } finally { $('runStrategy').disabled = false; }
   };
 
