@@ -2201,7 +2201,7 @@ body.app-shell #delayBadge.fg-status{flex:0 0 auto;font-size:11px;letter-spacing
   border:1px solid #16C784;background:transparent;color:#A7F3D0;font-weight:800}
 #fgToolStrip{display:none;flex:0 0 auto;padding:4px 8px;border-bottom:1px solid #14213C}
 #fgToolStrip.on{display:block}
-#fgToolStrip #liqPanel,#fgToolStrip #structPanel,#fgToolStrip #aggPanel{
+#fgToolStrip #liqPanel,#fgToolStrip #structPanel,#fgToolStrip #aggPanel,#fgToolStrip #smPanel{
   position:static!important;max-width:none!important;width:auto;max-height:132px;overflow-y:auto}
 
 /* régua recolhível em fluxo, nunca sobre candles */
@@ -3123,3 +3123,11 @@ transition:transform .25s;z-index:50;font-size:14px;text-align:center}
   border:1px solid var(--bad);color:var(--txt);border-radius:10px;
   padding:10px 12px;font-size:14px;line-height:1.5;margin:0 0 10px}
 #btToast{pointer-events:none}
+
+/* v38 — Smart Money oficial: painel na faixa de ferramentas com
+   altura própria e rolagem interna; empurra o gráfico, nunca cobre
+   TF, preço nem candles. Paisagem baixa: teto menor, rola por dentro. */
+#fgToolStrip #smPanel{max-height:min(42dvh,400px)}
+@media(max-height:560px){
+  #fgToolStrip #smPanel{max-height:min(52dvh,300px)}
+}

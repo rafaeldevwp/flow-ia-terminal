@@ -58,7 +58,7 @@ test('movimentação: aba no módulo e na tela cheia, auto 15 min, delay declara
   assert.match(full, /id="tabRadar"/);
 });
 
-test('movimentação: versão v37', () => {
-  assert.match(read('version.json'), /"version":"v37"/);
-  assert.match(read('sw.js'), /APP_VERSION = 'v37'/);
+test('movimentação: versão v38', () => {
+  assert.match(read('version.json'), /"version":"v38"/);
+  assert.match(read('sw.js'), /APP_VERSION = 'v38'/);
 });

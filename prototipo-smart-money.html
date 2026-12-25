@@ -1,160 +1,29 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="escuro">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>FlowGraph — protótipo Smart Money</title>
-<meta name="robots" content="noindex">
-<link rel="stylesheet" href="css/prototipo-smart-money.css?v=2">
+<meta name="theme-color" content="#0B0F1A">
+<title>Protótipo Smart Money — agora é oficial · FlowGraph</title>
+<link rel="icon" href="icons/icon.svg">
+<style>
+body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;
+background:#0B0F1A;color:#F2F5FA;font-family:Inter,system-ui,sans-serif;padding:24px}
+main{max-width:420px;text-align:center;line-height:1.65}
+h1{font-size:18px;margin:0 0 8px}p{color:#8A94A8;font-size:14px;margin:0 0 18px}
+a{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;
+border:1px solid #A78BFA;border-radius:999px;color:#A78BFA;font-weight:750;text-decoration:none}
+</style>
+<script>
+var q=new URLSearchParams(location.search);
+if(!q.get('tool'))q.set('tool','smart-money');
+location.replace('./?'+q.toString()+location.hash);
+</script>
 </head>
-<body>
-<header class="top">
-  <div>
-    <h1>Smart Money <span class="badge proto">protótipo</span></h1>
-    <p class="sub">SMC/ICT como <b>hipótese de leitura de preço</b> em candles
-      fechados — estrutura, liquidez, varredura, displacement, FVG, OB/breaker
-      e premium/discount, cada marca com a regra que a gerou e o candle em que
-      passou a ser conhecida. <b>Não prova compra institucional.</b>
-      Oficial v37 intacta; escrita só neste protótipo. Sem ordem real.</p>
-  </div>
-  <div class="topbtns">
-    <a class="btn small" href="index.html">← FlowGraph oficial</a>
-    <button class="btn small" id="temaBtn" type="button">☀️ Claro</button>
-  </div>
-</header>
-<div id="errorBox" class="error-box" role="alert" hidden>
-  <p id="formError" class="form-error"></p>
-  <button class="btn small" id="retryBtn" type="button" hidden>
-    Tentar de novo</button>
-</div>
-<main>
-  <section class="card controls">
-    <div class="row wrap">
-      <label class="fld grow"><span>Papel</span>
-        <input id="ticker" list="tickers" value="PETR4" autocomplete="off"
-          autocapitalize="characters" spellcheck="false">
-        <datalist id="tickers"></datalist><span class="ferr" hidden></span></label>
-      <label class="fld"><span>Tempo gráfico</span>
-        <select id="tf">
-          <option value="15m">15 min</option>
-          <option value="30m">30 min</option>
-          <option value="60m" selected>60 min</option>
-          <option value="1d">Diário</option>
-          <option value="1wk">Semanal</option>
-        </select><span class="ferr" hidden></span></label>
-      <button class="btn primary" id="loadBtn" type="button">Carregar</button>
-    </div>
-    <p id="dataInfo" class="info">Carregando…</p>
-    <fieldset class="layers">
-      <legend>Camadas</legend>
-      <label><input type="checkbox" data-layer="estrutura" checked> Estrutura</label>
-      <label><input type="checkbox" data-layer="liquidez" checked> Liquidez</label>
-      <label><input type="checkbox" data-layer="varredura" checked> Varredura</label>
-      <label><input type="checkbox" data-layer="displacement"> Displacement</label>
-      <label><input type="checkbox" data-layer="fvg" checked> FVG</label>
-      <label><input type="checkbox" data-layer="ob" checked> OB/Breaker</label>
-      <label><input type="checkbox" data-layer="premium" checked> Premium/Discount</label>
-      <label><input type="checkbox" id="alertsOn"> Alertas (página aberta)</label>
-    </fieldset>
-    <p id="alertBanner" class="alert" role="status" hidden></p>
-    <details class="paramsBox">
-      <summary>Parâmetros congelados (editáveis, aceita vírgula)</summary>
-      <div class="params">
-        <label class="fld"><span>Equal: tolerância ×ATR</span>
-          <input id="pEqAtr" inputmode="decimal" value="0,10">
-          <span class="ferr" hidden></span></label>
-        <label class="fld"><span>Varredura: pavio ×ATR</span>
-          <input id="pSweepAtr" inputmode="decimal" value="0,05">
-          <span class="ferr" hidden></span></label>
-        <label class="fld"><span>Displacement: range ×ATR</span>
-          <input id="pDispRange" inputmode="decimal" value="1,2">
-          <span class="ferr" hidden></span></label>
-        <label class="fld"><span>FVG mínimo ×ATR</span>
-          <input id="pFvgMin" inputmode="decimal" value="0,05">
-          <span class="ferr" hidden></span></label>
-        <label class="fld"><span>Custo %/lado (estratégia)</span>
-          <input id="pCostPct" inputmode="decimal" value="0,06">
-          <span class="ferr" hidden></span></label>
-        <label class="fld"><span>Slippage bps/lado</span>
-          <input id="pSlipBps" inputmode="decimal" value="5">
-          <span class="ferr" hidden></span></label>
-      </div>
-      <p class="mut">Pivô interno k=2 (conhecido 2 candles depois), externo k=5;
-        ATR14 até o candle anterior; equal ≤0,15% e ≥5 candles; aceitação
-        2 fechos ou ≥0,25×ATR; displacement corpo ≥60% e fecho nos 25%
-        extremos; zonas expiram em 60 candles; máx. 3 zonas ativas/lado no
-        desenho. Mudar parâmetro cria outra versão da regra — o resultado
-        anterior não vale para ela.</p>
-      <button class="btn" id="applyParams" type="button">Aplicar parâmetros</button>
-    </details>
-  </section>
-
-  <section class="card chartCard">
-    <div class="chartHead">
-      <h2 id="chartTitle">Gráfico</h2>
-      <span id="biasInfo" class="info"></span>
-    </div>
-    <div class="chartWrap"><canvas id="chart" aria-label="Gráfico de candles com marcas Smart Money"></canvas></div>
-    <div class="replay">
-      <button class="btn small" id="replayToggle" type="button">⏪ Replay</button>
-      <span id="replayCtrls" hidden>
-        <button class="btn small" id="stepBack10" type="button">−10</button>
-        <button class="btn small" id="stepBack" type="button">−1</button>
-        <button class="btn small" id="playBtn" type="button">▶</button>
-        <button class="btn small" id="stepFwd" type="button">+1</button>
-        <button class="btn small" id="stepFwd10" type="button">+10</button>
-        <input id="cursor" type="range" min="30" value="30" aria-label="Cursor do replay">
-        <span id="cursorInfo" class="info"></span>
-      </span>
-      <span class="mut">arraste o gráfico para navegar · marcas só aparecem
-        no candle em que são conhecidas (known_time)</span>
-    </div>
-    <div id="markDetail" class="detail" hidden></div>
-  </section>
-
-  <div class="grid">
-    <section class="card">
-      <h2>Marcas <span id="marksCount" class="info"></span></h2>
-      <label class="fld"><span>Estado</span>
-        <select id="stateFilter">
-          <option value="">Todos</option>
-          <option value="ativa">Ativa</option>
-          <option value="confirmada">Confirmada</option>
-          <option value="varrida">Varrida</option>
-          <option value="aceita">Aceita</option>
-          <option value="mitigada">Mitigada</option>
-          <option value="consumida">Consumida</option>
-          <option value="invalidada">Invalidada</option>
-          <option value="expirada">Expirada</option>
-        </select><span class="ferr" hidden></span></label>
-      <div id="marks" class="marks"></div>
-    </section>
-
-    <section class="card">
-      <h2>Estratégia congelável (hipótese)</h2>
-      <p class="mut">Viés 1D HH/HL acima do equilibrium de 60 sessões +
-        varredura de sell-side no 60m + displacement/MSS com FVG em até
-        6 candles; limite no topo do FVG válido 12 candles; stop
-        0,10×ATR além da varredura; alvo menor entre liquidez externa e
-        2R (mínimo 1,5R); invalidação por fecho além do FVG; time-stop
-        10 sessões; espelho vendedor. Sem promessa: funil e resultado
-        com treino/fora da amostra.</p>
-      <button class="btn primary big" id="runStrategy" type="button">
-        Rodar teste da estratégia (60m)</button>
-      <p id="stratStatus" class="info"></p>
-      <div id="stratResult"></div>
-    </section>
-  </div>
-
-  <section class="card">
-    <h2>O que esta ferramenta não faz</h2>
-    <p class="mut">Não detecta instituição, não usa book/tick/agressão e não
-      implementa killzone, silver bullet, Judas swing, AMD nem inducement
-      como sinal — são narrativas sem regra falseável em OHLCV fechado.
-      Varredura, FVG e OB são zonas de observação com regra declarada;
-      a validação que falta é paper daqui para frente, sem mudar a regra.</p>
-  </section>
-</main>
-<script src="js/prototipo-smart-money.js?v=2"></script>
-</body>
-</html>
+<body><main>
+<h1>Protótipo Smart Money virou oficial (v38)</h1>
+<p>Promovido para o FlowGraph oficial, no menu lateral do gráfico,
+preservando preferências do protótipo, desenhos, posições, layouts,
+alertas, planos e backtest. Redirecionando…</p>
+<a href="./?tool=smart-money">Abrir o Smart Money</a>
+</main></body></html>

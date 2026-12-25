@@ -81,7 +81,7 @@ test('RSS do Google Notícias: parse de manchetes', () => {
   assert.ok(items[0].at > 0);
 });
 
-test('integração Warren v37 sem regressão de desenho', () => {
+test('integração Warren v38 sem regressão de desenho', () => {
   const warren = read('js/modules/13-warren.js');
   assert.match(warren, /warrenFund/);
   assert.match(warren, /Fundamentos e eventos\?/);
@@ -90,9 +90,9 @@ test('integração Warren v37 sem regressão de desenho', () => {
   const index = read('index.html');
   assert.match(index, /22-fundamentos\.js/);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v37/);
+  assert.match(sw, /flow-ia-terminal-v38/);
   assert.match(sw, /22-fundamentos\.js/);
-  assert.equal(JSON.parse(read('version.json')).version, 'v37');
+  assert.equal(JSON.parse(read('version.json')).version, 'v38');
   // desenho do Warren continua sem objeto de fundamento (não polui)
   assert.ok(!/fundamento/.test(warren.split('buildDrawings')[1].split('drawSelection')[0]));
 });

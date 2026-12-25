@@ -84,13 +84,13 @@
     cursorCat: 'Cursor', lines: 'Linhas', fib: 'Fibonacci',
     patterns: 'Padrões', shapes: 'Formas', annotate: 'Medida',
     erase: 'Apagar', liqRailBtn: 'Liquidez', structRailBtn: 'Estrutura',
-    aggRailBtn: 'Agressão', indBtn: 'Indicadores', drawBtn: 'Desenhos',
+    aggRailBtn: 'Agressão', smRailBtn: 'Smart Money', indBtn: 'Indicadores', drawBtn: 'Desenhos',
     undoBtn: 'Desfazer', eyeRailBtn: 'Ocultar', clearDraw: 'Limpar',
     gearBtn: 'Ajustes'
   };
   function toolGroup(key) {
     if (['cursorCat', 'lines', 'fib', 'patterns', 'shapes', 'annotate', 'erase'].indexOf(key) >= 0) return 'Desenho';
-    if (['liqRailBtn', 'structRailBtn', 'aggRailBtn', 'indBtn'].indexOf(key) >= 0) return 'Análise';
+    if (['liqRailBtn', 'structRailBtn', 'aggRailBtn', 'smRailBtn', 'indBtn'].indexOf(key) >= 0) return 'Análise';
     return 'Gestão';
   }
 
@@ -574,7 +574,9 @@
     new MutationObserver(function () {
       /* botão da agressão entra depois; nomeia sem loop infinito */
       var agg = $('aggRailBtn');
-      if (agg && !agg.querySelector('.fg-tool-name')) {
+      var sm = $('smRailBtn');
+      if ((agg && !agg.querySelector('.fg-tool-name')) ||
+          (sm && !sm.querySelector('.fg-tool-name'))) {
         clearTimeout(railTimer);
         railTimer = setTimeout(decorateRail, 0);
       }
@@ -697,12 +699,12 @@
       toolStrip.id = 'fgToolStrip';
       chartcol.insertBefore(toolStrip, chartBody);
     }
-    ['liqPanel', 'structPanel', 'aggPanel'].forEach(function (id) {
+    ['liqPanel', 'structPanel', 'aggPanel', 'smPanel'].forEach(function (id) {
       var el = $(id);
       if (el && el.parentNode !== toolStrip) toolStrip.appendChild(el);
     });
     toolStrip.classList.toggle('on',
-      ['liqPanel', 'structPanel', 'aggPanel'].some(function (id) {
+      ['liqPanel', 'structPanel', 'aggPanel', 'smPanel'].some(function (id) {
         var el = $(id); return el && !el.hidden;
       }));
     /* painel docked: empurra o gráfico, nunca cobre TF */

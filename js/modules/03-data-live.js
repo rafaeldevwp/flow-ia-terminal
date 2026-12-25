@@ -482,6 +482,11 @@ function acceptLiveBars(ticker,tf,parsed,proxy,sourceSymbol,fallback){
 async function refreshLive(reason){
   const L=state.live;
   if(!state.data)return;
+  /* replay oficial: futuro escondido — polling/atualização pausados
+     para não restaurar a série inteira por cima do cursor */
+  if(document.body.classList.contains('pp-replaying')){
+    scheduleLive();return;
+  }
   const key=liveKey();
   /* uma requisição por vez — mas busca pendurada há mais de 50s não
      pode travar o TF para sempre: ela é cancelada e refeita. */
@@ -507,6 +512,8 @@ async function refreshLive(reason){
       result.fallback='1d';
     }
     if(gen!==liveGen||liveKey()!==key)return;
+    /* busca que começou antes do replay não pode vazar futuro */
+    if(document.body.classList.contains('pp-replaying'))return;
     acceptLiveBars(ticker,tf,result.parsed,result.proxy,result.sourceSymbol,result.fallback);
     if(!inSnapshot(ticker))importAllTfs(ticker);
     else refreshOtherTfs(ticker);
