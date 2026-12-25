@@ -60,7 +60,7 @@ test('v37: boot/workspace não fecha o Backtest aberto', () => {
 });
 
 test('v37: versão publicada coerente', () => {
-  assert.equal(JSON.parse(read('../version.json')).version, 'v39');
-  assert.match(read('../sw.js'), /APP_VERSION = 'v39'/);
-  assert.match(read('../js/modules/17-update.js'), /APP_VERSION='v39'/);
+  assert.equal(JSON.parse(read('../version.json')).version, 'v40');
+  assert.match(read('../sw.js'), /APP_VERSION = 'v40'/);
+  assert.match(read('../js/modules/17-update.js'), /APP_VERSION='v40'/);
 });

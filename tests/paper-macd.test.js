@@ -172,7 +172,7 @@ test('migração v39: pendente ITSA4 sobrevive, sem duplicar/ressuscitar', () =>
 test('oficial v39: módulo, entradas, redirect e órfãos fora', () => {
   const read = p => fs.readFileSync(new URL(p, root), 'utf8');
   const html = read('index.html');
-  assert.match(html, /id="appVersion">v39</);
+  assert.match(html, /id="appVersion">v40</);
   assert.match(html, /Paper MACD/);
   assert.ok(html.includes('js/modules/00-migracao-v39.js'));
   assert.ok(html.includes('js/modules/29-paper-macd.js'));
@@ -185,7 +185,7 @@ test('oficial v39: módulo, entradas, redirect e órfãos fora', () => {
   assert.ok(redir.includes("q.set('module','paper-macd')"));
   assert.ok(!fs.existsSync(new URL('js/prototipo-paper-macd.js', root)));
   assert.ok(!fs.existsSync(new URL('css/prototipo-paper-macd.css', root)));
-  assert.equal(JSON.parse(read('version.json')).version, 'v39');
-  assert.match(read('sw.js'), /flow-ia-terminal-v39/);
+  assert.equal(JSON.parse(read('version.json')).version, 'v40');
+  assert.match(read('sw.js'), /flow-ia-terminal-v40/);
   assert.ok(read('sw.js').includes('js/modules/29-paper-macd.js'));
 });

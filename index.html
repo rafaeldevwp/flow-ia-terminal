@@ -61,7 +61,7 @@
     <p><b>Backtest</b> (🧪 no trilho de módulos, aba Backtest no celular ou menu ⋯): as 19 estratégias do pool com parâmetros editáveis, papel/TF/período, capital, custos e slippage declarados e motor sem lookahead — sinal executa na abertura do candle seguinte, stop e alvo no mesmo candle resolve pelo stop (trade marcado ambíguo), gap preenche na abertura. Relatório com curva, drawdown, Sharpe/Sortino com fórmula aberta e trades clicáveis no gráfico; otimização com treino/teste 70/30, walk-forward e alerta de colapso no teste; salvar, comparar e exportar CSV/NTSL (não compilado). Abre vinculado ao papel e TF atuais do gráfico. Backtest não é prova: a validação é paper daqui para frente, regra congelada.</p>
     <p><b>Smart Money</b> (◆ no menu lateral, abaixo da agressão): SMC/ICT como hipótese de leitura de preço em candles fechados — estrutura BOS/CHoCH/MSS, liquidez em equal highs/lows, varredura × aceitação, displacement, FVG, order block/breaker e premium/discount, camadas ligáveis, painel com a regra e o known_time de cada marca, viés diário × gatilho do TF, estratégia congelável com funil e alertas só com a página aberta (delay ~15 min). Começa desligado e enxuto (máx. 3 zonas ativas por lado). <b>Não prova compra institucional</b> e não envia ordem real; no replay as marcas só aparecem quando seriam conhecidas.</p>
     <p><b>Paper MACD × varredura</b> (📝 no trilho de módulos, aba Paper no celular ou menu ⋯): validação para frente da regra congelada MACD 12/26/9 diário só compras + varredura sell-side Smart Money nos últimos 12 candles, entrada na abertura seguinte, stop 1,5×ATR, alvo 2R, custos declarados, funil/pendentes/log em R e CSV — <b>sem ordem real</b>; histórico anterior é backtest, não entra no resultado.</p>
-    <p>Versão do app: <b id="appVersion">v39</b>. Se algo parecer desatualizado, Ajustes do gráfico (⚙) → <b>Forçar atualização</b> limpa o cache do app sem apagar desenhos, posições nem layouts.</p>
+    <p>Versão do app: <b id="appVersion">v40</b>. Se algo parecer desatualizado, Ajustes do gráfico (⚙) → <b>Forçar atualização</b> limpa o cache do app sem apagar desenhos, posições nem layouts.</p>
     <p>Atalhos: <b>Ctrl+K</b> busca, <b>Ctrl+\</b> mostra/esconde a área do módulo (Radar, Notícias, Posições, boleta), <b>Ctrl+Z</b> desfaz desenho, <b>Delete/Backspace</b> apaga o elemento selecionado (desenho, indicador, estratégia, padrão ou comparação), ou use a lixeira que aparece na tela, <b>Esc</b> fecha painéis.</p>
   </div>
 </header>
@@ -348,5 +348,6 @@
 <script src="js/modules/27-selects.js"></script>
 <script src="js/modules/28-smart-money.js"></script>
 <script src="js/modules/29-paper-macd.js"></script>
+<script src="js/modules/30-replay-sinais.js"></script>
 </body>
 </html>

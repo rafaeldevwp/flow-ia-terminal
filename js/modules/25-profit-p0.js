@@ -154,6 +154,8 @@
         paper.trades++;
         if (realizedNow > 0) paper.wins++;
       }
+      var closedPos = closed && pos ? { avg: pos.avg,
+        risk: pos.risk || null, signalId: pos.signalId || null } : null;
       if (qty > 0) {
         paper.cash -= side * qty * price;
         if (paper.position && paper.position.side === side) {
@@ -165,7 +167,12 @@
         } else {
           paper.position = { side: side, qty: qty, avg: price,
             stop: order.stop || null, target: order.target || null,
-            entryIdx: idx, entryT: bar.t };
+            entryIdx: idx, entryT: bar.t,
+            signalId: order.signalId || null,
+            risk: order.stop ? Math.abs(price - order.stop)
+              : (order.atr ? 1.5 * order.atr : null),
+            maxBars: order.maxBars || null,
+            note: order.note || '' };
         }
       }
       paper.cash -= cost;
@@ -174,6 +181,10 @@
         side: side > 0 ? 'compra' : 'venda', qty: order.qty,
         price: price, cost: cost, rule: rule,
         realized: realizedNow - cost,
+        signalId: closedPos ? closedPos.signalId
+          : (order.signalId || null),
+        realizedR: closedPos && closedPos.risk
+          ? (realizedNow - cost) / (closedPos.risk * closed) : null,
         note: order.note || '' });
       return { closed: closed, opened: qty };
     }
@@ -220,6 +231,22 @@
           events.push('Ordem rejeitada: sem capital paper suficiente.');
           return;
         }
+        if (order.stopAtr && order.atr && !order.stop)
+          order.stop = fillPrice - order.side * order.stopAtr *
+            order.atr;
+        if (order.targetR && order.stop && !order.target)
+          order.target = fillPrice + order.side * order.targetR *
+            Math.abs(fillPrice - order.stop);
+        if (!closing && order.stop &&
+            (order.side > 0 ? order.stop >= fillPrice
+              : order.stop <= fillPrice)) {
+          log(paper, { kind: 'sinal-nao-executado', idx: idx,
+            t: bar.t, signalId: order.signalId || null,
+            rule: 'stop do sinal do lado errado na abertura' });
+          events.push('Sinal não executado: stop do lado errado ' +
+            'na abertura.');
+          return;
+        }
         var before = paper.position;
         applyFill(paper, order, fillPrice, bar, idx, rule);
         if (!before || paper.position !== before) justFilled = true;
@@ -252,6 +279,14 @@
           events.push('Alvo paper executado a R$ ' +
             tp.toFixed(2).replace('.', ',') + '.');
         }
+      }
+      var pos3 = paper.position;
+      if (pos3 && pos3.maxBars && !justFilled &&
+          idx - pos3.entryIdx >= pos3.maxBars) {
+        exitPosition(paper, bar.c, bar, idx,
+          'tempo: ' + pos3.maxBars + ' candles (regra do sinal)');
+        events.push('Saída por tempo paper a R$ ' +
+          bar.c.toFixed(2).replace('.', ',') + '.');
       }
       return events;
     }
@@ -286,6 +321,44 @@
             ? 'limite aguardando toque'
             : 'mercado: executa na abertura do próximo candle',
           note: action.note || '' });
+      } else if (action.kind === 'signal') {
+        var sig = action.signal || {};
+        if (action.decision === 'ignorado') {
+          log(paper, { kind: 'sinal-ignorado', idx: action.atIdx,
+            t: action.t || null, signalId: sig.id || null,
+            rule: 'sinal ignorado: ' + (sig.tool || '') });
+        } else if (paper.position || paper.pending.length) {
+          log(paper, { kind: 'sinal-nao-executado',
+            idx: action.atIdx, t: action.t || null,
+            signalId: sig.id || null,
+            rule: paper.position
+              ? 'já há posição paper da sessão aberta'
+              : 'já há ordem paper pendente' });
+        } else {
+          var qty = Math.max(1, parseInt(action.qty, 10) || 100);
+          paper.pending.push({ type: 'market', side: sig.side,
+            qty: qty, limit: null,
+            stop: sig.stopAtr ? null : (sig.stop || null),
+            target: sig.targetR && sig.stopAtr
+              ? null : (sig.target || null),
+            stopAtr: sig.stopAtr || null,
+            targetR: sig.targetR || null,
+            atr: sig.atr || null, maxBars: sig.maxBars || 30,
+            signalId: sig.id || null,
+            note: (action.decision === 'auto'
+              ? 'execução armada: ' : 'sinal aceito: ') +
+              (sig.tool || ''),
+            placedIdx: action.atIdx });
+          log(paper, { kind: 'ordem', idx: action.atIdx,
+            t: action.t || null, signalId: sig.id || null,
+            side: sig.side > 0 ? 'compra' : 'venda', qty: qty,
+            price: null,
+            rule: (action.decision === 'auto'
+              ? 'execução armada registrada; '
+              : 'sinal aceito; ') +
+              'entra na abertura do próximo candle revelado',
+            note: sig.tool || '' });
+        }
       } else if (action.kind === 'cancel') {
         paper.pending = [];
         log(paper, { kind: 'cancelamento', idx: action.atIdx,
@@ -341,6 +414,10 @@
         winRate: paper.trades ? paper.wins / paper.trades : null,
         returnPct: session.cfg.capital
           ? (eq / session.cfg.capital - 1) * 100 : null,
+        signalR: paper.journal.reduce(function (acc, j) {
+          return acc + (j.signalId && j.realizedR != null
+            ? j.realizedR : 0);
+        }, 0),
         exploratory: session.exploratory };
     }
     return { barEnd: barEnd, cursorInstant: cursorInstant,
@@ -1778,7 +1855,8 @@
       playing: false, timer: null,
       speed: ppGet('replay-velocidade', 1),
       qty: ppGet('replay-qty', 100),
-      plan: null, ended: false, notice: ''
+      plan: null, ended: false, notice: '',
+      maxCursor: cfg.startIdx - 1
     };
     if ([0.25, 0.5, 1, 2, 4, 8].indexOf(replay.speed) < 0)
       replay.speed = 1;
@@ -1789,6 +1867,7 @@
     if (typeof renderCompareTag === 'function') renderCompareTag();
     applyReplayCursor(true);
     renderReplayBar();
+    notifyReplaySignals({});
     toast('⏪ Replay iniciado: ' + cfg.ticker + ' · ' +
       tfLabel(cfg.tf) + ' · ' + (cfg.endIdx - cfg.startIdx + 1) +
       ' candles para revelar. Futuro escondido, sem ordem real.');
@@ -1798,9 +1877,12 @@
   }
   function applyReplayCursor(first) {
     var s = replay.session, cfg = replay.cfg;
-    var from = Math.max(0, cfg.startIdx - cfg.context);
-    var upto = Math.max(from, s.cursor);
-    state.bars = replay.fullBars.slice(from, upto + 1);
+    /* v40: ferramentas calculam com TODO o histórico anterior
+       carregado até o cursor (warmup igual ao dia a dia naquela
+       data), não só a janela de contexto. Futuro segue fora:
+       a série termina no cursor. */
+    var upto = Math.max(cfg.startIdx - 1, s.cursor);
+    state.bars = replay.fullBars.slice(0, upto + 1);
     state.replay = { on: false, idx: 0, playing: false, timer: null };
     /* desenhos: só âncoras até o cursor */
     var cursorT = replayCursorBar() ? replayCursorBar().t : 0;
@@ -1820,6 +1902,7 @@
     /* janela: contexto + revelados, cursor sempre visível */
     var visibleCount = Math.min(160,
       Math.max(40, cfg.context + (s.cursor - cfg.startIdx + 1)));
+    /* cursor é o último candle visível mesmo com histórico longo */
     state.view = { end: state.bars.length,
       count: Math.min(visibleCount, state.bars.length) };
     state.priceScale = { zoom: 1, center: null };
@@ -1873,6 +1956,51 @@
     }
     renderReplayBar();
   }
+  function replayInfo(extra) {
+    if (!replay) return null;
+    var s = replay.session;
+    var info = { ticker: replay.ticker, tf: replay.tf,
+      cursor: s.cursor, startIdx: replay.cfg.startIdx,
+      endIdx: replay.cfg.endIdx, exploratory: s.exploratory,
+      playing: replay.playing, ended: replay.ended,
+      visibleBars: replay.fullBars.slice(0, s.cursor + 1),
+      actions: s.actions, journal: s.paper.journal,
+      position: s.paper.position, pending: s.paper.pending };
+    if (extra) for (var k in extra) info[k] = extra[k];
+    return info;
+  }
+  function notifyReplaySignals(extra) {
+    if (typeof FlowReplaySignals === 'undefined' ||
+        !FlowReplaySignals.onCursor) return false;
+    try {
+      return !!FlowReplaySignals.onCursor(replayInfo(extra));
+    } catch (e) { return false; }
+  }
+  function replaySignalDecision(sig, decision) {
+    if (!replay || !sig) return;
+    var s = replay.session;
+    if (s.actions.some(function (a) {
+      return a.kind === 'signal' && a.signal &&
+        a.signal.id === sig.id;
+    })) return; /* sem duplicar decisão */
+    if (sig.knownIdx !== s.cursor) {
+      replay.notice = 'Sinal de candle anterior não pode ser ' +
+        'aceito retroativamente (seria olhar o futuro).';
+      renderReplayBar();
+      return;
+    }
+    if (replay.maxCursor != null && replay.maxCursor > s.cursor &&
+        decision !== 'ignorado') {
+      s.exploratory = true;
+      replay.notice = 'Decisão após já ter visto candles à ' +
+        'frente: sessão marcada exploratória.';
+    }
+    ReplayCore.placeAction(s, { kind: 'signal', decision: decision,
+      signal: sig, qty: replay.qty,
+      t: replayCursorBar() ? replayCursorBar().t : null });
+    renderReplayBar();
+    if (decision !== 'auto') notifyReplaySignals({});
+  }
   function stepReplay(n, opts) {
     if (!replay) return;
     opts = opts || {};
@@ -1890,23 +2018,38 @@
         'limpo (spoiler).';
     }
     var prevBar = replay.fullBars[s.cursor];
+    var pauseAtSignal = false;
     if (target > s.cursor) {
       var events = [];
       for (var i = s.cursor + 1; i <= target; i++) {
         events = events.concat(
           ReplayCore.revealBar(s.paper, replay.fullBars[i], i));
+        s.cursor = i;
+        replay.maxCursor = Math.max(replay.maxCursor || 0, i);
         var gap = ReplayCore.gapNotice(replay.tf,
           replay.fullBars[i - 1], replay.fullBars[i]);
         if (gap) replay.notice = gap;
+        /* v40: sinal novo conhecido neste candle pode pausar
+           aqui — inclusive no +10 e no play */
+        if (notifyReplaySignals({ direction: 1,
+            seek: !!opts.seek }) && !opts.seek) {
+          pauseAtSignal = true;
+          replay.notice = 'Pausado em sinal novo conhecido neste ' +
+            'candle. Aceite ou ignore no feed de sinais.';
+          break;
+        }
       }
-      s.cursor = target;
-      if (events.length) replay.notice = events[events.length - 1];
+      if (events.length && !pauseAtSignal)
+        replay.notice = events[events.length - 1];
     } else {
       ReplayCore.rebuild(s, replay.fullBars, target);
     }
     replay.ended = s.cursor >= cfg.endIdx;
+    if (pauseAtSignal && replay.playing) setReplayPlaying(false);
     if (replay.ended && replay.playing) setReplayPlaying(false);
     applyReplayCursor();
+    notifyReplaySignals({ direction: n > 0 ? 1 : -1,
+      seek: !!opts.seek });
     if (replay.ended) showReplaySummary();
   }
   function endReplay() {
@@ -1936,7 +2079,9 @@
     replay.ended = false;
     replay.notice = 'Sessão reiniciada: paper zerado, mesma ' +
       'configuração.';
+    replay.maxCursor = replay.cfg.startIdx - 1;
     applyReplayCursor();
+    notifyReplaySignals({});
   }
   function exitReplay() {
     if (!replay) return;
@@ -1953,6 +2098,8 @@
       return;
     }
     setReplayPlaying(false);
+    if (typeof FlowReplaySignals !== 'undefined')
+      FlowReplaySignals.onCursor(null);
     var snap = replay.snap;
     var created = replay.createdDrawings || [];
     replay = null;
@@ -2046,7 +2193,9 @@
       'futuro.' + (hadPaper
         ? ' O paper recomeçou neste TF (ações eram por candle do TF ' +
           'anterior).' : '');
+    replay.maxCursor = cursor;
     applyReplayCursor();
+    notifyReplaySignals({});
   }
 
   /* paper do replay: ordens e plano com linhas arrastáveis */
@@ -2576,6 +2725,8 @@
   api.openReplayConfig = openReplayConfig;
   api.startReplay = startReplay;
   api.stepReplay = stepReplay;
+  api.replayInfo = replayInfo;
+  api.replaySignalDecision = replaySignalDecision;
   api.exitReplay = exitReplay;
   api.restartReplay = restartReplay;
   api.replayState = function () {
@@ -2593,6 +2744,7 @@
       position: replay.session.paper.position,
       pending: replay.session.paper.pending.length,
       journal: replay.session.paper.journal.length,
+      maxCursor: replay.maxCursor,
       summary: ReplayCore.summary(replay.session, replay.fullBars) };
   };
   api.state = function () {

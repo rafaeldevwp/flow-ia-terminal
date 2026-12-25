@@ -630,7 +630,13 @@ let aggCacheKey = '', aggResult = null, aggPanelOpen = false;
    Profit; sem ponte, volta a inferencia rotulada. */
 const AGG_BRIDGE_URL = 'http://127.0.0.1:8766/agressao.json';
 let aggBridge = null, aggBridgeAt = 0, aggBridgeTimer = null;
+function aggIsReplay() {
+  return typeof document !== 'undefined' && document.body &&
+    document.body.classList.contains('pp-replaying');
+}
 function aggBridgeEntry() {
+  /* v40: ponte é dado do presente — pausada no replay */
+  if (aggIsReplay()) return null;
   if (!aggBridge || !aggBridge.papeis) return null;
   const e = aggBridge.papeis[String(state.ticker || '').toUpperCase()];
   if (!e || e.agressao_compra == null || e.agressao_venda == null)
@@ -1029,7 +1035,7 @@ function syncAggressionPanel(count) {
     aggPanelOpen ? '⌃' : '⌄';
   const entry = typeof state !== 'undefined' ? aggBridgeEntry() : null;
   const seal = document.getElementById('aggSeal');
-  const b3on = aggB3 && aggB3.ticker ===
+  const b3on = !aggIsReplay() && aggB3 && aggB3.ticker ===
     String(state.ticker || '').toUpperCase();
   if (seal) seal.textContent = b3on
     ? '· B3 ' + (aggB3.date ? aggB3.date.br : '') +
@@ -1146,7 +1152,7 @@ function drawAggression() {
     saldo: bridge.saldo, ultimo: bridge.ultimo } : null;
   const light = themeDerived().light;
   const col = light ? AGG_COLORS.light : AGG_COLORS.dark;
-  const b3on = aggB3 && aggB3.ticker ===
+  const b3on = !aggIsReplay() && aggB3 && aggB3.ticker ===
     String(state.ticker || '').toUpperCase();
   info.b3 = b3on ? { date: aggB3.date, trades: aggB3.trades,
     saldoFin: aggB3.saldoFin, zones: aggB3.zones.length,

@@ -197,7 +197,7 @@ test('Notícias UI: módulo, aba mobile, filtros, snapshot e cache v39', () => {
   for (const m of ['.flag-icon{','.globe-icon{','.news-ev-flag .flag-icon{'])
     assert.ok(css.includes(m), 'css bandeira faltando: ' + m);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v39/);
+  assert.match(sw, /flow-ia-terminal-v40/);
   assert.ok(sw.includes('js/modules/14-noticias.js'), 'sw shell módulo');
   assert.ok(!sw.includes('data-noticias/noticias.json'), 'snapshot pesado fora do precache essencial (runtime cache)');
 });

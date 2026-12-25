@@ -3212,3 +3212,32 @@ body.chart-light #pmView{--pm-txt:#141A2A;--pm-mut:#5B657A;--pm-card:#FFFFFF;--p
 @media(max-width:640px){#pmView .pm-metrics{grid-template-columns:repeat(2,1fr)}
   #pmView .pm-top h1{font-size:18px}#pmView .pm-main{padding:10px 10px 80px}
   #pmView .pm-card{padding:12px}}
+
+/* v40 — feed de sinais do replay (encaixado, nunca sobre o gráfico) */
+#fgReplaySignals{margin:6px 8px;padding:8px 10px;border:1px solid var(--border,#334155);border-radius:10px;background:var(--panel,#0f172a);color:var(--text,#e2e8f0);font-size:12px;max-height:30vh;overflow:auto;flex:none}
+#fgReplaySignals[hidden]{display:none}
+.fgrs-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fgrs-head #fgrsToggle{background:none;border:0;color:inherit;font:inherit;font-weight:700;cursor:pointer;padding:6px 2px;min-height:36px;text-align:left}
+.fgrs-pause{display:inline-flex;gap:5px;align-items:center;cursor:pointer;min-height:36px}
+.fgrs-pause input,.fgrs-sources input{width:18px;height:18px}
+.fgrs-sum{margin-left:auto;opacity:.85;font-variant-numeric:tabular-nums}
+.fgrs-valid{margin-top:6px}
+.fgrs-valid summary{cursor:pointer;padding:6px 0;font-weight:600}
+.fgrs-valid p{margin:6px 0;line-height:1.45}
+.fgrs-sources{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0}
+.fgrs-sources label{display:inline-flex;gap:5px;align-items:center;min-height:32px;cursor:pointer}
+.fgrs-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.fgrs-row{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;border:1px solid var(--border,#334155);border-radius:8px;padding:8px}
+.fgrs-row.fresh{outline:2px solid var(--accent,#38bdf8)}
+.fgrs-main{display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.4}
+.fgrs-side{font-weight:800}
+.fgrs-side.buy{color:#16C784}.fgrs-side.sell{color:#FF3B5C}
+.fgrs-armed{border:1px solid currentColor;border-radius:999px;padding:0 6px;font-size:11px}
+.fgrs-meta,.fgrs-rule{opacity:.85}
+.fgrs-status{font-weight:600}
+.fgrs-status.pos{color:#16C784}.fgrs-status.neg{color:#FF3B5C}
+.fgrs-actions{display:flex;flex-direction:column;gap:6px;flex:none}
+.fgrs-actions button{min-height:40px;padding:8px 12px;border-radius:8px;border:1px solid var(--border,#334155);background:var(--panel2,#1e293b);color:inherit;cursor:pointer;font:inherit;font-weight:600}
+.fgrs-empty{opacity:.85;line-height:1.45}
+@media (max-width:640px){#fgReplaySignals{margin:4px 6px;max-height:34vh}.fgrs-sum{margin-left:0}.fgrs-row{flex-direction:column}.fgrs-actions{flex-direction:row;width:100%}.fgrs-actions button{flex:1}}
+@media (max-height:560px){#fgReplaySignals{max-height:36vh}}
