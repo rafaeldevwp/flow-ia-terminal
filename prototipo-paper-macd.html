@@ -1,121 +1,30 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="dark">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B0F1A">
-<title>Protótipo Paper MACD × Varredura · FlowGraph</title>
+<title>Protótipo Paper MACD — agora é oficial · FlowGraph</title>
 <link rel="icon" href="icons/icon.svg">
-<link rel="stylesheet" href="css/prototipo-paper-macd.css?v=1">
+<style>
+body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;
+background:#0B0F1A;color:#F2F5FA;font-family:Inter,system-ui,sans-serif;padding:24px}
+main{max-width:420px;text-align:center;line-height:1.65}
+h1{font-size:18px;margin:0 0 8px}p{color:#8A94A8;font-size:14px;margin:0 0 18px}
+a{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;
+border:1px solid #38BDF8;border-radius:999px;color:#38BDF8;font-weight:750;text-decoration:none}
+</style>
+<script>
+var q=new URLSearchParams(location.search);
+if(!q.get('module'))q.set('module','paper-macd');
+location.replace('./?'+q.toString()+location.hash);
+</script>
 </head>
-<body>
-<header class="top">
-  <div>
-    <h1>Paper MACD diário × varredura <span class="badge">protótipo</span></h1>
-    <p class="sub">Validação para frente, regra congelada · <b>sem ordem real</b> ·
-      início na primeira abertura após 25/12/2026</p>
-  </div>
-  <div class="actions">
-    <button type="button" id="themeBtn" class="btn">☀ Claro</button>
-    <button type="button" id="refreshBtn" class="btn primary">↻ Atualizar</button>
-    <a class="btn" href="./">← FlowGraph</a>
-  </div>
-</header>
-
-<main>
-  <p id="status" class="status" role="status">Carregando…</p>
-  <p id="alert" class="alert" role="alert"></p>
-
-  <section class="card">
-    <h2>Regra congelada · hash <code id="hash">—</code></h2>
-    <p>MACD clássico do pool <b>12/26/9</b> no diário, <b>só compras</b>:
-      cruzamento da linha acima do sinal no fecho <b>e</b> varredura
-      sell-side Smart Money conhecida nos <b>últimos 12 candles</b>.
-      Entrada na <b>abertura do próximo pregão</b> (sinal pendente nunca
-      vira fill retroativo), stop <b>1,5×ATR14</b> abaixo da abertura,
-      alvo <b>2R</b>, saída por tempo em <b>30 candles</b>, uma posição
-      por papel, stop antes do alvo no mesmo candle, gap sai na abertura.
-      Custos <b>0,06%/lado + 5 bps/lado</b>. Só candle diário fechado
-      gera sinal; candle vazio do Yahoo é descartado.</p>
-    <p class="mut">Backtest que originou (seleção entre 308 cruzamentos,
-      não é prova): treino +0,170R/trade, fora da amostra +0,361R,
-      327 trades. Qualquer mudança nesta regra vira nova versão, hash
-      novo e paper zerado. Histórico anterior a 26/12/2026 é só
-      backtest e nunca entra no resultado abaixo.</p>
-    <label class="fld"><span>Risco por trade (R$) — só dimensiona a
-      quantidade exibida, não muda a regra</span>
-      <input id="riskInput" type="text" inputmode="decimal" value="500,00"
-        autocomplete="off"></label>
-    <p id="riskError" class="error" role="alert"></p>
-  </section>
-
-  <section class="card">
-    <h2>Funil do último fecho</h2>
-    <div id="funnel" class="metrics"></div>
-  </section>
-
-  <section class="card">
-    <h2>Resultado do paper</h2>
-    <div id="metrics" class="metrics"></div>
-    <canvas id="curve" class="curve" aria-label="Curva de R acumulado"></canvas>
-  </section>
-
-  <section class="card">
-    <h2>Pendentes — entram na próxima abertura</h2>
-    <div class="tblwrap"><table class="tbl">
-      <thead><tr><th>Papel</th><th>Sinal</th><th>Fecho</th><th>Stop planejado</th>
-        <th>Varredura</th><th>Qtd pelo risco</th></tr></thead>
-      <tbody id="pendingBody"></tbody></table></div>
-  </section>
-
-  <section class="card">
-    <h2>Posições abertas</h2>
-    <div class="tblwrap"><table class="tbl">
-      <thead><tr><th>Papel</th><th>Entrada</th><th>Preço</th><th>Stop</th>
-        <th>Alvo</th><th>Último fecho</th><th>Parcial</th><th>Qtd</th></tr></thead>
-      <tbody id="openBody"></tbody></table></div>
-  </section>
-
-  <section class="card">
-    <h2>Log de trades fechados</h2>
-    <div class="tblwrap"><table class="tbl">
-      <thead><tr><th>Papel</th><th>Entrada</th><th>Preço</th><th>Saída</th>
-        <th>Preço</th><th>Motivo</th><th>Candles</th><th>R bruto</th>
-        <th>R líquido</th></tr></thead>
-      <tbody id="logBody"></tbody></table></div>
-    <div class="btnrow">
-      <button type="button" id="csvBtn" class="btn">Exportar CSV</button>
-      <button type="button" id="resetBtn" class="btn danger">Resetar estado local</button>
-    </div>
-    <p class="mut">Estado salvo só neste aparelho
-      (<code>proto-paper-macd:</code>). Alerta só com a página aberta.
-      Reset apaga o estado local; trades gerados pela regra congelada
-      são recalculados dos candles e não somem.</p>
-  </section>
-
-  <section class="card">
-    <h2>Universo — 20 líquidos (toque para detalhe)</h2>
-    <div class="tblwrap"><table class="tbl">
-      <thead><tr><th>Papel</th><th>Fecho</th><th>MACD × sinal</th>
-        <th>Varredura 12</th><th>Estado</th><th>Fechadas</th></tr></thead>
-      <tbody id="universeBody"></tbody></table></div>
-  </section>
-</main>
-
-<div id="resetModal" class="modal" hidden role="dialog" aria-modal="true"
-  aria-labelledby="resetTitle">
-  <div class="modalbox">
-    <h2 id="resetTitle">Resetar estado local?</h2>
-    <p>Apaga o estado salvo neste aparelho (risco digitado e resumo).
-      A regra congelada e os trades que ela gerar a partir de
-      26/12/2026 continuam sendo recalculados dos candles reais.</p>
-    <div class="btnrow">
-      <button type="button" id="resetCancel" class="btn">Cancelar</button>
-      <button type="button" id="resetConfirm" class="btn danger">Resetar</button>
-    </div>
-  </div>
-</div>
-
-<script src="js/prototipo-paper-macd.js?v=1"></script>
-</body>
-</html>
+<body><main>
+<h1>Protótipo Paper MACD virou oficial (v39)</h1>
+<p>Promovido para o FlowGraph oficial, no trilho de módulos,
+preservando o estado do protótipo (inclusive o pendente ITSA4),
+desenhos, posições, layouts, alertas, planos e backtest.
+Redirecionando…</p>
+<a href="./?module=paper-macd">Abrir o Paper MACD</a>
+</main></body></html>

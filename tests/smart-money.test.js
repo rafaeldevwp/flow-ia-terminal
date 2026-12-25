@@ -226,7 +226,7 @@ test('viés diário e estratégia: funil, stop/alvo e custos', () => {
   assert.ok(res.premissas.includes('stop antes do alvo'));
 });
 
-test('oficial v38: ferramenta integrada, redirect e órfãos fora', () => {
+test('oficial v39: ferramenta integrada, redirect e órfãos fora', () => {
   const html = fs.readFileSync(new URL('index.html', root), 'utf8');
   const js = fs.readFileSync(
     new URL('js/modules/28-smart-money.js', root), 'utf8');
@@ -234,7 +234,7 @@ test('oficial v38: ferramenta integrada, redirect e órfãos fora', () => {
     new URL('js/modules/23-layout-faixas.js', root), 'utf8');
   assert.match(html, /Smart Money/);
   assert.match(html, /Não prova compra institucional/);
-  assert.match(html, /id="appVersion">v38</);
+  assert.match(html, /id="appVersion">v39</);
   assert.match(html, /js\/modules\/28-smart-money\.js/);
   assert.match(html, /js\/modules\/00-migracao-v38\.js/);
   assert.match(js, /implementa killzone/,
@@ -268,9 +268,9 @@ test('oficial v38: ferramenta integrada, redirect e órfãos fora', () => {
     new URL('css/prototipo-smart-money.css', root)),
     'órfão CSS do protótipo removido');
   assert.equal(JSON.parse(fs.readFileSync(
-    new URL('version.json', root), 'utf8')).version, 'v38');
+    new URL('version.json', root), 'utf8')).version, 'v39');
   const sw = fs.readFileSync(new URL('sw.js', root), 'utf8');
-  assert.match(sw, /flow-ia-terminal-v38/);
+  assert.match(sw, /flow-ia-terminal-v39/);
   assert.match(sw, /28-smart-money\.js/);
   assert.match(sw, /00-migracao-v38\.js/);
 });

@@ -3131,3 +3131,84 @@ transition:transform .25s;z-index:50;font-size:14px;text-align:center}
 @media(max-height:560px){
   #fgToolStrip #smPanel{max-height:min(52dvh,300px)}
 }
+
+/* v39 — Paper MACD diário × varredura oficial: módulo encaixado
+   como o Backtest, empurra/substitui a área do gráfico, nunca cobre
+   TF/preço; tema claro pelo body.chart-light da Aparência. */
+#pmView{flex:1 1 auto;min-width:0;min-height:0;overflow-y:auto;
+  -webkit-overflow-scrolling:touch;background:var(--bg);color:var(--pm-txt);
+  --pm-card:#101A30;--pm-card2:#16223C;--pm-line:#1C2A47;
+  --pm-txt:#F2F5FA;--pm-mut:#8A94A8;--pm-pos:#16c784;--pm-neg:#f6465d;--pm-warn:#ffd166}
+#pmView[hidden]{display:none!important}
+body.pm-open #chartcol,body.pm-open #rightPanel,body.pm-open #watchlist,
+body.pm-open #moduleShowTab{display:none!important}
+@media(max-width:900px){
+  body[data-mobile="paper-macd"] #pmView{display:block}
+}
+body.chart-light #pmView{--pm-txt:#141A2A;--pm-mut:#5B657A;--pm-card:#FFFFFF;--pm-card2:#F1F5F9;
+  --pm-line:#CBD5E1;--pm-pos:#0a8a5f;--pm-neg:#d92d4b;--pm-warn:#9a6a00}
+#pmView .pm-top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;
+  padding:14px 16px 4px;max-width:1180px;margin:0 auto}
+#pmView .pm-top h1{font-size:20px;margin:0;color:#F2F5FA}
+#pmView .pm-sub{color:#8A94A8;margin:4px 0 0;font-size:13px}
+#pmView .pm-spacer{flex:1}
+#pmView .pm-main{max-width:1180px;margin:0 auto;padding:10px 16px 90px;
+  display:grid;gap:14px}
+#pmView .pm-card{background:var(--pm-card);border:1px solid var(--pm-line);
+  border-radius:14px;padding:16px;min-width:0}
+#pmView .pm-card h2{font-size:16px;margin:0 0 10px}
+#pmView .pm-card p{margin:0 0 10px;line-height:1.55;font-size:14px}
+#pmView .pm-mut{color:var(--pm-mut);font-size:13px}
+#pmView .pm-status{color:#8A94A8;margin:0;font-size:13px}
+#pmView .pm-alert{color:var(--pm-warn);margin:0;font-size:14px}
+#pmView .pm-alert:empty{display:none}
+#pmView .pm-error{color:var(--pm-neg);margin:6px 0 0;font-size:13px}
+#pmView .pm-error:empty{display:none}
+#pmView .pm-btn{display:inline-flex;align-items:center;min-height:44px;
+  padding:0 16px;border:1px solid var(--pm-line);border-radius:10px;
+  background:var(--pm-card2);color:var(--pm-txt);font:inherit;
+  font-weight:650;cursor:pointer;text-decoration:none}
+#pmView .pm-btn.primary{border-color:var(--acc);color:var(--acc)}
+#pmView .pm-btn.danger{border-color:var(--pm-neg);color:var(--pm-neg)}
+#pmView .pm-btn.small{min-height:40px;padding:0 10px;font-size:13px}
+#pmView .pm-btn:disabled{opacity:.5;cursor:wait}
+#pmView .pm-btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#pmView .pm-fld{display:grid;gap:6px;max-width:340px;font-size:13px;
+  color:var(--pm-mut)}
+#pmView .pm-fld input{min-height:44px;border:1px solid var(--pm-line);
+  border-radius:10px;background:var(--pm-card2);color:var(--pm-txt);
+  font:inherit;padding:0 12px}
+#pmView .pm-fld input.invalid{border-color:var(--pm-neg);
+  box-shadow:0 0 0 2px rgba(246,70,93,.35)}
+#pmView .pm-metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+#pmView .pm-metrics div{background:var(--pm-card2);
+  border:1px solid var(--pm-line);border-radius:10px;padding:10px;
+  display:grid;gap:2px;min-width:0}
+#pmView .pm-metrics b{font-size:18px;font-variant-numeric:tabular-nums}
+#pmView .pm-metrics span{color:var(--pm-mut);font-size:12px}
+#pmView canvas.pm-curve{position:relative;inset:auto;width:100%;
+  height:140px;display:block;margin-top:12px}
+#pmView .pm-tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#pmView .pm-tbl{width:100%;border-collapse:collapse;font-size:13px;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+#pmView .pm-tbl th,#pmView .pm-tbl td{padding:8px 10px;
+  border-bottom:1px solid var(--pm-line);text-align:right}
+#pmView .pm-tbl th:first-child,#pmView .pm-tbl td:first-child{text-align:left}
+#pmView .pm-tbl th{color:var(--pm-mut);font-weight:650}
+#pmView .pm-pos{color:var(--pm-pos)}#pmView .pm-neg{color:var(--pm-neg)}
+#pmView .pm-urow{cursor:pointer}
+#pmView .pm-urow:hover td{background:var(--pm-card2)}
+#pmView .pm-detail td{white-space:normal;text-align:left;color:var(--pm-mut);
+  background:var(--pm-card2)}
+#pmView .pm-modal{position:fixed;inset:0;background:rgba(0,0,0,.55);
+  display:flex;align-items:center;justify-content:center;padding:16px;
+  z-index:60}
+#pmView .pm-modal[hidden]{display:none}
+#pmView .pm-modalbox{background:var(--pm-card);
+  border:1px solid var(--pm-line);border-radius:14px;padding:20px;
+  max-width:440px;width:100%}
+#pmView code{font-size:13px;color:var(--amber)}
+@media(max-width:900px){#pmView .pm-metrics{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:640px){#pmView .pm-metrics{grid-template-columns:repeat(2,1fr)}
+  #pmView .pm-top h1{font-size:18px}#pmView .pm-main{padding:10px 10px 80px}
+  #pmView .pm-card{padding:12px}}

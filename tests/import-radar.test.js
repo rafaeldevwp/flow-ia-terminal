@@ -52,5 +52,5 @@ test('regressão Radar: overlay some, fallback diário, retry e cache local', ()
   assert.ok(!live.includes('sem dados neste protótipo'),
     'papel renomeado/sem snapshot não pode mais cair em tela morta');
   assert.ok(read('index.html').includes('id="dataNotice"'),'aviso de fallback/alias na tela');
-  assert.match(read('sw.js'),/flow-ia-terminal-v38/,'cache bump');
+  assert.match(read('sw.js'),/flow-ia-terminal-v39/,'cache bump');
 });
