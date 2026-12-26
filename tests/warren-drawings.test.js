@@ -145,7 +145,7 @@ test('Warren UI desenha ao analisar e expõe controles do grupo', () => {
   assert.ok(panels.includes('d.warrenLabel'), 'lista de desenhos rotula Warren');
   assert.ok(css.includes('.warren-density'), 'css densidade');
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v40/);
+  assert.match(sw, /flow-ia-terminal-v41/);
 });
 
 test('simples é limpo: teto de objetos/etiquetas e fusão de níveis', () => {

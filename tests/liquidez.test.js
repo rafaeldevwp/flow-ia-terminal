@@ -110,7 +110,7 @@ test('Liquidez (v26): oficial no menu lateral, protótipo redireciona', () => {
   assert.match(proto, /location\.replace\('\.\/'\+location\.search\)/,
     'protótipo redireciona para a oficial preservando a query');
   assert.match(sw, /19-liquidez\.js/, 'módulo no precache do SW');
-  assert.match(sw, /flow-ia-terminal-v40/, 'cache bump v40');
+  assert.match(sw, /flow-ia-terminal-v41/, 'cache bump v41');
   assert.match(js, /'Compra ':'Venda '/, 'etiqueta curta Compra/Venda');
   assert.match(js, /não é garantia/, 'legenda honesta no painel');
   /* ferramenta no menu lateral (trilho), estado ativo acessível */

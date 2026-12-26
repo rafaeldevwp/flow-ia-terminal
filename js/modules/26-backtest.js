@@ -399,7 +399,73 @@
   function fmtInputNum(v) {
     return String(v).replace('.', ',');
   }
+  /* ---------- MACD × Varredura SM (v41) ----------
+     Padrão EXATO do paper congelado (hash b625b696): MACD 12/26/9
+     só compras, cruzamento p/ cima no fecho + varredura sell-side
+     Smart Money conhecida nos últimos 12 candles, entrada na
+     abertura seguinte (motor), stop 1,5×ATR14, alvo 2R, tempo 30.
+     A detecção de varredura é a MESMA do Paper (PaperMacdCore),
+     sem reimplementação divergente. Mudar parâmetro aqui é
+     exploração rotulada; não altera o paper. */
+  var sweepCache = new WeakMap();
+  function sweepsFor(bars) {
+    var hit = sweepCache.get(bars);
+    if (hit) return hit;
+    var core = global.PaperMacdCore;
+    var out = (core && core._sweepsBuy) ? core._sweepsBuy(bars) : [];
+    sweepCache.set(bars, out);
+    return out;
+  }
+  var MACD_SWEEP_DEFAULTS = { macdRapida: 12, macdLenta: 26, macdSinal: 9,
+    janelaVarredura: 12, stopAtr: 1.5, targetR: 2, maxBars: 30 };
+  var MACD_SWEEP_STRATEGY = {
+    id: 'macd_varredura_sm', name: 'MACD × Varredura SM',
+    author: 'Cruzamento testado (paper em validação)',
+    status: 'promissora', mode: 'swing', timeframes: ['1d'],
+    group: 'Cruzamentos testados',
+    description: 'Só compras: MACD cruza para cima no fechamento e houve ' +
+      'varredura sell-side Smart Money conhecida nos últimos 12 candles. ' +
+      'Padrão = regra congelada do paper (hash b625b696): MACD 12/26/9, ' +
+      'stop 1,5×ATR14, alvo 2R, saída por tempo em 30 candles. ' +
+      'Selo de origem: cruzamento testado na cesta de 20 líquidos, diário — ' +
+      'treino +0,170R/trade, fora da amostra +0,361R/trade; paper em ' +
+      'validação daqui para frente. TF indicado: diário; roda nos outros ' +
+      'TFs do módulo como exploração. Mudar parâmetro é exploração e não ' +
+      'altera o paper congelado.',
+    params: [
+      { key: 'macdRapida', label: 'MACD rápida (padrão paper: 12)', type: 'number', def: 12, step: 1 },
+      { key: 'macdLenta', label: 'MACD lenta (padrão paper: 26)', type: 'number', def: 26, step: 1 },
+      { key: 'macdSinal', label: 'MACD sinal (padrão paper: 9)', type: 'number', def: 9, step: 1 },
+      { key: 'janelaVarredura', label: 'Janela da varredura (candles, padrão: 12)', type: 'number', def: 12, step: 1 },
+      { key: 'stopAtr', label: 'Stop (× ATR, padrão paper: 1,5)', type: 'number', def: 1.5, step: 0.1 },
+      { key: 'targetR', label: 'Alvo (R, padrão paper: 2)', type: 'number', def: 2, step: 0.1 },
+      { key: 'maxBars', label: 'Saída por tempo (candles, padrão: 30)', type: 'number', def: 30, step: 1 }
+    ],
+    signal: function (ctx, i, p) {
+      p = Object.assign({}, MACD_SWEEP_DEFAULTS, p || {});
+      if (i < 1) return null;
+      var m = ctx.macd(Math.max(2, Math.round(p.macdRapida)),
+        Math.max(3, Math.round(p.macdLenta)),
+        Math.max(2, Math.round(p.macdSinal)));
+      if (m.line[i] == null || m.signal[i] == null ||
+          m.line[i - 1] == null || m.signal[i - 1] == null) return null;
+      if (!(m.line[i] > m.signal[i] && m.line[i - 1] <= m.signal[i - 1]))
+        return null;
+      var win = Math.max(1, Math.round(p.janelaVarredura));
+      var sweeps = sweepsFor(ctx.bars);
+      /* varredura só conta depois de conhecida (knownIdx <= i),
+         dentro da janela — mesma condição do paper */
+      var ok = sweeps.some(function (s) {
+        return s.knownIdx <= i && s.knownIdx > i - win;
+      });
+      if (!ok) return null;
+      return { side: 1, stopAtr: p.stopAtr, targetR: p.targetR,
+        maxBars: p.maxBars, note: 'MACD ↑ + varredura SM' };
+    }
+  };
   var api = { ENGINE_VERSION: ENGINE_VERSION, PREMISSAS: PREMISSAS,
+    MACD_SWEEP_STRATEGY: MACD_SWEEP_STRATEGY,
+    MACD_SWEEP_DEFAULTS: MACD_SWEEP_DEFAULTS,
     parseNumBR: parseNumBR,
     runMoney: runMoney, computeMetrics: computeMetrics,
     defaultConfig: defaultConfig, objective: objective,
@@ -573,6 +639,7 @@
     btState.strategies = pool.map(function (s) {
       return Object.assign({}, s, { group: 'Pool do Laboratório' });
     });
+    btState.strategies.push(Object.assign({}, MACD_SWEEP_STRATEGY));
     return fetch('js/modules/08-strategies.js').then(function (r) { return r.text(); })
       .then(function (txt) {
         var a = txt.indexOf('const CLASSIC_STRATS=[');
@@ -626,9 +693,24 @@
   }
   function renderStrategyInfo() {
     var s = curStrategy(); if (!s) return;
+    var extra = '';
+    if (s.id === 'macd_varredura_sm') {
+      var tf = $('btTf') ? $('btTf').value : '1d';
+      var p = readParams();
+      var changed = Object.keys(MACD_SWEEP_DEFAULTS).some(function (k) {
+        return p[k] != null && Number(p[k]) !== MACD_SWEEP_DEFAULTS[k];
+      });
+      extra = '<br><b>' + (changed
+        ? '⚠ Exploração: parâmetros diferentes do padrão congelado do paper (hash b625b696). Não altera o paper.'
+        : 'Padrão congelado do paper (hash b625b696).') + '</b>' +
+        (tf !== '1d'
+          ? '<br>⚠ TF indicado é o diário; em ' + esc(tf) +
+            ' é exploração fora do teste original.'
+          : '');
+    }
     $('btStratInfo').innerHTML = '<b>' + esc(s.name) + '</b> · ' + esc(s.author || '') +
       ' · TFs indicados: ' + esc((s.timeframes || []).join(', ')) +
-      '<br>' + esc(s.description || '');
+      '<br>' + esc(s.description || '') + extra;
     var fora = btState.strategies.filter(function (x) { return x.id === 'crisp123'; });
     $('btPoolNote').textContent = 'Entram no backtest: ' + btState.strategies.length +
       ' estratégias (' + btState.strategies.map(function (x) { return x.id; }).join(', ') +
@@ -1589,7 +1671,9 @@
   function exportNtsl() {
     var s = curStrategy();
     if (!NTSL_OK[s.id]) {
-      toast('Estratégia não traduzível com segurança para NTSL neste módulo.');
+      toast(s.id === 'macd_varredura_sm'
+        ? 'MACD × Varredura SM não é exportável para NTSL: a detecção de varredura (pivôs/equal lows) não tem tradução segura aqui.'
+        : 'Estratégia não traduzível com segurança para NTSL neste módulo.');
       return;
     }
     var p = readParams(), cfg = readConfig();
@@ -1678,7 +1762,12 @@
       loadData().catch(function () {}); /* período preservado, só ajusta à faixa */
     });
     $('btTf').addEventListener('change', function () {
+      renderStrategyInfo();
       loadData().catch(function () {});
+    });
+    $('btParams').addEventListener('input', function () {
+      if (curStrategy() && curStrategy().id === 'macd_varredura_sm')
+        renderStrategyInfo();
     });
     $('btRun').addEventListener('click', runBacktestUI);
     $('btCancelRun').addEventListener('click', function () {

@@ -242,8 +242,8 @@ test('v40: módulo no ar, feed declarado, vazamentos fechados', () => {
   const js30 = read('js/modules/30-replay-sinais.js');
   const js21 = read('js/modules/21-agressao.js');
   assert.match(html, /30-replay-sinais\.js/);
-  assert.match(html, /id="appVersion">v40</);
-  assert.equal(JSON.parse(read('version.json')).version, 'v40');
+  assert.match(html, /id="appVersion">v41</);
+  assert.equal(JSON.parse(read('version.json')).version, 'v41');
   assert.match(read('sw.js'), /30-replay-sinais\.js/);
   /* histórico completo até o cursor, futuro fora */
   assert.match(js25, /fullBars\.slice\(0, upto \+ 1\)/);

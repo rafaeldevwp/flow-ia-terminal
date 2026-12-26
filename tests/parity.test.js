@@ -40,7 +40,7 @@ test('dados: índice de líquidos e radar presentes', () => {
 
 test('sw cache v39 lista todos os módulos', () => {
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v40/);
+  assert.match(sw, /flow-ia-terminal-v41/);
   for (const m of modules) assert.ok(sw.includes('js/modules/' + m), m);
 });
 
