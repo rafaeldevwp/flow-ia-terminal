@@ -292,13 +292,13 @@
   }
   if (typeof warrenPush === 'function') {
     var origPush = warrenPush;
-    warrenPush = function (role, title, lines) {
+    warrenPush = function (role, title, lines, evidence) {
       var fixed = (lines || []).map(function (l) {
         return String(l).replace(
           'Os preços-chave estão desenhados no gráfico como objetos editáveis do Warren IA',
           'Toque em “Mostrar no gráfico” para ver os preços-chave como objetos editáveis');
       });
-      var r = origPush(role, title, fixed);
+      var r = origPush(role, title, fixed, evidence);
       fixWarrenText($('sidePanel'));
       return r;
     };
@@ -309,8 +309,9 @@
     var sub = panel.querySelector('.sub');
     if (sub && !sub.dataset.fg) {
       sub.dataset.fg = '1';
-      sub.innerHTML = 'Viés, fundamentos e plano em texto. O desenho só entra ' +
-        'no gráfico quando você toca em <b>Mostrar no gráfico</b>. Sem ordem real.';
+      sub.innerHTML = 'Conversa sobre os dados deste aparelho — motor local, ' +
+        'sem tokens. O desenho só entra no gráfico quando você toca em ' +
+        '<b>Mostrar no gráfico</b>. Sem ordem real.';
     }
     var actions = panel.querySelector('.warren-actions');
     if (actions && !$('fgWarrenToggle')) {

@@ -1,80 +1,29 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="dark">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B0F1A">
-<title>Protótipo Warren Chat · FlowGraph</title>
+<title>Protótipo Warren Chat — agora é oficial · FlowGraph</title>
 <link rel="icon" href="icons/icon.svg">
-<link rel="stylesheet" href="css/prototipo-warren-chat.css?v=1">
+<style>
+body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;
+background:#0B0F1A;color:#F2F5FA;font-family:Inter,system-ui,sans-serif;padding:24px}
+main{max-width:420px;text-align:center;line-height:1.65}
+h1{font-size:18px;margin:0 0 8px}p{color:#8A94A8;font-size:14px;margin:0 0 18px}
+a{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;
+border:1px solid #38BDF8;border-radius:999px;color:#38BDF8;font-weight:750;text-decoration:none}
+</style>
+<script>
+var q=new URLSearchParams(location.search);
+if(!q.get('module'))q.set('module','warren');
+location.replace('./?'+q.toString()+location.hash);
+</script>
 </head>
-<body>
-<header class="wc-top">
-  <a class="wc-btn small" href="./">← FlowGraph</a>
-  <div>
-    <h1>Warren Chat <span class="wc-badge">protótipo</span></h1>
-    <p class="wc-sub">Conversa sobre os dados já calculados neste aparelho —
-      motor local, sem IA de nuvem, sem tokens. Pergunta sem dado:
-      “não tenho esse dado”.</p>
-  </div>
-  <span class="wc-spacer"></span>
-  <button type="button" id="wcTheme" class="wc-btn small">Claro/Escuro</button>
-</header>
-<main class="wc-main">
-  <section class="wc-card" id="wcChartCard">
-    <div class="wc-controls">
-      <label class="wc-fld"><span>Papel</span>
-        <input id="wcTicker" type="text" value="PETR4" list="wcUniverse"
-          autocomplete="off" autocapitalize="characters">
-        <datalist id="wcUniverse"></datalist></label>
-      <label class="wc-fld"><span>Tempo gráfico</span>
-        <select id="wcTf">
-          <option value="15m">15 minutos</option>
-          <option value="30m">30 minutos</option>
-          <option value="60m">60 minutos</option>
-          <option value="1d" selected>Diário</option>
-          <option value="1wk">Semanal</option>
-        </select></label>
-      <button type="button" id="wcLoad" class="wc-btn primary">Carregar</button>
-    </div>
-    <p id="wcHead" class="wc-head">Carregando…</p>
-    <canvas id="wcChart" class="wc-chart"
-      aria-label="Gráfico de candles reais do papel"></canvas>
-    <p id="wcStatus" class="wc-status" role="status"></p>
-    <p id="wcError" class="wc-error" role="alert"></p>
-    <div class="wc-tools">
-      <button type="button" id="wcExampleDrawing" class="wc-btn small">
-        Desenho de exemplo</button>
-      <button type="button" id="wcExamplePosition" class="wc-btn small">
-        Posição de exemplo (isolada)</button>
-    </div>
-    <p class="wc-mut">Gráfico enxuto e sem desenho ao abrir. Toque numa
-      evidência da conversa para destacar o nível aqui — nada é apagado.
-      Desenho/posição de exemplo ficam só no protótipo
-      (<code>proto-warren-chat:</code>); os reais são lidos, nunca alterados.</p>
-  </section>
-
-  <section class="wc-card wc-chat">
-    <div class="wc-chat-head">
-      <h2>Conversa com o Warren</h2>
-      <button type="button" id="wcClear" class="wc-btn small">Limpar</button>
-    </div>
-    <div id="wcSug" class="wc-sug" aria-label="Perguntas sugeridas"></div>
-    <div id="wcMsgs" class="wc-msgs" aria-live="polite"></div>
-    <div class="wc-composer">
-      <input id="wcInput" type="text" autocomplete="off"
-        placeholder="Pergunte: por que esse viés? compara com VALE3…"
-        aria-label="Sua pergunta para o Warren">
-      <button type="button" id="wcSend" class="wc-btn primary">Enviar</button>
-    </div>
-    <p class="wc-mut">Leitura/contexto, não recomendação. Nos backtests o
-      Warren reprovou como estratégia e como filtro — ele mesmo avisa
-      quando você pergunta se vale comprar.</p>
-  </section>
-</main>
-<script src="js/modules/06-controls-patterns.js"></script>
-<script src="js/modules/13-warren.js"></script>
-<script src="js/modules/22-fundamentos.js"></script>
-<script src="js/prototipo-warren-chat.js?v=1"></script>
-</body>
-</html>
+<body><main>
+<h1>Protótipo Warren Chat virou oficial (v42)</h1>
+<p>Promovido para o painel Warren IA do FlowGraph oficial, preservando
+o histórico da conversa, desenhos, posições, layouts e backtests.
+Redirecionando…</p>
+<a href="./?module=warren">Abrir o Warren IA</a>
+</main></body></html>

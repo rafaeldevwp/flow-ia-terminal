@@ -981,12 +981,23 @@ function warrenUnmarkCleared(ctxKey){
 }
 function warrenLoadMsgs(){
   if(warrenState.loaded)return;warrenState.loaded=true;
+  const clean=arr=>(Array.isArray(arr)?arr:[])
+    .filter(m=>m&&typeof m==='object'&&
+      (Array.isArray(m.lines)||typeof m.text==='string')).slice(-40);
+  const merge=(a,b)=>{const seen=new Set(),out=[];
+    [...clean(a),...clean(b)].forEach(m=>{const k=JSON.stringify(m);
+      if(!seen.has(k)){seen.add(k);out.push(m);}});return out.slice(-40);};
   try{const o=JSON.parse(localStorage.getItem('flowia:warren:msgs')||'{}');
-    if(o&&typeof o==='object'&&!Array.isArray(o)){
-      Object.keys(o).forEach(k=>{if(!Array.isArray(o[k]))delete o[k];
-        else o[k]=o[k].filter(m=>m&&typeof m==='object'&&
-          (Array.isArray(m.lines)||typeof m.text==='string')).slice(-40);});
-      warrenState.msgs=o;}}catch(e){}
+    if(o&&typeof o==='object'&&!Array.isArray(o))
+      Object.keys(o).forEach(k=>{warrenState.msgs[k]=clean(o[k]);});}catch(e){}
+  /* v42: histórico por papel em flowgraph:warren-chat:msgs:<PAPEL>
+     (inclui o migrado do protótipo); união sem duplicar com o legado */
+  try{const prefix='flowgraph:warren-chat:msgs:';
+    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
+      if(!k||k.indexOf(prefix)!==0)continue;
+      const ticker=k.slice(prefix.length);
+      try{warrenState.msgs[ticker]=merge(warrenState.msgs[ticker],
+        JSON.parse(localStorage.getItem(k)||'[]'));}catch(e){}}}catch(e){}
 }
 function warrenSaveMsgs(){
   /* LRU: conversa atual vai para o fim; mantém 12 papéis × 40 msgs */
@@ -998,7 +1009,15 @@ function warrenSaveMsgs(){
     out[k]=(Array.isArray(warrenState.msgs[k])?warrenState.msgs[k]:[])
       .filter(m=>m&&typeof m==='object').slice(-40);});
   warrenState.msgs=out;
-  safeSet('flowia:warren:msgs',out,'a conversa do Warren');
+  Object.keys(out).forEach(k=>safeSet('flowgraph:warren-chat:msgs:'+k,
+    out[k],'a conversa do Warren'));
+  try{const prefix='flowgraph:warren-chat:msgs:';
+    const stale=[];
+    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
+      if(k&&k.indexOf(prefix)===0&&!(k.slice(prefix.length) in out))
+        stale.push(k);}
+    stale.forEach(k=>localStorage.removeItem(k));
+    localStorage.removeItem('flowia:warren:msgs');}catch(e){}
 }
 function warrenCtxKey(){return state.ticker+'|'+state.tf+'|'+
   (state.bars.length?state.bars[state.bars.length-1].t:0)+'|'+state.bars.length;}
@@ -1177,24 +1196,35 @@ function warrenFixDrawings(){
     'Fixei os '+group.length+' desenho(s) como seus: reanalisar não vai '+
     'substituí-los. Eles continuam selecionáveis, arrastáveis e apagáveis.']);
 }
-function warrenMsgHtml(m){
+function warrenMsgHtml(m,idx){
   const who=m.role==='user'?'Você':'Warren IA';
+  const title=m.title&&m.role!=='user'
+    ?'<p class="warren-msg-title">'+escHtml(m.title)+'</p>':'';
   const body=(m.lines||[m.text||'']).filter(Boolean)
     .map(l=>'<p>'+escHtml(l)+'</p>').join('');
+  const ev=(m.evidence||[]).map((e,j)=>
+    '<button type="button" class="warren-ev" data-msg="'+idx+
+    '" data-ev="'+j+'">'+escHtml(e.label)+'</button>').join('');
+  const copy=m.role!=='user'&&idx!=null
+    ?'<button type="button" class="warren-copy-msg" data-copy="'+idx+
+      '">Copiar resposta</button>':'';
   return '<div class="warren-msg '+m.role+'"><div class="warren-who">'+who+
-    (m.ctx?' <span>'+escHtml(m.ctx)+'</span>':'')+'</div>'+body+'</div>';
+    (m.ctx?' <span>'+escHtml(m.ctx)+'</span>':'')+'</div>'+title+body+
+    (ev?'<div class="warren-evs">'+ev+'</div>':'')+copy+'</div>';
 }
-function warrenPush(role,title,lines){
+function warrenPush(role,title,lines,evidence){
   warrenLoadMsgs();
   const t=state.ticker;
   warrenState.msgs[t]=warrenState.msgs[t]||[];
   const msg={role,title:title||'',lines:lines||[],
     ctx:t+' · '+tfLabelOf(state.tf),at:Date.now()};
+  if(evidence&&evidence.length)msg.evidence=evidence;
   warrenState.msgs[t].push(msg);
   warrenState.msgs[t]=warrenState.msgs[t].slice(-40);
   warrenSaveMsgs();
   const box=$('warrenMsgs');
-  if(box){box.insertAdjacentHTML('beforeend',warrenMsgHtml(msg));
+  if(box){box.insertAdjacentHTML('beforeend',
+      warrenMsgHtml(msg,warrenState.msgs[t].length-1));
     box.scrollTop=box.scrollHeight;}
   return msg;
 }
@@ -1264,6 +1294,14 @@ async function warrenAsk(q){
   warrenState.busy=true;warrenSyncBusy();
   try{
     warrenPush('user','',[q]);
+    if(typeof WarrenChatCore!=='undefined'&&
+       typeof warrenChatAnswer==='function'){
+      const ans=await warrenChatAnswer(q);
+      warrenPush('assistant',ans.title,ans.lines,ans.evidence||[]);
+      if(typeof warrenChatRenderSuggestions==='function')
+        warrenChatRenderSuggestions();
+      return;
+    }
     const a=warrenState.key===warrenCtxKey()&&warrenState.analysis
       ?warrenState.analysis:warrenAnalyze();
     const intent=WarrenCore.intentOf(q);
@@ -1344,10 +1382,11 @@ function renderWarrenPanel(panel){
   panel.innerHTML=
     '<button class="panel-close" id="panelClose" aria-label="Fechar Warren IA">✕</button>'+
     '<h2>✨ Warren IA</h2>'+
-    '<div class="sub">assistente do FlowGraph — lê os candles reais carregados '+
-    '(Yahoo, delay ~15 min), o padrão detectado e suas estratégias, e '+
-    '<b>desenha só o mais relevante no gráfico</b> (padrão forte, nível-chave '+
-    'e entrada/stop/alvo editáveis; o resto fica no texto). Abaixo, o semáforo de fundamentos (CVM) e eventos. Sem ordem real.</div>'+
+    '<div class="sub">assistente do FlowGraph — conversa sobre os dados já '+
+    'calculados neste aparelho (candles reais Yahoo, delay ~15 min), com '+
+    'motor local, <b>sem IA de nuvem e sem tokens</b>: viés com evidências, '+
+    'seu desenho, sua posição, backtest salvo e paper, com o semáforo de fundamentos (CVM) abaixo. Pergunta sem dado: '+
+    '“não tenho esse dado”. Desenho só entra quando você pede. Sem ordem real.</div>'+
     '<div class="warren-ctx" role="status">'+
       '<span class="warren-chip"><b>'+escHtml(state.ticker)+'</b> · '+tfLabelOf(state.tf)+'</span>'+
       (a.ok?'<span class="warren-chip '+biasCls+'">Viés '+a.bias+' · confiança '+a.confidence+'</span>'+
@@ -1375,14 +1414,16 @@ function renderWarrenPanel(panel){
     '<div id="warrenFund"></div>'+
     '<div id="warrenMsgs" class="warren-msgs" role="log" aria-live="polite" '+
       'aria-label="Conversa com o Warren IA">'+
-      msgs.map(warrenMsgHtml).join('')+'</div>'+
+      msgs.map((m,i)=>warrenMsgHtml(m,i)).join('')+'</div>'+
     '<div class="warren-quick" aria-label="Perguntas rápidas">'+
-      WARREN_QUICK.map(q=>'<button class="warren-q" data-warren-q="'+escHtml(q)+'">'+
+      (typeof warrenChatSuggestions==='function'
+        ?warrenChatSuggestions():WARREN_QUICK)
+        .map(q=>'<button class="warren-q" data-warren-q="'+escHtml(q)+'">'+
         escHtml(q)+'</button>').join('')+'</div>'+
     '<form id="warrenForm" class="warren-form">'+
       '<label class="warren-sr" for="warrenInput">Pergunte ao Warren IA</label>'+
       '<input id="warrenInput" type="text" maxlength="240" autocomplete="off" '+
-        'placeholder="Pergunte sobre '+escHtml(state.ticker)+' '+tfLabelOf(state.tf)+'…">'+
+        'placeholder="Pergunte: por que esse viés? compara com VALE3…">'+
       '<button type="submit" id="warrenSend">Enviar</button></form>'+
     '<div class="warren-foot">Fontes: candles Yahoo (delay ~15 min) · '+
       'fundamentos CVM · manchetes Google Notícias · '+
@@ -1401,7 +1442,8 @@ function renderWarrenPanel(panel){
       [...warrenAnalysisLines(a),drawn?drawn.summary:''].filter(Boolean));
   }else if(box)box.scrollTop=box.scrollHeight;
   warrenSyncDrawButtons();
-  panel.querySelectorAll('[data-warren-q]').forEach(b=>
+  if(typeof warrenChatBindPanel==='function')warrenChatBindPanel(panel);
+  else panel.querySelectorAll('[data-warren-q]').forEach(b=>
     b.onclick=()=>warrenAsk(b.dataset.warrenQ));
   const form=$('warrenForm');
   if(form)form.onsubmit=e=>{e.preventDefault();
@@ -1434,5 +1476,7 @@ function renderWarrenPanel(panel){
     warrenSaveDrawPrefs();warrenHighlightLevels();};
   const wc=$('warrenClear');
   if(wc)wc.onclick=()=>{warrenState.msgs[state.ticker]=[];warrenSaveMsgs();
+    if(typeof warrenChatEvidence!=='undefined')warrenChatEvidence=null;
+    if(typeof draw==='function')draw();
     delete panel.dataset.warrenKey;buildControls();};
 }

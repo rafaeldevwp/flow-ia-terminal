@@ -3241,3 +3241,37 @@ body.chart-light #pmView{--pm-txt:#141A2A;--pm-mut:#5B657A;--pm-card:#FFFFFF;--p
 .fgrs-empty{opacity:.85;line-height:1.45}
 @media (max-width:640px){#fgReplaySignals{margin:4px 6px;max-height:34vh}.fgrs-sum{margin-left:0}.fgrs-row{flex-direction:column}.fgrs-actions{flex-direction:row;width:100%}.fgrs-actions button{flex:1}}
 @media (max-height:560px){#fgReplaySignals{max-height:36vh}}
+
+/* v42 — Warren Chat: evidências clicáveis, copiar por resposta,
+   formulário sempre visível com teclado do celular */
+.warren-msg-title{font-weight:800;color:var(--txt)}
+.warren-evs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.warren-ev{min-height:36px;padding:6px 11px;border-radius:999px;
+  border:1px solid #155E75;background:transparent;color:#67E8F9;
+  font:600 12px Inter,sans-serif;cursor:pointer}
+.warren-ev:hover,.warren-ev:focus-visible{border-color:#22D3EE;color:#A5F3FC}
+.warren-copy-msg{display:block;background:none;border:0;color:var(--mut);
+  font:600 12px Inter,sans-serif;cursor:pointer;padding:8px 0 0;min-height:32px}
+.warren-form{position:sticky;bottom:0;background:var(--panel,#0C1424);
+  padding:8px 0 calc(8px + env(safe-area-inset-bottom));z-index:2}
+@media(max-width:900px){.warren-ev{min-height:44px}}
+body.chart-light .warren-ev{border-color:#7DD3FC;color:#0369A1}
+body.chart-light .warren-ev:hover{border-color:#0284C7;color:#075985}
+/* conversa é a protagonista do painel: fundamentos rolam dentro do
+   bloco e as mensagens mantêm altura legível em toda faixa */
+#sidePanel.warren-panel .warren-fund{max-height:128px;overflow-y:auto;
+  overscroll-behavior:contain;flex:0 1 auto}
+#sidePanel.warren-panel .warren-msgs{min-height:170px;flex:1 1 auto}
+@media(max-width:900px){
+  #sidePanel.warren-panel .warren-fund{max-height:92px}
+  #sidePanel.warren-panel .warren-msgs{min-height:132px}
+}
+@media(max-height:560px){
+  #sidePanel.warren-panel .warren-fund{display:none}
+  #sidePanel.warren-panel .warren-msgs{min-height:96px}
+}
+@media(max-width:900px){
+  #sidePanel.warren-panel .sub{display:-webkit-box;-webkit-line-clamp:2;
+    -webkit-box-orient:vertical;overflow:hidden}
+  #sidePanel.warren-panel .warren-fund{max-height:76px}
+}

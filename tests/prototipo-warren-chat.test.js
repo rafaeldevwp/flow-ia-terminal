@@ -10,7 +10,7 @@ const warrenSrc = read('js/modules/13-warren.js');
 const core = warrenSrc.split('/*WARREN-CORE-START*/')[1]
   .split('/*WARREN-CORE-END*/')[0];
 const WarrenCore = new Function(core + ';return WarrenCore;')();
-await import('../js/prototipo-warren-chat.js');
+await import('../js/modules/31-warren-chat.js');
 const Chat = globalThis.WarrenChatCore;
 
 function bars(n, fn) {
@@ -160,17 +160,12 @@ test('determinístico: mesma pergunta, mesma resposta', () => {
     Chat.answer('vale comprar?', ctx()));
 });
 
-test('protótipo isolado: storage próprio, sem LLM/chave, oficial intacta', () => {
+test('promovido à oficial v42: redirect, sem LLM/chave', () => {
   const html = read('prototipo-warren-chat.html');
-  const js = read('js/prototipo-warren-chat.js');
-  assert.match(html, /prototipo-warren-chat\.css\?v=1/);
-  assert.match(html, /13-warren\.js/);
-  assert.match(js, /proto-warren-chat:/);
+  const js = read('js/modules/31-warren-chat.js');
+  assert.match(html, /module.*warren/);
+  assert.match(html, /virou oficial \(v42\)/);
   assert.doesNotMatch(js, /api\.openai|anthropic|api[_-]?key/i);
-  /* leitura dos dados oficiais, escrita só no prefixo do protótipo */
-  const writes = [...js.matchAll(/localStorage\.setItem\(([^,]+)/g)]
-    .map(m => m[1]);
-  assert.ok(writes.length >= 3);
-  assert.ok(writes.every(w => w.includes('LS +')),
-    'toda escrita usa o prefixo isolado: ' + writes.join(' | '));
+  assert.doesNotMatch(js, /localStorage\.setItem/,
+    'chat oficial só lê dados do aparelho');
 });
