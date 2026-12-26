@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0F1A">
+<title>Protótipo Memória do Papel · FlowGraph</title>
+<link rel="icon" href="icons/icon.svg">
+<link rel="stylesheet" href="css/prototipo-memoria-papel.css?v=1">
+</head>
+<body>
+<header class="mp-top">
+  <a class="mp-btn small" href="./">← FlowGraph</a>
+  <div>
+    <h1>Memória do Papel <span class="mp-badge">protótipo</span></h1>
+    <p class="mp-sub">O que aconteceu quando <b>este papel</b> esteve numa
+      situação parecida — distribuição histórica, não previsão.</p>
+  </div>
+  <span class="mp-spacer"></span>
+  <button type="button" id="mpTheme" class="mp-btn small">Claro/Escuro</button>
+</header>
+<main class="mp-main">
+  <section class="mp-card">
+    <div class="mp-controls">
+      <label class="mp-fld"><span>Papel</span>
+        <input id="mpTicker" type="text" value="PETR4" list="mpUniverse"
+          autocomplete="off" autocapitalize="characters">
+        <datalist id="mpUniverse"></datalist></label>
+      <label class="mp-fld"><span>Tempo gráfico</span>
+        <select id="mpTf">
+          <option value="60m">60 minutos</option>
+          <option value="1d" selected>Diário</option>
+          <option value="1wk">Semanal</option>
+        </select></label>
+      <label class="mp-fld"><span>Vizinhos (k)</span>
+        <input id="mpK" type="text" inputmode="decimal" value="30"
+          autocomplete="off"></label>
+      <button type="button" id="mpScan" class="mp-btn primary">
+        Varrer o passado</button>
+    </div>
+    <p id="mpStatus" class="mp-status" role="status">Carregando…</p>
+    <p id="mpError" class="mp-error" role="alert"></p>
+    <div class="mp-replay">
+      <button type="button" id="mpStepBack" class="mp-btn small"
+        aria-label="Voltar um candle">−1</button>
+      <label class="mp-fld grow"><span id="mpCursorLabel">Cursor (replay)</span>
+        <input id="mpCursor" type="range" min="130" max="131" value="131">
+      </label>
+      <button type="button" id="mpStepFwd" class="mp-btn small"
+        aria-label="Avançar um candle">+1</button>
+    </div>
+    <p class="mp-mut">No replay, o scan só enxerga candles até o cursor —
+      os análogos são os que existiriam naquele dia.</p>
+  </section>
+
+  <section class="mp-card">
+    <h2>Leitura dos análogos</h2>
+    <div id="mpReading"></div>
+    <canvas id="mpCone" class="mp-cone"
+      aria-label="Cone de trajetórias dos análogos"></canvas>
+    <p class="mp-mut">Cada linha fina é a trajetória real de um análogo
+      nos 20 candles seguintes; azul é a mediana, faixa é o interquartil.
+      Toque num exemplo para destacar a trajetória dele.</p>
+    <div id="mpExamples" class="mp-examples"></div>
+  </section>
+
+  <section class="mp-card">
+    <h2>Personalidade do papel neste TF</h2>
+    <div id="mpPersonality"></div>
+  </section>
+
+  <section class="mp-card">
+    <h2>Como ele lê — regra congelada</h2>
+    <p>Vetor de estado no fecho: retornos de 5/10/20 candles em ATR,
+      posição no range de 60, distância das EMAs 21/80, inclinação,
+      RSI, volatilidade relativa, volume relativo, estrutura HH/HL e
+      distância de suporte/resistência — pesos fixos no código.
+      Busca os <b>30 momentos mais parecidos no passado do próprio
+      papel</b>, com purga de 20 candles (o desfecho do análogo já era
+      conhecido na data da leitura) e sem vizinhos sobrepostos.</p>
+    <p id="mpSeal" class="mp-seal"><b>Selo de calibração (backtest
+      walk-forward com purga, 20 líquidos, Yahoo): reprovado como
+      previsão.</b> Probabilidade de alta em 10 candles: Brier 0,263 no
+      60m e 0,265 no diário, contra 0,250 da taxa base — pior que
+      chutar a média. Quando ele disse 70–80%, subiu ~46–49% das
+      vezes: confiança sem lastro. Estratégia derivada (≥65%):
+      60m −0,198R/trade; diário treino −0,223R e fora da amostra
+      +0,116R (regime, não prova). Use como leitura do passado do
+      papel, não como sinal.</p>
+    <p class="mp-mut">Amostra ou semelhança insuficientes → “sem
+      leitura”. Estado salvo só neste aparelho
+      (<code>proto-memoria-papel:</code>). Sem ordem real.</p>
+  </section>
+</main>
+<script>
+  var u = ['PETR4','VALE3','ITUB4','BBDC4','ABEV3','B3SA3','WEGE3',
+    'RENT3','SUZB3','BBAS3','ITSA4','RADL3','LREN3','ASAI3','UGPA3',
+    'VBBR3','RAIL3','BEEF3','GGBR4','CSAN3'];
+  document.getElementById('mpUniverse').innerHTML =
+    u.map(function (t) { return '<option value="' + t + '">'; }).join('');
+</script>
+<script src="js/prototipo-memoria-papel.js?v=1"></script>
+</body>
+</html>
