@@ -43,9 +43,9 @@ test('v41: estratégia no pool com selo e padrão = paper congelado', () => {
   assert.equal(sandbox.PaperMacdCore.RULE_HASH, 'b625b696');
   const idx = fs.readFileSync(new URL('index.html', root), 'utf8');
   assert.match(idx, /20 estratégias do pool/);
-  assert.match(idx, /appVersion">v41</);
+  assert.match(idx, /appVersion">v43</);
   assert.equal(JSON.parse(fs.readFileSync(
-    new URL('version.json', root), 'utf8')).version, 'v41');
+    new URL('version.json', root), 'utf8')).version, 'v43');
 });
 
 test('sinal só com varredura conhecida na janela, só compras', () => {

@@ -1,0 +1,60 @@
+/* FlowGraph v43 — chip do paper sobre o gráfico (enxuto, recolhível) */
+#paperChip {
+  position: absolute;
+  left: 8px;
+  bottom: 30px;
+  z-index: 6;
+  max-width: min(340px, calc(100% - 84px));
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--txt, #e2e8f0);
+  background: rgba(11, 15, 26, .88);
+  border: 1px solid rgba(148, 163, 184, .35);
+  border-radius: 8px;
+  backdrop-filter: blur(3px);
+}
+body.chart-light #paperChip {
+  color: #1e293b;
+  background: rgba(255, 255, 255, .92);
+  border-color: rgba(100, 116, 139, .35);
+}
+#paperChip[hidden] { display: none; }
+#paperChipHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 9px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#paperChipHead .pg-chev { margin-left: auto; opacity: .65; }
+#paperChipHead .pg-pos { color: #22c55e; }
+#paperChipHead .pg-neg { color: #f87171; }
+#paperChipHead .pg-pend { color: #f59e0b; }
+#paperChipRetry {
+  font: inherit;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, .5);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+#paperChipBody {
+  padding: 0 9px 7px;
+  font-size: 11.5px;
+  opacity: .92;
+}
+@media (max-width: 640px) {
+  #paperChip { left: 6px; bottom: 26px; font-size: 11.5px; }
+}

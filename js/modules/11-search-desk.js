@@ -16,7 +16,27 @@ function search(q){
     state.radar.data.rows.forEach(r=>{if(r&&r.ticker&&!seen.has(r.ticker))
       all.push({t:r.ticker,sec:(r.sector||'Radar')+' · importar sob demanda',
         name:r.name||'',fin:0,alias:'',ok:true,radar:true});});
-  } else if(typeof ensureRadarData==='function'&&q.length>=2&&!search._radarTried){
+  }
+  /* v43: universo expandido do paper (189 líquidos incl. BDRs) na
+     busca, com liquidez e rótulo oficial/exploração; fora dos 20 a
+     validação não muda — é só seleção/exploração visual */
+  if(Array.isArray(globalThis.FG_PAPER_UNIVERSO)){
+    const official=(typeof PaperMacdCore!=='undefined'&&
+      PaperMacdCore.RULE.universe)||[];
+    const byT=new Map(all.map(x=>[x.t,x]));
+    globalThis.FG_PAPER_UNIVERSO.forEach(u=>{
+      const tag=official.includes(u.t)?'paper oficial (20)'
+        :'paper exploração'+(u.k==='BDR'?' · BDR (câmbio embutido)':'');
+      const hit=byT.get(u.t);
+      if(hit){hit.fin=Math.max(hit.fin||0,(u.v||0)*1e6);
+        if(!hit.sec.includes('paper'))hit.sec+=' · '+u.k+' · '+tag;
+        if(!hit.name)hit.name=u.n||'';}
+      else all.push({t:u.t,sec:u.k+' · '+tag,name:u.n||'',
+        fin:(u.v||0)*1e6,alias:'',ok:true,paperUniverse:true});
+    });
+  }
+  if(!(state.radar&&state.radar.data)&&
+      typeof ensureRadarData==='function'&&q.length>=2&&!search._radarTried){
     /* uma tentativa só: se o snapshot falhar, re-buscar aqui viraria
        loop infinito de fetch+search com a busca focada */
     search._radarTried=true;
