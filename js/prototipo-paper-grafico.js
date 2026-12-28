@@ -11,6 +11,9 @@
   const TF_RANGE = { '60m': '6mo', '1d': '2y', '1wk': '5y' };
   let ticker = 'ITSA4', tf = '1d';
   let bars = [], paper = null, route = '—', loading = false;
+  let lastPrice = null, lastPriceAt = null, pollTimer = null;
+  const META = new Map((globalThis.PG_UNIVERSO || []).map(u => [u.t, u]));
+  const inOfficial = t => Core.RULE.universe.includes(t);
   let viewCount = 90, viewEnd = null; /* índice exclusivo do fim visível */
 
   const fmt = (v, d = 2) => v == null || !isFinite(v) ? '—'
@@ -61,17 +64,15 @@
     $('pgStatus').textContent = 'Buscando candles reais de ' + ticker + '…';
     try {
       const chartP = fetchYahoo(ticker, tf, TF_RANGE[tf]);
-      const inUniverse = Core.RULE.universe.includes(ticker);
-      const paperP = inUniverse
-        ? fetchYahoo(ticker, '1d', '5y') : Promise.resolve(null);
+      const paperP = fetchYahoo(ticker, '1d', '5y'); /* igual ao módulo oficial */
       const [chart, daily] = await Promise.all([chartP, paperP]);
       bars = chart.bars; route = chart.route;
       viewEnd = bars.length;
       viewCount = Math.min(90, bars.length);
-      if (daily) {
-        const closed = Core.closedBars(daily.bars, Date.now());
-        paper = Core.processTicker(ticker, closed);
-      } else paper = null;
+      const closed = Core.closedBars(daily.bars, Date.now());
+      paper = Core.processTicker(ticker, closed);
+      lastPrice = bars.length ? bars[bars.length - 1].c : null;
+      lastPriceAt = new Date();
       const last = bars[bars.length - 1];
       $('pgStatus').innerHTML = '<b>' + esc(ticker) + '</b> · ' +
         bars.length + ' candles · último ' + fmt(last.c) + ' · Yahoo via ' +
@@ -79,6 +80,7 @@
         Core.RULE_HASH + '</code>';
       renderInfo();
       draw();
+      startPoll();
     } catch (e) {
       $('pgError').innerHTML = 'Não consegui carregar ' + esc(ticker) +
         ' (' + esc(e.message || e) + '). ' +
@@ -92,19 +94,35 @@
     }
   }
 
+  /* ---------- parcial da posição aberta (paper) ---------- */
+  function partial() {
+    if (!paper || !paper.open || lastPrice == null) return null;
+    const p = paper.open;
+    const diff = lastPrice - p.entry;
+    return { price: lastPrice, r: diff / p.riskDist,
+      pct: diff / p.entry * 100, perShare: diff,
+      per10k: diff / p.entry * 10000 };
+  }
+  const fmtSigned = (v, d = 2) => (v > 0 ? '+' : '') + fmt(v, d);
+
   /* ---------- linhas do paper ---------- */
   function paperLines() {
     if (!paper) return [];
     if (paper.open) {
       const p = paper.open;
-      return [
+      const pt = partial();
+      const cur = pt ? [{ price: pt.price,
+        color: pt.r >= 0 ? '#22c55e' : '#f87171', dash: [2, 3],
+        label: 'Agora ' + fmt(pt.price) + ' · ' + fmtR(pt.r) + ' · ' +
+          fmtSigned(pt.pct, 1) + '%' }] : [];
+      return cur.concat([
         { price: p.target, color: '#22c55e', dash: [6, 4],
           label: 'Alvo 2R ' + fmt(p.target) },
         { price: p.entry, color: '#38bdf8', dash: [],
           label: 'Paper entrada ' + fmt(p.entry) },
         { price: p.stop, color: '#f87171', dash: [6, 4],
           label: 'Stop ' + fmt(p.stop) }
-      ];
+      ]);
     }
     if (paper.pending) {
       const p = paper.pending;
@@ -114,30 +132,45 @@
     return [];
   }
 
+  function scopeNote() {
+    const m = META.get(ticker);
+    const kind = m ? m.k : 'Papel';
+    if (inOfficial(ticker))
+      return '<span class="pg-mut">' + kind + ' do universo oficial de 20 ' +
+        'líquidos da validação.</span>';
+    return '<span class="pg-mut">Protótipo: universo expandido (' + kind +
+      (m ? ', vol. financeiro médio ~R$ ' + fmt(m.v, 1) + ' mi/dia' : '') +
+      ') em modo exploração. A validação oficial do paper segue só nos 20 ' +
+      'líquidos, regra congelada.' +
+      (m && m.k === 'BDR' ? ' BDR carrega variação cambial embutida.' : '') +
+      '</span>';
+  }
+
   function renderInfo() {
     const box = $('pgInfo');
     $('pgInfoTitle').textContent = 'Paper neste papel — ' + ticker;
-    if (!Core.RULE.universe.includes(ticker)) {
-      box.innerHTML = '<span class="pg-mut">' + esc(ticker) +
-        ' não está no universo de 20 líquidos do paper, então não há ' +
-        'linhas para desenhar. Papéis do paper: ' +
-        Core.RULE.universe.join(', ') + '.</span>';
-      return;
-    }
     if (paper && paper.open) {
-      const p = paper.open;
-      const last = bars.length ? bars[bars.length - 1].c : paper.lastClose;
-      const mtm = last != null ? (last - p.entry) / p.riskDist : null;
+      const p = paper.open, pt = partial();
+      const cls = pt && pt.r >= 0 ? 'pg-pos' : 'pg-neg';
       box.innerHTML =
         '<div class="row"><b>Posição aberta</b><span class="pg-mut">sinal ' +
         p.signalDate + ' · entrada ' + p.entryDate + ' (abertura)</span></div>' +
+        (pt ? '<div class="pg-big ' + cls + '">' + fmtR(pt.r) +
+          ' <span class="pg-bigsub">' + fmtSigned(pt.pct, 1) + '% · R$ ' +
+          fmtSigned(pt.per10k, 0) + ' por R$ 10 mil (paper)</span></div>' +
+          '<div class="row"><span class="pg-chip">Agora <b>' + fmt(pt.price) +
+          '</b></span><span class="pg-chip">Por ação R$ ' +
+          fmtSigned(pt.perShare) + '</span>' +
+          '<span class="pg-mut">atualizado às ' +
+          lastPriceAt.toLocaleTimeString('pt-BR') +
+          ' · delay ~15 min · recarrega a cada 1 min</span></div>' : '') +
         '<div class="row">' +
         '<span class="pg-chip"><span class="pg-dot" style="border-color:#38bdf8"></span>Entrada ' + fmt(p.entry) + '</span>' +
         '<span class="pg-chip"><span class="pg-dot" style="border-color:#f87171"></span>Stop ' + fmt(p.stop) + '</span>' +
-        '<span class="pg-chip"><span class="pg-dot" style="border-color:#22c55e"></span>Alvo 2R ' + fmt(p.target) + '</span>' +
-        '<span class="pg-chip">Parcial <b class="' + (mtm >= 0 ? 'pg-pos' : 'pg-neg') + '">' + fmtR(mtm) + '</b></span></div>' +
-        '<span class="pg-mut">Parcial pelo último preço do gráfico (delay ~15 min), ' +
-        'sem custos. A gestão oficial do paper usa candle diário fechado.</span>';
+        '<span class="pg-chip"><span class="pg-dot" style="border-color:#22c55e"></span>Alvo 2R ' + fmt(p.target) + '</span></div>' +
+        '<span class="pg-mut">Valor em reais é simulação paper declarada ' +
+        '(posição hipotética de R$ 10 mil na entrada), sem custos. A gestão ' +
+        'oficial do paper usa candle diário fechado.</span>' + scopeNote();
       return;
     }
     if (paper && paper.pending) {
@@ -147,13 +180,30 @@
         p.signalDate + ' a ' + fmt(p.signalClose) + '</span></div>' +
         '<span class="pg-mut">Entra na abertura do próximo pregão. Stop e alvo só ' +
         'existem depois da abertura (stop = abertura − 1,5×ATR de ' + fmt(p.atr) +
-        '); por isso o gráfico mostra só a linha do sinal, sem inventar preço.</span>';
+        '); por isso o gráfico mostra só a linha do sinal, sem inventar preço.</span>' +
+        scopeNote();
       return;
     }
     box.innerHTML = '<span class="pg-mut">Sem posição aberta nem sinal pendente ' +
       'do paper em ' + esc(ticker) + ' no último fecho' +
       (paper && paper.lastDate ? ' (' + paper.lastDate + ')' : '') +
-      '. Por isso o gráfico fica limpo, sem linhas.</span>';
+      '. Por isso o gráfico fica limpo, sem linhas.</span>' + scopeNote();
+  }
+
+  /* atualização do parcial a cada 1 min (delay ~15 min da fonte) */
+  function startPoll() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(async () => {
+      if (document.hidden || loading || !bars.length) return;
+      const t = ticker;
+      try {
+        const r = await fetchYahoo(t, '15m', '5d');
+        if (t !== ticker || !r.bars.length) return;
+        lastPrice = r.bars[r.bars.length - 1].c;
+        lastPriceAt = new Date();
+        renderInfo(); draw();
+      } catch (e) { /* mantém o último parcial; próxima tentativa em 1 min */ }
+    }, 60000);
   }
 
   /* ---------- gráfico ---------- */
@@ -298,9 +348,22 @@
 
   /* ---------- controles ---------- */
   const dl = $('pgUniverse');
-  Core.RULE.universe.forEach(t => {
-    const o = document.createElement('option'); o.value = t; dl.appendChild(o);
+  (globalThis.PG_UNIVERSO || []).forEach(u => {
+    const o = document.createElement('option');
+    o.value = u.t;
+    o.label = u.k + ' · ' + u.n + ' · ~R$ ' + fmt(u.v, 1) + ' mi/dia' +
+      (inOfficial(u.t) ? ' · oficial' : '');
+    dl.appendChild(o);
   });
+  Core.RULE.universe.forEach(t => {
+    if (!META.has(t)) {
+      const o = document.createElement('option');
+      o.value = t; o.label = 'oficial'; dl.appendChild(o);
+    }
+  });
+  $('pgUniverseNote').textContent = (globalThis.PG_UNIVERSO || []).length +
+    ' papéis líquidos (ações/units e BDRs, vol. financeiro médio 20d ' +
+    '≥ R$ 5 mi, snapshot do Radar). Validação oficial: só os 20.';
   $('pgLoad').onclick = load;
   $('pgTicker').addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
   $('pgTicker').addEventListener('change', load);

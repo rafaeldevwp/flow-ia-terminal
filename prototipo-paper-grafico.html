@@ -6,15 +6,17 @@
 <meta name="theme-color" content="#0B0F1A">
 <title>Protótipo Linhas do Paper no Gráfico · FlowGraph</title>
 <link rel="icon" href="icons/icon.svg">
-<link rel="stylesheet" href="css/prototipo-paper-grafico.css?v=1">
+<link rel="stylesheet" href="css/prototipo-paper-grafico.css?v=2">
 </head>
 <body>
 <header class="pg-top">
   <a class="pg-btn small" href="./">← FlowGraph</a>
   <div class="pg-title">
     <h1>Linhas do paper no gráfico <span class="pg-badge">protótipo</span></h1>
-    <p class="pg-sub">Entrada, stop e alvo do paper MACD × varredura desenhados
-      no gráfico do papel. Só leitura visual — regra congelada, sem ordem real.</p>
+    <p class="pg-sub">Entrada, stop, alvo e o parcial atual do paper MACD ×
+      varredura no gráfico, atualizando a cada 1 min (delay ~15 min).
+      Universo expandido de papéis líquidos + BDRs em exploração; a validação
+      oficial segue nos 20. Sem ordem real.</p>
   </div>
   <span class="pg-spacer"></span>
   <button type="button" id="pgTheme" class="pg-btn small">Claro/Escuro</button>
@@ -40,6 +42,7 @@
         <button type="button" id="pgRecent" class="pg-btn small">Recente</button>
       </div>
     </div>
+    <p id="pgUniverseNote" class="pg-hint"></p>
     <p id="pgStatus" class="pg-status" role="status">Carregando…</p>
     <p id="pgError" class="pg-error" role="alert"></p>
     <div class="pg-chartwrap">
@@ -54,6 +57,7 @@
   </section>
 </main>
 <script src="js/modules/29-paper-macd.js?v=42"></script>
-<script src="js/prototipo-paper-grafico.js?v=1"></script>
+<script src="js/prototipo-paper-universo.js?v=2"></script>
+<script src="js/prototipo-paper-grafico.js?v=2"></script>
 </body>
 </html>

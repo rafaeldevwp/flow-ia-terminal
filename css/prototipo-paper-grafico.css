@@ -53,6 +53,8 @@ body{margin:0;background:var(--bg);color:var(--text);
 .pg-dot{width:14px;height:0;border-top:3px solid}
 .pg-mut{color:var(--mut)}
 .pg-pos{color:#22c55e}.pg-neg{color:var(--err)}
+.pg-big{font-size:30px;font-weight:700;line-height:1.15}
+.pg-bigsub{font-size:15px;font-weight:600}
 @media (max-width:640px){
   .pg-main{padding:8px 10px 22px}
   .pg-chartwrap{height:52vh;min-height:280px}
