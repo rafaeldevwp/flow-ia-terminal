@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0F1A">
+<title>Protótipo Linhas do Paper no Gráfico · FlowGraph</title>
+<link rel="icon" href="icons/icon.svg">
+<link rel="stylesheet" href="css/prototipo-paper-grafico.css?v=1">
+</head>
+<body>
+<header class="pg-top">
+  <a class="pg-btn small" href="./">← FlowGraph</a>
+  <div class="pg-title">
+    <h1>Linhas do paper no gráfico <span class="pg-badge">protótipo</span></h1>
+    <p class="pg-sub">Entrada, stop e alvo do paper MACD × varredura desenhados
+      no gráfico do papel. Só leitura visual — regra congelada, sem ordem real.</p>
+  </div>
+  <span class="pg-spacer"></span>
+  <button type="button" id="pgTheme" class="pg-btn small">Claro/Escuro</button>
+</header>
+<main class="pg-main">
+  <section class="pg-card">
+    <div class="pg-controls">
+      <label class="pg-fld"><span>Papel</span>
+        <input id="pgTicker" type="text" value="ITSA4" list="pgUniverse"
+          autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <datalist id="pgUniverse"></datalist></label>
+      <label class="pg-fld"><span>Tempo gráfico</span>
+        <select id="pgTf">
+          <option value="60m">60 minutos</option>
+          <option value="1d" selected>Diário</option>
+          <option value="1wk">Semanal</option>
+        </select></label>
+      <button type="button" id="pgLoad" class="pg-btn primary">Carregar</button>
+      <span class="pg-spacer"></span>
+      <div class="pg-zoom" role="group" aria-label="Zoom do gráfico">
+        <button type="button" id="pgZoomOut" class="pg-btn small" aria-label="Diminuir zoom">−</button>
+        <button type="button" id="pgZoomIn" class="pg-btn small" aria-label="Aumentar zoom">+</button>
+        <button type="button" id="pgRecent" class="pg-btn small">Recente</button>
+      </div>
+    </div>
+    <p id="pgStatus" class="pg-status" role="status">Carregando…</p>
+    <p id="pgError" class="pg-error" role="alert"></p>
+    <div class="pg-chartwrap">
+      <canvas id="pgChart" aria-label="Gráfico de candles com linhas do paper"></canvas>
+    </div>
+    <p class="pg-hint">Arraste para navegar · roda do mouse ou pinça para zoom ·
+      dados Yahoo com delay de ~15 min.</p>
+  </section>
+  <section class="pg-card" id="pgInfoCard">
+    <h2 id="pgInfoTitle">Paper neste papel</h2>
+    <div id="pgInfo" class="pg-info">Buscando o estado do paper…</div>
+  </section>
+</main>
+<script src="js/modules/29-paper-macd.js?v=42"></script>
+<script src="js/prototipo-paper-grafico.js?v=1"></script>
+</body>
+</html>
