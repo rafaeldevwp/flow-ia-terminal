@@ -93,8 +93,8 @@ test('Agressão: oficial v39, protótipo redireciona sem remendo', () => {
   assert.match(official, /js\/modules\/21-agressao\.js/,
     'oficial carrega o módulo de agressão');
   assert.match(sw, /21-agressao\.js/, 'módulo no precache do SW');
-  assert.match(sw, /flow-ia-terminal-v43/, 'cache bump v43');
-  assert.match(version, /"v43"/, 'oficial v43');
+  assert.match(sw, /flow-ia-terminal-v44/, 'cache bump v44');
+  assert.match(version, /"v44"/, 'oficial v44');
   assert.match(proto, /location\.replace\('\.\/'\+location\.search\)/,
     'protótipo redireciona preservando a query');
   assert.doesNotMatch(official, /prototipo-agressao/,

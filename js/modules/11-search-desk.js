@@ -17,7 +17,7 @@ function search(q){
       all.push({t:r.ticker,sec:(r.sector||'Radar')+' · importar sob demanda',
         name:r.name||'',fin:0,alias:'',ok:true,radar:true});});
   }
-  /* v43: universo expandido do paper (189 líquidos incl. BDRs) na
+  /* v44: universo expandido do paper (259 líquidos incl. BDRs) na
      busca, com liquidez e rótulo oficial/exploração; fora dos 20 a
      validação não muda — é só seleção/exploração visual */
   if(Array.isArray(globalThis.FG_PAPER_UNIVERSO)){

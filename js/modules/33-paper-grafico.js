@@ -1,4 +1,4 @@
-/* FlowGraph v43 — linhas do paper MACD × varredura no gráfico
+/* FlowGraph v44 — linhas do paper MACD × varredura no gráfico
    oficial, promovidas do protótipo aprovado pelo usuário em
    28/12/2026 (prototipo-paper-grafico.html).
    Só leitura visual: reaproveita o PaperMacdCore oficial (regra
@@ -6,7 +6,7 @@
    delay ~15 min). Posição aberta desenha entrada/stop/alvo 2R e a
    linha "Agora" com o parcial; pendente desenha só a linha do
    sinal; sem posição, nada no gráfico. Universo de seleção
-   expandido (189 líquidos incl. BDRs) é EXPLORAÇÃO: a validação
+   expandido (259 líquidos incl. BDRs) é EXPLORAÇÃO: a validação
    oficial segue nos 20 líquidos e nada aqui grava nas chaves
    flowgraph:paper-macd:. Nenhuma ordem real. No replay as linhas
    somem (seriam futuro vazado). */
@@ -67,7 +67,7 @@ const PaperGraficoCore = (() => {
       .filter(l => l.role !== 'agora').map(l => l.price);
   }
 
-  /* escopo do papel: oficial (20), exploração (189) ou fora */
+  /* escopo do papel: oficial (20), exploração (259) ou fora */
   function scopeOf(ticker, official, universe) {
     if ((official || []).includes(ticker)) return 'oficial';
     if ((universe || []).some(u => u.t === ticker)) return 'exploracao';
@@ -179,7 +179,7 @@ if (typeof document !== 'undefined' &&
     const m = META.get(ticker);
     if (scope(ticker) === 'oficial')
       return 'Universo oficial de 20 líquidos da validação.';
-    return 'Modo exploração (189 líquidos' +
+    return 'Modo exploração (259 líquidos' +
       (m ? ', vol. médio ~R$ ' + PG.fmt(m.v, 1) + ' mi/dia' : '') +
       '): a validação oficial segue só nos 20, regra congelada.' +
       (m && m.k === 'BDR' ? ' BDR carrega variação cambial embutida.' : '');
