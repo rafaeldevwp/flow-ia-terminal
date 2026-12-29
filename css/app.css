@@ -3275,3 +3275,24 @@ body.chart-light .warren-ev:hover{border-color:#0284C7;color:#075985}
     -webkit-box-orient:vertical;overflow:hidden}
   #sidePanel.warren-panel .warren-fund{max-height:76px}
 }
+
+/* v45 — Paper 259: abas oficial/exploração, progresso, filtros */
+#pmView .pm-tabs{display:flex;gap:8px;flex-wrap:wrap}
+#pmView .pm-tab{min-height:44px;padding:0 16px;border:1px solid var(--pm-line);
+  border-radius:999px;background:var(--pm-card2);color:var(--pm-mut);
+  font:inherit;font-weight:650;cursor:pointer}
+#pmView .pm-tab.on{color:var(--pm-txt);border-color:var(--acc);
+  box-shadow:inset 0 0 0 1px var(--acc)}
+#pmView .pm-progress{height:8px;border-radius:99px;overflow:hidden;
+  background:var(--pm-card2);border:1px solid var(--pm-line)}
+#pmView .pm-progress i{display:block;height:100%;width:0;
+  background:var(--acc);transition:width .3s}
+#pmView .pm-filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+#pmView .pm-filtros input,#pmView .pm-filtros select{min-height:44px;
+  border:1px solid var(--pm-line);border-radius:10px;
+  background:var(--pm-card2);color:var(--pm-txt);font:inherit;padding:0 12px}
+#pmView .pm-filtros input{flex:1 1 200px;min-width:0}
+#pmView .pm-badge{font-size:11px;font-weight:700;color:var(--pm-warn);
+  border:1px solid currentColor;border-radius:999px;padding:1px 7px;
+  white-space:nowrap}
+#pmView .pm-badge.oficial{color:var(--acc)}

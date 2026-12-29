@@ -90,9 +90,9 @@ test('integração Warren v38 sem regressão de desenho', () => {
   const index = read('index.html');
   assert.match(index, /22-fundamentos\.js/);
   const sw = read('sw.js');
-  assert.match(sw, /flow-ia-terminal-v44/);
+  assert.match(sw, /flow-ia-terminal-v45/);
   assert.match(sw, /22-fundamentos\.js/);
-  assert.equal(JSON.parse(read('version.json')).version, 'v44');
+  assert.equal(JSON.parse(read('version.json')).version, 'v45');
   // desenho do Warren continua sem objeto de fundamento (não polui)
   assert.ok(!/fundamento/.test(warren.split('buildDrawings')[1].split('drawSelection')[0]));
 });

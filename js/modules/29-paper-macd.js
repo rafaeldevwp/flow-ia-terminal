@@ -1,4 +1,4 @@
-/* FlowGraph v39 — Paper MACD diário × varredura Smart Money,
+/* FlowGraph v45 — Paper MACD diário × varredura Smart Money,
    promovido do protótipo corrigido/testado. Regra CONGELADA
    exatamente como testada nos cruzamentos
    (auditoria-prototipo-ux/cruzadas/resultados.json): MACD clássico
@@ -7,8 +7,10 @@
    stop 1,5×ATR14 (Wilder, ATR do candle do sinal), alvo 2R,
    saída por tempo em 30 candles, custos 0,06%/lado + 5 bps/lado.
    Qualquer mudança de regra = nova versão + hash novo + paper zerado.
-   Paper apenas: nenhuma ordem real é enviada. Escrita só em
-   flowgraph:paper-macd: (migração única do protótipo na v39). */
+   Paper apenas: nenhuma ordem real é enviada. Registro oficial
+   (20) só em flowgraph:paper-macd:; a exploração dos 259 líquidos
+   (v45) usa chave separada flowgraph:paper-exploracao: e nunca
+   contamina a validação oficial nem suas métricas. */
 'use strict';
 
 const PaperMacdCore = (() => {
@@ -402,8 +404,25 @@ globalThis.PaperMacdCore = PaperMacdCore;
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
   const LS = 'flowgraph:paper-macd:';
+  const LSX = 'flowgraph:paper-exploracao:';
   const WORKER = 'https://flow-ia-dados.rafadibike.workers.dev';
   let results = [], lastFetch = null, fetching = false;
+  let scope = 'exploracao'; /* usuário pediu os 259 carregando */
+  let filterQ = '', filterState = 'todos', cacheAt = null;
+  const OFFICIAL = new Set(PaperMacdCore.RULE.universe);
+  function universo259() {
+    const u = globalThis.FG_PAPER_UNIVERSO;
+    if (Array.isArray(u) && u.length) return u;
+    return PaperMacdCore.RULE.universe.map(t => ({ t, n: t, k: 'Ação', v: 0 }));
+  }
+  function metaDe(ticker) {
+    return universo259().find(x => x.t === ticker) ||
+      { t: ticker, n: ticker, k: 'Ação', v: 0 };
+  }
+  function scopeResults() {
+    return scope === 'oficial'
+      ? results.filter(r => OFFICIAL.has(r.ticker)) : results;
+  }
   let root = null, pmOpen = false, pmInited = false;
 
   const fmt = (v, d = 2) => v == null || !isFinite(v) ? '—'
@@ -421,15 +440,24 @@ if (typeof document !== 'undefined') {
     <div>
       <h1>Paper MACD diário × varredura</h1>
       <p class="pm-sub">Validação para frente, regra congelada ·
-        <b>sem ordem real</b> · início na primeira abertura após
+        <b>sem ordem real</b> · oficial nos 20 líquidos, exploração
+        nos 259 (incl. BDRs) · início na primeira abertura após
         25/12/2026</p>
     </div>
     <span class="pm-spacer"></span>
     <button type="button" id="pmRefresh" class="pm-btn primary">↻ Atualizar</button>
   </header>
   <div class="pm-main">
+  <div class="pm-tabs" role="tablist" aria-label="Universo do paper">
+    <button type="button" id="pmTabExpl" class="pm-tab" role="tab"
+      aria-selected="true">Exploração (259)</button>
+    <button type="button" id="pmTabOfic" class="pm-tab" role="tab"
+      aria-selected="false">Oficial (20) — validação</button>
+  </div>
+  <p id="pmScopeNote" class="pm-mut"></p>
   <p id="pmStatus" class="pm-status" role="status">Abra o módulo para
     buscar os candles diários reais.</p>
+  <div id="pmProgress" class="pm-progress" hidden><i></i></div>
   <p id="pmAlert" class="pm-alert" role="alert"></p>
   <section class="pm-card">
     <h2>Regra congelada · hash <code id="pmHash">—</code></h2>
@@ -454,11 +482,11 @@ if (typeof document !== 'undefined') {
     <p id="pmRiskError" class="pm-error" role="alert"></p>
   </section>
   <section class="pm-card">
-    <h2>Funil do último fecho</h2>
+    <h2 id="pmFunnelTitle">Funil do último fecho</h2>
     <div id="pmFunnel" class="pm-metrics"></div>
   </section>
   <section class="pm-card">
-    <h2>Resultado do paper</h2>
+    <h2 id="pmMetricsTitle">Resultado do paper</h2>
     <div id="pmMetrics" class="pm-metrics"></div>
     <canvas id="pmCurve" class="pm-curve" aria-label="Curva de R acumulado"></canvas>
   </section>
@@ -473,7 +501,7 @@ if (typeof document !== 'undefined') {
     <h2>Posições abertas</h2>
     <div class="pm-tblwrap"><table class="pm-tbl">
       <thead><tr><th>Papel</th><th>Entrada</th><th>Preço</th><th>Stop</th>
-        <th>Alvo</th><th>Último fecho</th><th>Parcial</th><th>Qtd</th></tr></thead>
+        <th>Alvo</th><th>Último fecho</th><th>Parcial</th><th>%</th><th>Qtd</th></tr></thead>
       <tbody id="pmOpenBody"></tbody></table></div>
   </section>
   <section class="pm-card">
@@ -487,15 +515,29 @@ if (typeof document !== 'undefined') {
       <button type="button" id="pmCsv" class="pm-btn">Exportar CSV</button>
       <button type="button" id="pmReset" class="pm-btn danger">Resetar estado local</button>
     </div>
-    <p class="pm-mut">Estado salvo só neste aparelho
-      (<code>flowgraph:paper-macd:</code>). Alerta só com a página aberta.
+    <p class="pm-mut">Registro oficial salvo só neste aparelho
+      (<code>flowgraph:paper-macd:</code>); exploração em chave
+      separada (<code>flowgraph:paper-exploracao:</code>), sem tocar
+      na validação. Alerta só com a página aberta.
       Reset apaga o estado local; trades gerados pela regra congelada
       são recalculados dos candles e não somem.</p>
   </section>
   <section class="pm-card">
-    <h2>Universo — 20 líquidos (toque para detalhe)</h2>
+    <h2 id="pmUniverseTitle">Universo (toque para detalhe)</h2>
+    <div class="pm-filtros">
+      <input id="pmSearch" type="search" autocomplete="off"
+        placeholder="Buscar papel (ex.: VLID3, EXXO34)" aria-label="Buscar papel">
+      <select id="pmStateFilter" aria-label="Filtrar por estado">
+        <option value="todos">Todos</option>
+        <option value="aberta">Abertas</option>
+        <option value="pendente">Pendentes</option>
+        <option value="sem">Sem sinal</option>
+        <option value="bdr">Só BDRs</option>
+      </select>
+    </div>
+    <p id="pmUniverseCount" class="pm-mut"></p>
     <div class="pm-tblwrap"><table class="pm-tbl">
-      <thead><tr><th>Papel</th><th>Fecho</th><th>MACD × sinal</th>
+      <thead><tr><th>Papel</th><th>Tipo</th><th>Fecho</th><th>MACD × sinal</th>
         <th>Varredura 12</th><th>Estado</th><th>Fechadas</th></tr></thead>
       <tbody id="pmUniverseBody"></tbody></table></div>
   </section>
@@ -533,7 +575,14 @@ if (typeof document !== 'undefined') {
       document.body.dataset.mobile = 'paper-macd';
       if (typeof syncMobileTabs === 'function') syncMobileTabs();
     }
-    if (!pmInited) { pmInited = true; initState(); refresh(); }
+    if (!pmInited) { pmInited = true; initState(); setScope(scope);
+      if (loadCache()) {
+        $('pmStatus').textContent = 'Cache local de ' +
+          cacheAt.toLocaleString('pt-BR') + ' (' + results.length +
+          ' papéis) — atualizando em segundo plano…';
+        render();
+      }
+      refresh(); }
     else if (results.length) render();
     syncEntries();
   }
@@ -612,6 +661,14 @@ if (typeof document !== 'undefined') {
     });
     $('pmClose').onclick = closePaper;
     $('pmRefresh').onclick = refresh;
+    $('pmTabExpl').onclick = () => setScope('exploracao');
+    $('pmTabOfic').onclick = () => setScope('oficial');
+    $('pmSearch').addEventListener('input', e => {
+      filterQ = e.target.value.trim().toUpperCase(); renderUniverse();
+    });
+    $('pmStateFilter').addEventListener('change', e => {
+      filterState = e.target.value; renderUniverse();
+    });
     $('pmHash').textContent = PaperMacdCore.RULE_HASH;
     $('pmRisk').addEventListener('change', onRiskChange);
     $('pmCsv').onclick = exportCsv;
@@ -635,6 +692,35 @@ if (typeof document !== 'undefined') {
     if (q.get('module') === 'paper-macd') openPaper();
   }
 
+  function setScope(next) {
+    scope = next;
+    $('pmTabExpl').classList.toggle('on', scope === 'exploracao');
+    $('pmTabOfic').classList.toggle('on', scope === 'oficial');
+    $('pmTabExpl').setAttribute('aria-selected', String(scope === 'exploracao'));
+    $('pmTabOfic').setAttribute('aria-selected', String(scope === 'oficial'));
+    if (results.length) render();
+  }
+  function compact(r) {
+    const { rawBars, ...rest } = r; return rest;
+  }
+  function saveCache() {
+    try {
+      localStorage.setItem(LSX + 'cache', JSON.stringify({
+        hash: PaperMacdCore.RULE_HASH, savedAt: Date.now(),
+        results: results.map(compact) }));
+    } catch (e) {}
+  }
+  function loadCache() {
+    try {
+      const c = JSON.parse(localStorage.getItem(LSX + 'cache') || 'null');
+      if (c && c.hash === PaperMacdCore.RULE_HASH &&
+          Array.isArray(c.results) && c.results.length) {
+        results = c.results; cacheAt = new Date(c.savedAt);
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
   function initState() {
     try {
       const saved = JSON.parse(localStorage.getItem(LS + 'state') || 'null');
@@ -670,11 +756,14 @@ if (typeof document !== 'undefined') {
     return Math.floor(r / riskDist / 100) * 100;
   }
   function exportCsv() {
-    const blob = new Blob(['\ufeff' + PaperMacdCore.toCsv(results)],
+    const blob = new Blob(['\ufeff' +
+      PaperMacdCore.toCsv(scopeResults())],
       { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'paper-macd-varredura.csv';
+    a.download = scope === 'oficial'
+      ? 'paper-macd-varredura-oficial-20.csv'
+      : 'paper-macd-varredura-exploracao-259.csv';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     $('pmAlert').textContent = 'CSV exportado com hash da regra ' +
@@ -711,10 +800,18 @@ if (typeof document !== 'undefined') {
     if (fetching) return;
     fetching = true;
     $('pmRefresh').disabled = true;
-    $('pmStatus').textContent = 'Buscando candles diários reais (Yahoo, ' +
-      'delay ~15 min)…';
+    const uni = universo259();
+    const total = uni.length;
+    /* oficiais primeiro: a validação aparece antes da exploração */
+    const queue = [
+      ...PaperMacdCore.RULE.universe,
+      ...uni.map(x => x.t).filter(t => !OFFICIAL.has(t))];
     const out = [], errors = [];
-    const queue = [...PaperMacdCore.RULE.universe];
+    const prog = $('pmProgress'), bar = prog.querySelector('i');
+    prog.hidden = false; bar.style.width = '0%';
+    $('pmStatus').textContent = 'Buscando candles diários reais ' +
+      '(Yahoo, delay ~15 min): 0/' + total + ' papéis…';
+    let lastRender = 0;
     async function worker() {
       while (queue.length) {
         const ticker = queue.shift();
@@ -725,42 +822,58 @@ if (typeof document !== 'undefined') {
           r.route = route; r.rawBars = bars.length;
           out.push(r);
         } catch (e) {
-          errors.push(ticker + ': ' + (e.message || e));
+          errors.push(ticker);
           out.push({ ticker, error: String(e.message || e),
             closed: [], funnel: { macdSignals: 0, passSweep: 0 } });
         }
-        $('pmStatus').textContent = 'Buscando… ' + out.length + '/20 papéis';
+        bar.style.width = Math.round(out.length / total * 100) + '%';
+        $('pmStatus').textContent = 'Buscando… ' + out.length + '/' +
+          total + ' papéis' + (errors.length
+            ? ' · ' + errors.length + ' sem dado até aqui' : '');
+        if (Date.now() - lastRender > 700 && out.length < total) {
+          lastRender = Date.now();
+          results = sortResults(out); render();
+        }
       }
     }
-    await Promise.all([worker(), worker(), worker(), worker()]);
-    out.sort((a, b) => PaperMacdCore.RULE.universe.indexOf(a.ticker) -
-      PaperMacdCore.RULE.universe.indexOf(b.ticker));
-    results = out;
-    lastFetch = new Date();
+    await Promise.all(Array.from({ length: 8 }, worker));
+    results = sortResults(out);
+    lastFetch = new Date(); cacheAt = lastFetch;
     fetching = false;
     $('pmRefresh').disabled = false;
+    prog.hidden = true;
     const ok = out.filter(r => !r.error);
     const lastDate = ok.map(r => r.lastDate).filter(Boolean).sort().pop();
-    $('pmStatus').innerHTML = errors.length
-      ? '⚠ ' + errors.length + ' papel(is) sem dados (' +
-        esc(errors.join(' · ')) + '). Último fecho carregado: <b>' +
-        esc(lastDate || '—') + '</b>. <button type="button" ' +
-        'id="pmRetry" class="pm-btn small">Tentar de novo</button>'
-      : 'Fonte Yahoo Finance via ' + esc(ok[0] ? ok[0].route : '—') +
-        ' · delay ~15 min · último fecho: <b>' + esc(lastDate || '—') +
-        '</b> · atualizado às ' +
-        lastFetch.toLocaleTimeString('pt-BR');
+    $('pmStatus').innerHTML = (errors.length
+      ? '⚠ ' + errors.length + ' de ' + total + ' papel(is) sem dados (' +
+        esc(errors.slice(0, 12).join(', ')) +
+        (errors.length > 12 ? '…' : '') + '). '
+      : '') + 'Fonte Yahoo Finance · delay ~15 min · ' + ok.length +
+      '/' + total + ' papéis · último fecho: <b>' +
+      esc(lastDate || '—') + '</b> · atualizado às ' +
+      lastFetch.toLocaleTimeString('pt-BR') +
+      ' <button type="button" id="pmRetry" class="pm-btn small">' +
+      'Atualizar</button>';
     const rb = $('pmRetry');
     if (rb) rb.onclick = refresh;
-    saveState();
+    saveState(); saveCache();
     render();
-    const pend = out.filter(r => r.pending);
-    if (pend.length)
+    const pendOf = out.filter(r => r.pending && OFFICIAL.has(r.ticker));
+    const pendEx = out.filter(r => r.pending && !OFFICIAL.has(r.ticker));
+    if (pendOf.length || pendEx.length)
       $('pmAlert').textContent = '🔔 Sinal pendente para a próxima ' +
-        'abertura: ' + pend.map(r => r.ticker).join(', ') +
+        'abertura: ' +
+        [pendOf.length ? 'oficial ' + pendOf.map(r => r.ticker).join(', ') : '',
+         pendEx.length ? 'exploração ' + pendEx.map(r => r.ticker).join(', ') : '']
+          .filter(Boolean).join(' · ') +
         ' (alerta só com a página aberta; nenhuma ordem real).';
     else if (!$('pmAlert').textContent.startsWith('⚠'))
       $('pmAlert').textContent = '';
+  }
+  function sortResults(list) {
+    const order = new Map(universo259().map((x, i) => [x.t, i]));
+    return [...list].sort((a, b) =>
+      (order.get(a.ticker) ?? 999) - (order.get(b.ticker) ?? 999));
   }
 
   function saveState() {
@@ -768,7 +881,7 @@ if (typeof document !== 'undefined') {
       localStorage.setItem(LS + 'state', JSON.stringify({
         hash: PaperMacdCore.RULE_HASH, savedAt: Date.now(),
         risk: $('pmRisk').value,
-        summary: results.map(r => ({ ticker: r.ticker,
+        summary: results.filter(r => OFFICIAL.has(r.ticker)).map(r => ({ ticker: r.ticker,
           lastDate: r.lastDate, error: r.error || null,
           pending: !!r.pending, open: !!r.open,
           closed: r.closed.length })) }));
@@ -776,7 +889,23 @@ if (typeof document !== 'undefined') {
   }
 
   function render() {
-    const ok = results.filter(r => !r.error);
+    const scoped = scopeResults();
+    const ok = scoped.filter(r => !r.error);
+    const expl = scope === 'exploracao';
+    $('pmScopeNote').textContent = expl
+      ? 'Exploração: 259 líquidos (195 ações/units + 64 BDRs, volume ' +
+        '≥ R$ 1 mi/dia). Não é a validação oficial — liquidez menor ' +
+        'tem slippage real maior e BDR tem câmbio embutido.'
+      : 'Oficial: os 20 líquidos da validação congelada. É este ' +
+        'resultado que conta como prova para frente.';
+    $('pmFunnelTitle').textContent = 'Funil do último fecho — ' +
+      (expl ? 'exploração (259)' : 'oficial (20)');
+    $('pmMetricsTitle').textContent = expl
+      ? 'Resultado da exploração (259) — não é a validação oficial'
+      : 'Resultado do paper oficial (20) — validação';
+    $('pmUniverseTitle').textContent = 'Universo — ' +
+      (expl ? '259 líquidos incl. BDRs' : '20 líquidos oficiais') +
+      ' (toque para detalhe)';
     const allClosed = ok.flatMap(r => r.closed);
     const m = PaperMacdCore.metrics(allClosed);
     const pend = ok.filter(r => r.pending);
@@ -802,7 +931,7 @@ if (typeof document !== 'undefined') {
 
     $('pmPendingBody').innerHTML = pend.length ? pend.map(r => {
       const p = r.pending, q = qtyFor(1.5 * (p.atr || 0));
-      return '<tr><td><b>' + r.ticker + '</b></td><td>' + p.signalDate +
+      return '<tr><td><b>' + r.ticker + '</b>' + bdrBadge(r.ticker) + '</td><td>' + p.signalDate +
         '</td><td>' + fmt(p.signalClose) + '</td><td>abertura − 1,5×ATR (' +
         fmt(p.atr) + ')</td><td>' + (p.sweepDate || '—') + ' · ' +
         fmt(p.sweepLevel) + '</td><td>' + (q ? q + ' ações' : '—') +
@@ -814,12 +943,17 @@ if (typeof document !== 'undefined') {
       const p = r.open, q = qtyFor(p.riskDist);
       const mtm = r.lastClose != null
         ? (r.lastClose - p.entry) / p.riskDist : null;
-      return '<tr><td><b>' + r.ticker + '</b></td><td>' + p.entryDate +
+      const mtmPct = r.lastClose != null
+        ? (r.lastClose / p.entry - 1) * 100 : null;
+      return '<tr><td><b>' + r.ticker + '</b>' + bdrBadge(r.ticker) + '</td><td>' + p.entryDate +
         '</td><td>' + fmt(p.entry) + '</td><td>' + fmt(p.stop) +
         '</td><td>' + fmt(p.target) + '</td><td>' + fmt(r.lastClose) +
         '</td><td class="' + (mtm >= 0 ? 'pm-pos' : 'pm-neg') + '">' +
-        fmtR(mtm) + '</td><td>' + (q ? q + ' ações' : '—') + '</td></tr>';
-    }).join('') : '<tr><td colspan="8" class="pm-mut">Nenhuma posição ' +
+        fmtR(mtm) + '</td><td class="' + (mtmPct >= 0 ? 'pm-pos' : 'pm-neg') +
+        '">' + (mtmPct == null ? '—' : (mtmPct > 0 ? '+' : '') +
+        fmt(mtmPct, 2) + '%') + '</td><td>' + (q ? q + ' ações' : '—') +
+        '</td></tr>';
+    }).join('') : '<tr><td colspan="9" class="pm-mut">Nenhuma posição ' +
       'aberta.</td></tr>';
 
     const sorted = [...allClosed].sort((a, b) => b.exitTime - a.exitTime);
@@ -835,24 +969,52 @@ if (typeof document !== 'undefined') {
         'o paper começou na primeira abertura após 25/12/2026. ' +
         'Histórico anterior é backtest, não entra aqui.</td></tr>';
 
-    $('pmUniverseBody').innerHTML = results.map(r => {
+    renderUniverse();
+  }
+  function bdrBadge(ticker) {
+    return metaDe(ticker).k === 'BDR'
+      ? ' <span class="pm-badge">BDR · câmbio</span>' : '';
+  }
+  function renderUniverse() {
+    if (!$('pmUniverseBody')) return;
+    const scoped = scopeResults();
+    const rows = scoped.filter(r => {
+      if (filterQ && !r.ticker.includes(filterQ) &&
+          !metaDe(r.ticker).n.toUpperCase().includes(filterQ)) return false;
+      if (filterState === 'aberta') return !!r.open;
+      if (filterState === 'pendente') return !!r.pending;
+      if (filterState === 'sem') return !r.open && !r.pending && !r.error;
+      if (filterState === 'bdr') return metaDe(r.ticker).k === 'BDR';
+      return true;
+    });
+    $('pmUniverseCount').textContent = 'Mostrando ' + rows.length +
+      ' de ' + scoped.length + ' papéis carregados' +
+      (cacheAt ? ' · dados de ' + cacheAt.toLocaleString('pt-BR') : '');
+    $('pmUniverseBody').innerHTML = rows.length ? rows.map(r => {
+      const meta = metaDe(r.ticker);
+      const tipo = meta.k === 'BDR' ? 'BDR · câmbio' : meta.k;
       if (r.error) return '<tr><td><b>' + r.ticker +
-        '</b></td><td colspan="5" class="pm-neg">sem dados: ' +
-        esc(r.error) + '</td></tr>';
+        '</b></td><td>' + tipo + '</td><td colspan="5" class="pm-neg">' +
+        'sem dados: ' + esc(r.error) + '</td></tr>';
       const state = r.pending ? 'pendente' : r.open ? 'aberta'
         : r.crossToday && r.sweepRecent ? 'sinal (ocupado?)'
         : r.crossToday ? 'MACD cruzou, sem varredura'
         : r.sweepRecent ? 'varredura recente, sem cruzamento'
         : '—';
       return '<tr class="pm-urow" data-ticker="' + r.ticker +
-        '" tabindex="0"><td><b>' + r.ticker + '</b></td><td>' +
+        '" tabindex="0"><td><b>' + r.ticker + '</b>' +
+        (OFFICIAL.has(r.ticker) && scope === 'exploracao'
+          ? ' <span class="pm-badge oficial">oficial</span>' : '') +
+        '</td><td>' + tipo + '</td><td>' +
         fmt(r.lastClose) + '</td><td>' + (r.macdAbove ? 'acima' : 'abaixo') +
         (r.crossToday ? ' · cruzou ↑' : '') + '</td><td>' +
         (r.sweepRecent ? 'sim · ' + (r.sweepDate || '') : 'não') +
         '</td><td>' + state + '</td><td>' + r.closed.length +
-        '</td></tr><tr class="pm-detail" hidden><td colspan="6">' +
+        '</td></tr><tr class="pm-detail" hidden><td colspan="7">' +
         detailHtml(r) + '</td></tr>';
-    }).join('');
+    }).join('')
+      : '<tr><td colspan="7" class="pm-mut">Nenhum papel bate com o ' +
+        'filtro/busca.</td></tr>';
     document.querySelectorAll('.pm-urow').forEach(row => {
       const toggle = () => {
         const d = row.nextElementSibling;
