@@ -1,4 +1,4 @@
-/* v48 — clicar num papel do Paper abre o gráfico dele no diário. */
+/* v49 — clicar num papel do Paper abre o gráfico dele no diário. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,14 +8,14 @@ import { fileURLToPath } from 'node:url';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('v48: versão, cache e shell', () => {
-  assert.equal(JSON.parse(read('version.json')).version, 'v48');
-  assert.match(read('sw.js'), /flow-ia-terminal-v48/);
-  assert.match(read('index.html'), /appVersion">v48</);
-  assert.match(read('js/modules/17-update.js'), /APP_VERSION='v48'/);
+test('v49: versão, cache e shell', () => {
+  assert.equal(JSON.parse(read('version.json')).version, 'v49');
+  assert.match(read('sw.js'), /flow-ia-terminal-v49/);
+  assert.match(read('index.html'), /appVersion">v49</);
+  assert.match(read('js/modules/17-update.js'), /APP_VERSION='v49'/);
 });
 
-test('v48: linhas das três listas navegam, detalhe sem conflito', () => {
+test('v49: linhas das três listas navegam, detalhe sem conflito', () => {
   const pm = read('js/modules/29-paper-macd.js');
   /* pendentes, abertas e universo (inclusive sem dados) */
   assert.equal((pm.match(/rowAttrs\(r\.ticker\)/g) || []).length, 4);
@@ -35,7 +35,7 @@ test('v48: linhas das três listas navegam, detalhe sem conflito', () => {
   assert.match(pm, /b625b696|RULE_HASH/);
 });
 
-test('v48: CSS toque, hover e foco nas linhas', () => {
+test('v49: CSS toque, hover e foco nas linhas', () => {
   const css = read('css/app.css');
   assert.match(css, /\.pm-rowlink\{cursor:pointer\}/);
   assert.match(css, /\.pm-rowlink:hover td/);

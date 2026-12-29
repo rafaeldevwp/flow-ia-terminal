@@ -3195,6 +3195,9 @@ body.chart-light #pmView{--pm-txt:#141A2A;--pm-mut:#5B657A;--pm-card:#FFFFFF;--p
   border-bottom:1px solid var(--pm-line);text-align:right}
 #pmView .pm-tbl th:first-child,#pmView .pm-tbl td:first-child{text-align:left}
 #pmView .pm-tbl th{color:var(--pm-mut);font-weight:650}
+/* v49 — placar régua 100 da paralela */
+#pmView .pm-par-status{font-weight:700;color:var(--pm-warn)}
+#pmView #pmParScore{margin-bottom:12px}
 #pmView .pm-pos{color:var(--pm-pos)}#pmView .pm-neg{color:var(--pm-neg)}
 #pmView .pm-urow{cursor:pointer}
 #pmView .pm-urow:hover td{background:var(--pm-card2)}

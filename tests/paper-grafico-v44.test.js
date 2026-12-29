@@ -25,9 +25,9 @@ const pending = { open: null, pending: { signalClose: 40.10,
 
 test('v46: versão, shell e scripts do paper no gráfico', () => {
   const idx = read('index.html'), sw = read('sw.js');
-  assert.match(idx, /appVersion">v48</);
-  assert.equal(JSON.parse(read('version.json')).version, 'v48');
-  assert.match(sw, /flow-ia-terminal-v48/);
+  assert.match(idx, /appVersion">v49</);
+  assert.equal(JSON.parse(read('version.json')).version, 'v49');
+  assert.match(sw, /flow-ia-terminal-v49/);
   for (const f of ['css/paper-grafico.css',
     'js/modules/32-paper-universo.js', 'js/modules/33-paper-grafico.js']) {
     assert.ok(idx.includes(f), f + ' no index');

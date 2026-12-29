@@ -234,7 +234,7 @@ test('oficial v39: ferramenta integrada, redirect e órfãos fora', () => {
     new URL('js/modules/23-layout-faixas.js', root), 'utf8');
   assert.match(html, /Smart Money/);
   assert.match(html, /Não prova compra institucional/);
-  assert.match(html, /id="appVersion">v48</);
+  assert.match(html, /id="appVersion">v49</);
   assert.match(html, /js\/modules\/28-smart-money\.js/);
   assert.match(html, /js\/modules\/00-migracao-v38\.js/);
   assert.match(js, /implementa killzone/,
@@ -268,9 +268,9 @@ test('oficial v39: ferramenta integrada, redirect e órfãos fora', () => {
     new URL('css/prototipo-smart-money.css', root)),
     'órfão CSS do protótipo removido');
   assert.equal(JSON.parse(fs.readFileSync(
-    new URL('version.json', root), 'utf8')).version, 'v48');
+    new URL('version.json', root), 'utf8')).version, 'v49');
   const sw = fs.readFileSync(new URL('sw.js', root), 'utf8');
-  assert.match(sw, /flow-ia-terminal-v48/);
+  assert.match(sw, /flow-ia-terminal-v49/);
   assert.match(sw, /28-smart-money\.js/);
   assert.match(sw, /00-migracao-v38\.js/);
 });

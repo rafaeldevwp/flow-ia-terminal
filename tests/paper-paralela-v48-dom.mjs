@@ -112,7 +112,7 @@ check('aba paralela selecionada',
   $('pmTabPar').getAttribute('aria-selected') === 'true');
 check('placar visível e zerado antes de 29/12',
   $('pmParCard').hidden === false &&
-  /0\/30/.test($('pmParScore').innerHTML), $('pmParScore').innerHTML);
+  /0\/100/.test($('pmParScore').innerHTML) && /20 oficiais/.test($('pmParGroups').innerHTML) && /BDRs/.test($('pmParGroups').innerHTML), $('pmParScore').innerHTML);
 check('nenhuma aberta/pendente de 28/12 no paralelo',
   /Nenhum sinal pendente/.test($('pmPendingBody').innerHTML) &&
   !/data-pm-chart/.test($('pmOpenBody').innerHTML));

@@ -1,4 +1,4 @@
-/* v48 — validação paralela dos 259: só sinais do fecho de
+/* v49 — validação paralela dos 259: só sinais do fecho de
    29/12/2026 em diante; oficial/hash intactos. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,17 +25,17 @@ function series(shiftDays = 0, extra = []) {
   return bars;
 }
 
-test('v48: definição congelada e hash oficial intacto', () => {
+test('v49: definição congelada e hash oficial intacto', () => {
   assert.equal(C.RULE_HASH, 'b625b696');
   assert.equal(C.PARALELA.signalFrom, '2026-12-29');
   assert.equal(C.PARALELA.entryAfter, '2026-12-29');
-  assert.equal(C.PARALELA.meta, 30);
-  assert.equal(JSON.parse(read('version.json')).version, 'v48');
-  assert.match(read('sw.js'), /flow-ia-terminal-v48/);
-  assert.match(read('index.html'), /appVersion">v48</);
+  assert.equal(C.PARALELA.meta, 100);
+  assert.equal(JSON.parse(read('version.json')).version, 'v49');
+  assert.match(read('sw.js'), /flow-ia-terminal-v49/);
+  assert.match(read('index.html'), /appVersion">v49</);
 });
 
-test('v48: sinal de 23/12 (visto antes) não entra no paralelo', () => {
+test('v49: sinal de 23/12 (visto antes) não entra no paralelo', () => {
   const oficial = C.processTicker('TEST3', series());
   assert.ok(oficial.pending, 'oficial tem pendente de 23/12');
   const par = C.processTicker('TEST3', series(), C.PARALELA);
@@ -44,13 +44,13 @@ test('v48: sinal de 23/12 (visto antes) não entra no paralelo', () => {
   assert.equal(par.closed.length, 0);
 });
 
-test('v48: sinal do fecho de 29/12 entra como pendente do paralelo', () => {
+test('v49: sinal do fecho de 29/12 entra como pendente do paralelo', () => {
   const par = C.processTicker('TEST3', series(6), C.PARALELA);
   assert.ok(par.pending);
   assert.equal(par.pending.signalDate, '2026-12-29');
 });
 
-test('v48: entrada após 29/12 abre e fecha no placar paralelo', () => {
+test('v49: entrada após 29/12 abre e fecha no placar paralelo', () => {
   const base = C.processTicker('TEST3', series(6), C.PARALELA);
   const entryOpen = base.lastClose, atr = base.pending.atr;
   const target = entryOpen * 1.0005 + 2 * 1.5 * atr;
@@ -64,12 +64,12 @@ test('v48: entrada após 29/12 abre e fecha no placar paralelo', () => {
   assert.ok(m.netR > 1.8);
 });
 
-test('v48: aba, placar e chave própria no módulo', () => {
+test('v49: aba, placar e chave própria no módulo', () => {
   const js = read('js/modules/29-paper-macd.js');
   assert.match(js, /pmTabPar/);
   assert.match(js, /Paralela \(259\)/);
   assert.match(js, /pmParScore/);
-  assert.match(js, /fechadas \(meta\)/);
+  assert.match(js, /fechadas \(julgamento\)/);
   assert.match(js, /flowgraph:paper-paralela259:/);
   assert.match(js, /não entram/);
   assert.match(js, /29\/12\/2026 em diante/);

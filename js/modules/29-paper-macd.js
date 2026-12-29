@@ -1,4 +1,4 @@
-/* FlowGraph v48 — Paper MACD diário × varredura Smart Money,
+/* FlowGraph v49 — Paper MACD diário × varredura Smart Money,
    promovido do protótipo corrigido/testado. Regra CONGELADA
    exatamente como testada nos cruzamentos
    (auditoria-prototipo-ux/cruzadas/resultados.json): MACD clássico
@@ -15,9 +15,13 @@
    28/12/2026): mesma regra/hash, contam só sinais do fecho de
    29/12/2026 em diante (entrada a partir de 30/12); as abertas/
    pendentes de 28/12 ficam fora do placar. Chave própria
-   flowgraph:paper-paralela259:. Critério de ok declarado antes:
-   >=30 fechadas, líquido positivo (ref. +0,15R/op), drawdown
-   aguentável, sem depender de 2-3 operações. */
+   flowgraph:paper-paralela259:. v49: régua nova aprovada pelo
+   usuário em 28/12/2026 à noite ("100"), antes de qualquer sinal
+   contar: com 30 fechadas só reprova se a média das 30 primeiras
+   for < -0,25R, nunca aprova; julgamento em 100 fechadas —
+   reprova se líquido C1 < +0,08R/op, C2 (custo dobrado) <= 0,
+   excesso sobre controles <= 0 ou drawdown acima do limite.
+   Reportar 20 oficiais / outras ações / BDRs separados. */
 'use strict';
 
 const PaperMacdCore = (() => {
@@ -263,7 +267,8 @@ const PaperMacdCore = (() => {
      abertura após startAfter; entrada só em abertura > startAfter.
      Devolve pendente/aberta/fechadas + estado do último fecho. */
   const PARALELA = { signalFrom: '2026-12-29', entryAfter: '2026-12-29',
-    meta: 30, refR: 0.15, decididaEm: '2026-12-28' };
+    meta: 100, marco30: 30, marco30Min: -0.25, minC1: 0.08,
+    decididaEm: '2026-12-28', regua: '100' };
   function processTicker(ticker, barsIn, opts) {
     const signalFrom = (opts && opts.signalFrom) || RULE.startSignalFrom;
     const entryAfter = (opts && opts.entryAfter) || RULE.startAfter;
@@ -382,6 +387,37 @@ const PaperMacdCore = (() => {
       netR: cum, grossR, pf: loss > 0 ? gain / loss : null, dd, curve };
   }
 
+
+  /* Placar da régua 100: C2 = custo dobrado (desconta de novo o
+     custo C1 já embutido no netR). Excesso sobre controles não é
+     calculado no aparelho: fica pendente para o julgamento. */
+  function paralelaScore(closed, classify) {
+    const sorted = [...closed].sort((a, b) => a.exitTime - b.exitTime);
+    const m = metrics(sorted);
+    const cost = RULE.costPctPerSide / 100 + RULE.slipBpsPerSide / 10000;
+    const c2 = sorted.map(t => t.netR -
+      (t.riskDist > 0 ? cost * (t.entry + t.exit) / t.riskDist : 0));
+    const expC2 = c2.length ? c2.reduce((a, b) => a + b, 0) / c2.length : null;
+    const first30 = sorted.slice(0, PARALELA.marco30);
+    const media30 = first30.length === PARALELA.marco30
+      ? first30.reduce((a, t) => a + t.netR, 0) / PARALELA.marco30 : null;
+    let status = 'coletando';
+    if (media30 != null && media30 < PARALELA.marco30Min) status = 'reprovou-30';
+    else if (m.n >= PARALELA.meta) {
+      status = (m.expNet < PARALELA.minC1 || expC2 <= 0)
+        ? 'reprovou-100' : 'julgamento-100-pendente-controles';
+    } else if (media30 != null) status = 'passou-30-segue';
+    const groups = {};
+    if (classify) sorted.forEach(t => {
+      const g = classify(t.ticker);
+      groups[g] = groups[g] || { n: 0, netR: 0 };
+      groups[g].n++; groups[g].netR += t.netR;
+    });
+    Object.values(groups).forEach(g => { g.expNet = g.n ? g.netR / g.n : null; });
+    return { ...m, expC2, media30, status, groups,
+      excessoControles: null };
+  }
+
   function toCsv(results) {
     const num = v => v == null || !isFinite(v) ? ''
       : String(v).replace('.', ',');
@@ -404,7 +440,7 @@ const PaperMacdCore = (() => {
   }
 
   return { RULE, RULE_HASH, parseNumBR, cleanBars, barsFromYahoo,
-    closedBars, processTicker, metrics, toCsv, dayKeySP, PARALELA,
+    closedBars, processTicker, metrics, paralelaScore, toCsv, dayKeySP, PARALELA,
     _ema: ema, _macd: macd, _atrWilder: atrWilder, _sweepsBuy: sweepsBuy };
 })();
 
@@ -502,14 +538,20 @@ if (typeof document !== 'undefined') {
   </section>
   <section class="pm-card" id="pmParCard" hidden>
     <h2>Placar da validação paralela (259)</h2>
+    <p id="pmParStatus" class="pm-par-status" role="status"></p>
     <div id="pmParScore" class="pm-metrics"></div>
-    <p class="pm-mut">Decisão de 28/12/2026, definição congelada:
-      contam só sinais do fecho de <b>29/12/2026 em diante</b>
-      (entrada a partir da abertura de 30/12). As 10 abertas e os
-      4 pendentes de 28/12 <b>não entram</b> — foram vistos antes
-      da decisão. Critério de ok declarado antes: <b>≥30 fechadas,
-      líquido positivo após custos (referência +0,15R/op),
-      drawdown aguentável e sem depender de 2–3 operações</b>.
+    <div class="pm-tblwrap"><table class="pm-tbl">
+      <thead><tr><th>Grupo</th><th>Fechadas</th><th>R líquido</th>
+        <th>R/op</th></tr></thead>
+      <tbody id="pmParGroups"></tbody></table></div>
+    <p class="pm-mut">Régua aprovada em 28/12/2026, antes de contar:
+      só sinais do fecho de <b>29/12/2026 em diante</b> (entrada a
+      partir da abertura de 30/12); abertas/pendentes de 28/12
+      <b>não entram</b>. Marco de <b>30 fechadas só reprova</b> se a
+      média das 30 primeiras for <b>&lt; −0,25R</b> — nunca aprova.
+      Julgamento em <b>100 fechadas</b>: reprova se líquido C1
+      <b>&lt; +0,08R/op</b>, C2 (custo dobrado) <b>≤ 0</b>, excesso
+      sobre controles <b>≤ 0</b> ou drawdown acima do limite.
       BDR tem câmbio embutido; liquidez menor tem slippage real
       maior. A oficial dos 20 segue separada e intacta.</p>
   </section>
@@ -1059,19 +1101,42 @@ if (typeof document !== 'undefined') {
       '<div><b>' + fmtR(m.grossR) + '</b><span>R bruto total</span></div>';
     drawCurve(m.curve);
     if (par) {
-      const top3 = [...allClosed].sort((a, b) => b.netR - a.netR)
-        .slice(0, 3).reduce((a, t) => a + Math.max(t.netR, 0), 0);
+      const ps = PaperMacdCore.paralelaScore(allClosed, t =>
+        OFFICIAL.has(t) ? 'oficiais' : metaDe(t).k === 'BDR' ? 'bdrs' : 'outras');
+      const statusTxt = {
+        'coletando': 'Coletando — julgamento só em 100 fechadas ' +
+          '(30 só reprova, nunca aprova).',
+        'passou-30-segue': 'Marco de 30: não reprovou (média das 30 ' +
+          'primeiras ' + fmtR(ps.media30) + ' ≥ −0,25R). Segue ' +
+          'coletando — 30 nunca aprova.',
+        'reprovou-30': 'Marco de 30: REPROVOU (média das 30 primeiras ' +
+          fmtR(ps.media30) + ' < −0,25R).',
+        'reprovou-100': '100 fechadas: REPROVOU na régua (C1 ' +
+          fmtR(ps.expNet) + '/op, C2 ' + fmtR(ps.expC2) + '/op).',
+        'julgamento-100-pendente-controles': '100 fechadas: C1 e C2 ' +
+          'passam; falta o excesso sobre controles para julgar.'
+      }[ps.status];
+      $('pmParStatus').textContent = statusTxt;
       $('pmParScore').innerHTML =
-        '<div><b>' + m.n + '/30</b><span>fechadas (meta)</span></div>' +
-        '<div><b>' + fmtR(m.netR) + '</b><span>R líquido acumulado</span></div>' +
-        '<div><b>' + fmtR(m.expNet) + '</b><span>R/op (ref. +0,15R)</span></div>' +
-        '<div><b>' + (m.win == null ? '—' : fmt(m.win * 100, 1) + '%') +
-          '</b><span>acerto</span></div>' +
-        '<div><b>' + fmtR(m.dd) + '</b><span>drawdown máx.</span></div>' +
+        '<div><b>' + ps.n + '/100</b><span>fechadas (julgamento)</span></div>' +
+        '<div><b>' + fmtR(ps.netR) + '</b><span>R líquido acumulado (C1)</span></div>' +
+        '<div><b>' + fmtR(ps.expNet) + '</b><span>R/op C1 (reprova &lt; +0,08R em 100)</span></div>' +
+        '<div><b>' + fmtR(ps.expC2) + '</b><span>R/op C2 custo dobrado (reprova ≤ 0)</span></div>' +
+        '<div><b>—</b><span>excesso sobre controles (reprova ≤ 0)</span></div>' +
+        '<div><b>' + (ps.media30 == null ? ps.n + '/30' : fmtR(ps.media30)) +
+          '</b><span>' + (ps.media30 == null
+            ? 'fechadas até o marco de 30 (só reprova)'
+            : 'média das 30 primeiras (reprova &lt; −0,25R)') + '</span></div>' +
+        '<div><b>' + fmtR(ps.dd) + '</b><span>drawdown máx.</span></div>' +
         '<div><b>' + open.length + ' / ' + pend.length +
-          '</b><span>abertas / pendentes</span></div>' +
-        '<div><b>' + (m.n ? fmtR(top3) : '—') +
-          '</b><span>3 melhores (concentração)</span></div>';
+          '</b><span>abertas / pendentes</span></div>';
+      const gRows = [['oficiais', '20 oficiais'], ['outras', 'Outras ações'],
+        ['bdrs', 'BDRs']];
+      $('pmParGroups').innerHTML = gRows.map(([k, label]) => {
+        const g = ps.groups[k] || { n: 0, netR: 0, expNet: null };
+        return '<tr><td>' + label + '</td><td>' + g.n + '</td><td>' +
+          fmtR(g.netR) + '</td><td>' + fmtR(g.expNet) + '</td></tr>';
+      }).join('');
     }
 
     $('pmPendingBody').innerHTML = pend.length ? pend.map(r => {

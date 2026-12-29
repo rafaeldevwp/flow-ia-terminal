@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Protótipo — Placar Paralela régua 100</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f8;--card:#fff;--tx:#17202a;--mut:#5b6b7a;--bd:#d8e0e7;--ac:#1565c0;--ok:#1b7a43;--bad:#b3261e;--warn:#9a6a00}
+body.dark{--bg:#10161d;--card:#18222d;--tx:#e8eef4;--mut:#9db0c0;--bd:#2b3a48;--ac:#6cb2f5;--ok:#4cc38a;--bad:#ff8a80;--warn:#ffcf6b}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:980px;margin:auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin:12px 0}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 10px}
+.mut{color:var(--mut)}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;padding:9px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);cursor:pointer}
+button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.metrics div{border:1px solid var(--bd);border-radius:10px;padding:10px}
+.metrics b{display:block;font-size:19px}.metrics span{color:var(--mut);font-size:12.5px}
+.bar{height:10px;background:var(--bd);border-radius:99px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--ac);width:0}
+.status{font-weight:700}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--bd)}
+@media(max-width:560px){main{padding:10px}.metrics{grid-template-columns:repeat(2,1fr)}th,td{padding:7px 4px;font-size:13.5px}}
+</style></head><body><main>
+<div class="row"><h1>Protótipo — Placar da validação paralela (259)</h1><span style="flex:1"></span>
+<button id="theme" type="button">Tema claro/escuro</button></div>
+<p class="mut">Régua nova aprovada em 28/12/2026, antes dos sinais do fecho de 29/12 contarem. Cenários abaixo são <b>simulação de tela</b>, não resultado real.</p>
+<div class="row" role="group" aria-label="Cenários">
+<button data-s="zero" class="on" type="button">Hoje: 0/100</button>
+<button data-s="m30ok" type="button">30 fechadas, média −0,10R</button>
+<button data-s="m30bad" type="button">30 fechadas, média −0,40R</button>
+<button data-s="m100" type="button">100 fechadas</button>
+</div>
+<section class="card"><h2>Placar da validação paralela (259)</h2>
+<div class="bar" aria-hidden="true"><i id="bar"></i></div>
+<p id="status" class="status"></p>
+<div class="metrics" id="metrics"></div>
+<p class="mut">Marco de 30: <b>só reprova</b> se a média das 30 primeiras for &lt; −0,25R; nunca aprova.
+Julgamento em <b>100 fechadas</b>: reprova se líquido C1 &lt; +0,08R/op, C2 (custo dobrado) ≤ 0,
+excesso sobre controles ≤ 0 ou drawdown acima do limite. Contam só sinais do fecho de
+<b>29/12/2026 em diante</b> (entrada a partir da abertura de 30/12); abertas/pendentes de 28/12 não entram.</p>
+</section>
+<section class="card"><h2>Separação por grupo</h2>
+<div class="tbl"><table><thead><tr><th>Grupo</th><th>Fechadas</th><th>R líquido</th><th>R/op</th></tr></thead>
+<tbody id="groups"></tbody></table></div>
+<p class="mut">BDR tem câmbio embutido; liquidez menor tem slippage real maior. Oficial dos 20 segue separada e intacta.</p>
+</section></main>
+<script>
+const S={
+ zero:{n:0,net:0,exp:null,c2:null,dd:0,open:0,pend:0,status:'Coletando — julgamento só em 100 fechadas.',cls:'',g:[['20 oficiais',0,0],['Outras ações',0,0],['BDRs',0,0]]},
+ m30ok:{n:30,net:-3,exp:-0.10,c2:-0.16,dd:-6.2,open:4,pend:1,status:'Marco de 30: não reprovou (média ≥ −0,25R). Segue coletando — 30 nunca aprova.',cls:'warn',g:[['20 oficiais',4,-0.4],['Outras ações',19,-1.9],['BDRs',7,-0.7]]},
+ m30bad:{n:30,net:-12,exp:-0.40,c2:-0.46,dd:-13.5,open:2,pend:0,status:'Marco de 30: REPROVOU (média < −0,25R).',cls:'bad',g:[['20 oficiais',4,-1.6],['Outras ações',19,-7.6],['BDRs',7,-2.8]]},
+ m100:{n:100,net:14,exp:0.14,c2:0.08,dd:-9.1,open:5,pend:2,status:'100 fechadas: C1 e C2 passam; falta o excesso sobre controles para julgar.',cls:'warn',g:[['20 oficiais',12,2.4],['Outras ações',63,8.2],['BDRs',25,3.4]]}
+};
+const fmt=(v,d=2)=>v==null?'—':v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtR=v=>v==null?'—':(v>0?'+':'')+fmt(v)+'R';
+function show(k){const s=S[k];
+ document.querySelectorAll('[data-s]').forEach(b=>b.classList.toggle('on',b.dataset.s===k));
+ document.getElementById('bar').style.width=Math.min(100,s.n)+'%';
+ const st=document.getElementById('status');st.textContent=s.status;st.className='status '+s.cls;
+ document.getElementById('metrics').innerHTML=
+  `<div><b>${s.n}/100</b><span>fechadas (julgamento)</span></div>
+   <div><b>${fmtR(s.net)}</b><span>R líquido acumulado (C1)</span></div>
+   <div><b>${fmtR(s.exp)}</b><span>R/op C1 (reprova &lt; +0,08R em 100)</span></div>
+   <div><b>${fmtR(s.c2)}</b><span>R/op C2 custo dobrado (reprova ≤ 0)</span></div>
+   <div><b>—</b><span>excesso sobre controles (reprova ≤ 0)</span></div>
+   <div><b>${fmtR(s.dd)}</b><span>drawdown máx.</span></div>
+   <div><b>${s.open} / ${s.pend}</b><span>abertas / pendentes</span></div>`;
+ document.getElementById('groups').innerHTML=s.g.map(g=>
+  `<tr><td>${g[0]}</td><td>${g[1]}</td><td>${fmtR(g[2])}</td><td>${g[1]?fmtR(g[2]/g[1]):'—'}</td></tr>`).join('');
+}
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>show(b.dataset.s));
+document.getElementById('theme').onclick=()=>document.body.classList.toggle('dark');
+show('zero');
+</script></body></html>
