@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Protótipo — Hoje (crítica do Claude)</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f8;--card:#fff;--tx:#17202a;--mut:#5b6b7a;--bd:#d8e0e7;--ac:#1565c0;--ok:#1b7a43;--bad:#b3261e;--warn:#8a5a00;--warnbg:#fff3d6}
+body.dark{--bg:#10161d;--card:#18222d;--tx:#e8eef4;--mut:#9db0c0;--bd:#2b3a48;--ac:#6cb2f5;--ok:#4cc38a;--bad:#ff8a80;--warn:#ffcf6b;--warnbg:#3a2f12}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:1020px;margin:auto;padding:16px}h1{font-size:22px;margin:0}h2{font-size:17px;margin:0 0 10px}h3{font-size:15px;margin:14px 0 6px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin:12px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.mut{color:var(--mut)}.small{font-size:13px}
+button,input,select{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+button{cursor:pointer;min-height:44px}button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.fresh{padding:10px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card)}
+.fresh.stale{background:var(--warnbg);border-color:var(--warn);color:var(--warn);font-weight:700}
+.hero{font-size:20px;font-weight:750;margin:6px 0}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.metric{border:1px solid var(--bd);border-radius:10px;padding:10px}.metric b{display:block;font-size:19px}.metric span{color:var(--mut);font-size:12.5px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tabs button{text-align:left;height:auto}
+.bar{height:10px;background:var(--bd);border-radius:99px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--ac)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--bd);overflow-wrap:anywhere}
+.fields{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}label{display:block;font-size:13px;color:var(--mut)}label input,label select{width:100%;margin-top:4px;color:var(--tx)}
+.err{color:var(--bad);font-weight:650;min-height:1.4em}.invalid{border-color:var(--bad)!important}
+details{border-top:1px solid var(--bd);padding-top:10px;margin-top:12px}summary{cursor:pointer;font-weight:650;min-height:44px}
+.notice{border-left:4px solid var(--warn);padding:8px 10px;background:var(--warnbg)}
+@media(max-width:760px){.grid,.fields{grid-template-columns:repeat(2,1fr)}.tabs{grid-template-columns:1fr}}
+@media(max-width:520px){main{padding:10px}.card{padding:12px}.grid,.fields{grid-template-columns:1fr 1fr}th,td{padding:7px 4px;font-size:13.5px}h1{font-size:20px}}
+@media(min-width:761px) and (max-width:1100px){main{max-width:900px}.fields{grid-template-columns:repeat(3,1fr)}}
+@media(orientation:landscape) and (max-height:500px){main{max-width:1100px;padding:10px}.card{margin:8px 0;padding:12px}}
+</style></head><body><main>
+<div class="row"><h1>Hoje</h1><span style="flex:1"></span><button id="theme" type="button">Tema claro/escuro</button></div>
+<p class="mut">Protótipo separado da oficial v49. Warren e Radar continuam existindo; aqui eles não disputam a primeira tela.</p>
+<p id="fresh" class="fresh" role="status"></p>
+<p id="source" class="small mut"></p>
+
+<section class="card" aria-labelledby="nextTitle">
+<h2 id="nextTitle">Próxima abertura</h2>
+<p id="nextAction" class="hero">Nenhum sinal</p>
+<p id="nextDetail" class="mut"></p>
+<div class="grid">
+<div class="metric"><b id="openCount">0</b><span>operações paper abertas</span></div>
+<div class="metric"><b id="pendCount">0</b><span>sinais para a próxima abertura</span></div>
+<div class="metric"><b id="scoreShort">0 de 100</b><span>operações encerradas no teste ampliado</span></div>
+</div>
+<h3>Abertas — distância até stop e alvo</h3>
+<div id="openList"></div>
+</section>
+
+<section class="card" aria-labelledby="paperTitle">
+<h2 id="paperTitle">Paper, sem jargão</h2>
+<div class="tabs" role="tablist" aria-label="Testes do paper">
+<button type="button" role="tab" data-tab="vale" class="on" aria-selected="true"><b>Teste que vale</b><br><span>20 papéis</span></button>
+<button type="button" role="tab" data-tab="ampliado" aria-selected="false"><b>Teste ampliado</b><br><span>259, contado à parte</span></button>
+<button type="button" role="tab" data-tab="rascunho" aria-selected="false"><b>Rascunho</b><br><span>não serve de prova</span></button>
+</div>
+<div id="tabBody"></div>
+</section>
+
+<section class="card" aria-labelledby="decisionTitle">
+<h2 id="decisionTitle">Cartão de decisão</h2>
+<p class="mut">Preencha o sinal. A quantidade é pelo risco que você aceita perder no stop; lote de 100.</p>
+<div class="fields">
+<label>Papel<input id="dTicker" value="ITSA4" autocomplete="off"></label>
+<label>Entrada de referência (R$)<input id="dEntry" inputmode="decimal" value="12,80"></label>
+<label>Stop (R$)<input id="dStop" inputmode="decimal" value="12,34"></label>
+<label>Alvo (R$)<input id="dTarget" inputmode="decimal" value="13,72"></label>
+<label>Risco aceito (R$)<input id="dRisk" inputmode="decimal" value="200,00"></label>
+<label>Válido até<input id="dValid" type="date"></label>
+</div>
+<p id="dError" class="err" role="alert"></p>
+<div class="grid" id="dResult"></div>
+<p class="small mut">Último preço conhecido entra no cálculo só como referência; com delay de 15 min, a abertura real pode mudar a quantidade. Nenhuma ordem é enviada.</p>
+</section>
+
+<section class="card" aria-labelledby="backupTitle">
+<h2 id="backupTitle">Backup do aparelho</h2>
+<p class="mut">Exporta desenhos, posições, paper, layouts e preferências salvos neste navegador. O arquivo fica com você; restaurar substitui as chaves do FlowGraph incluídas nele.</p>
+<div class="row">
+<button id="exportBtn" type="button">Exportar backup</button>
+<label style="color:var(--tx)">Importar arquivo<input id="importFile" type="file" accept="application/json,.json"></label>
+<button id="restoreBtn" type="button" disabled>Restaurar backup escolhido</button>
+</div>
+<p id="backupStatus" role="status"></p>
+</section>
+
+<section class="card">
+<h2>Escondido por padrão</h2>
+<p class="mut">Smart Money visual, agressão, hash da regra e estratégias reprovadas não aparecem na tela Hoje. Abrir é escolha explícita.</p>
+<details><summary>Mostrar ferramentas de contexto</summary>
+<p>Smart Money visual: desligado por padrão. Agressão: desligada por padrão. Hash da regra: fica nos detalhes técnicos do Paper, não na decisão.</p>
+<label>Estratégia reprovada (exemplo)
+<select id="retired"><option value="">Não selecionar</option><option value="trap">Trap de compra — aposentada</option><option value="sm">Smart Money pura — aposentada</option></select></label>
+<p id="retiredWarn" class="notice" hidden>⚠ Estratégia reprovada nos testes. Selecionar aqui não a promove nem muda o paper.</p>
+</details>
+</section>
+</main>
+<script>
+(function(){
+'use strict';
+const BACKUP_PREFIXES=['flowgraph:','flowia:','grafico-pro:','ws:','pp:'];
+function parseBR(v){
+ if(typeof v==='number')return v;
+ let s=String(v??'').trim().replace(/\s/g,'').replace(/^R\$/,'');
+ if(!s)return NaN;
+ if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');
+ else if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
+ return Number(s);
+}
+function decision({entry,stop,target,risk}){
+ const e=parseBR(entry),s=parseBR(stop),t=parseBR(target),r=parseBR(risk);
+ if(![e,s,t,r].every(Number.isFinite))return{error:'Preencha entrada, stop, alvo e risco com números válidos. Aceita vírgula, ex.: 200,00.'};
+ if(e<=0||s<=0||t<=0)return{error:'Entrada, stop e alvo precisam ser maiores que zero.'};
+ if(r<=0)return{error:'Risco aceito precisa ser maior que zero.'};
+ if(s>=e)return{error:'Para compra, o stop precisa ficar abaixo da entrada.'};
+ if(t<=e)return{error:'Para compra, o alvo precisa ficar acima da entrada.'};
+ const dist=e-s,qty=Math.floor(r/dist/100)*100;
+ if(qty<=0)return{error:'Risco pequeno demais para um lote de 100 com essa distância até o stop.'};
+ return{entry:e,stop:s,target:t,risk:r,dist,qty,loss:qty*dist,gain:qty*(t-e),rr:(t-e)/dist,capital:qty*e};
+}
+function freshness(updatedAt,now){
+ const ageMin=Math.max(0,Math.round((now-updatedAt)/60000));
+ const hhmm=new Date(updatedAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+ return{ageMin,stale:ageMin>20,text:'Preços com 15 min de atraso, atualizados às '+hhmm+(ageMin>20?' — dado velho, atualize antes de decidir.':'.')};
+}
+function collectBackup(storage,now){
+ const data={};
+ for(let i=0;i<storage.length;i++){const k=storage.key(i);
+  if(k&&BACKUP_PREFIXES.some(p=>k.startsWith(p)))data[k]=storage.getItem(k);}
+ return{app:'FlowGraph',kind:'backup-local',version:1,exportedAt:new Date(now).toISOString(),data};
+}
+function validateBackup(obj){
+ if(!obj||obj.app!=='FlowGraph'||obj.kind!=='backup-local'||!obj.data||typeof obj.data!=='object'||Array.isArray(obj.data))
+  return{error:'Arquivo não é um backup do FlowGraph.'};
+ const entries=Object.entries(obj.data);
+ if(!entries.length)return{error:'Backup vazio: nenhuma chave do FlowGraph encontrada.'};
+ for(const[k,v]of entries){
+  if(!BACKUP_PREFIXES.some(p=>k.startsWith(p)))return{error:'Backup contém chave fora do FlowGraph: '+k};
+  if(typeof v!=='string')return{error:'Backup inválido na chave '+k+'.'};}
+ return{entries,count:entries.length};
+}
+function restoreBackup(storage,obj){
+ const v=validateBackup(obj);if(v.error)return v;
+ v.entries.forEach(([k,val])=>storage.setItem(k,val));
+ return{count:v.count};
+}
+const api={parseBR,decision,freshness,collectBackup,validateBackup,restoreBackup,BACKUP_PREFIXES};
+if(typeof window!=='undefined')window.__protoHoje=api;
+if(typeof module!=='undefined')module.exports=api;
+if(typeof document==='undefined')return;
+
+const $=id=>document.getElementById(id);
+const fmt=(v,d=2)=>Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const money=v=>'R$ '+fmt(v);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function readJSON(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch(e){return null}}
+const cache=readJSON('flowgraph:paper-exploracao:cache');
+const parState=readJSON('flowgraph:paper-paralela259:state');
+const hasReal=!!(cache&&Array.isArray(cache.results)&&cache.results.length);
+const example=[
+ {ticker:'ITSA4',open:{entry:12.80,stop:12.34,target:13.72,last:12.86},pending:null,closed:[],par:{open:null,pending:null,closed:[]}},
+ {ticker:'GGBR4',open:null,pending:{signalDate:'28/12/2026'},closed:[],par:{open:null,pending:null,closed:[]}}
+];
+const results=hasReal?cache.results:example;
+const updatedAt=hasReal&&cache.savedAt?cache.savedAt:Date.now();
+const official=new Set(['PETR4','VALE3','ITUB4','BBDC4','BBAS3','B3SA3','ABEV3','WEGE3','RENT3','SUZB3','ELET3','RADL3','LREN3','ASAI3','VBBR3','GGBR4','CSNA3','USIM5','ITSA4','PRIO3']);
+function lastPrice(r){return r.open&&(r.open.last??r.open.lastClose??r.lastClose??r.lastPrice)}
+const open=results.filter(r=>r.open),pend=results.filter(r=>r.pending);
+const parClosed=results.flatMap(r=>r.par&&Array.isArray(r.par.closed)?r.par.closed:[]);
+const closedCount=parState&&parState.placar?Number(parState.placar.fechadas||0):parClosed.length;
+
+function renderFresh(){
+ const f=freshness(updatedAt,Date.now());
+ $('fresh').textContent=f.text;$('fresh').classList.toggle('stale',f.stale);
+ $('source').textContent=hasReal
+  ?'Fonte: estado salvo neste aparelho pelo Paper. Abra o Paper oficial para atualizar os dados.'
+  :'Exemplo de tela: neste aparelho ainda não há cache do Paper, então os papéis abaixo são simulação rotulada, não sinal real.';
+}
+function renderHoje(){
+ $('openCount').textContent=open.length;$('pendCount').textContent=pend.length;
+ $('scoreShort').textContent=closedCount+' de 100';
+ if(pend.length){$('nextAction').textContent=pend.map(r=>r.ticker).join(', ');
+  $('nextDetail').textContent='Sinal paper para a próxima abertura. Confira o cartão de decisão antes de qualquer mão real pequena.';}
+ else{$('nextAction').textContent='Nenhum sinal';
+  $('nextDetail').textContent='Nada para fazer na próxima abertura pela regra em paper.';}
+ $('openList').innerHTML=open.length?'<table><thead><tr><th>Papel</th><th>Último</th><th>Até o stop</th><th>Até o alvo</th></tr></thead><tbody>'+
+  open.map(r=>{const p=r.open,last=lastPrice(r);
+   const ds=last==null?'—':fmt((last-p.stop)/p.stop*100)+'% acima';
+   const dt=last==null?'—':fmt((p.target-last)/last*100)+'% acima';
+   return '<tr><td><b>'+esc(r.ticker)+'</b></td><td>'+(last==null?'—':money(last))+'</td><td>'+money(p.stop)+' · '+ds+'</td><td>'+money(p.target)+' · '+dt+'</td></tr>'}).join('')+
+  '</tbody></table>':'<p class="mut">Nenhuma operação paper aberta.</p>';
+}
+function groupRows(){
+ const groups=[['20 do teste que vale',0,0],['Outras ações',0,0],['BDRs (câmbio embutido)',0,0]];
+ results.forEach(r=>{const closed=r.par&&Array.isArray(r.par.closed)?r.par.closed:[];
+  const idx=official.has(r.ticker)?0:(String(r.ticker).endsWith('34')?2:1);
+  groups[idx][1]+=closed.length;
+  groups[idx][2]+=closed.reduce((a,t)=>a+Number(t.netR??t.r??0),0);});
+ if(!hasReal&&parState&&parState.placar){/* placar salvo sem cache: grupos zerados, total no texto */}
+ return groups;
+}
+function renderTab(tab){
+ document.querySelectorAll('[data-tab]').forEach(b=>{const on=b.dataset.tab===tab;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on))});
+ if(tab==='vale'){$('tabBody').innerHTML='<p><b>Este é o número que vale.</b> Regra congelada nos 20 papéis líquidos originais, sem ordem real.</p><div class="grid"><div class="metric"><b>'+open.filter(r=>official.has(r.ticker)).length+'</b><span>abertas</span></div><div class="metric"><b>'+pend.filter(r=>official.has(r.ticker)).length+'</b><span>para a próxima abertura</span></div><div class="metric"><b>20</b><span>papéis acompanhados</span></div></div>';return;}
+ if(tab==='rascunho'){$('tabBody').innerHTML='<p class="notice">Rascunho: olhar os 259 para explorar <b>não serve de prova</b> e não muda o teste que vale.</p><p class="mut">'+results.length+' papéis no estado atual'+(hasReal?' salvo neste aparelho.':' do exemplo rotulado.')+'</p>';return;}
+ const groups=groupRows();
+ $('tabBody').innerHTML='<p><b>'+closedCount+' de 100 operações encerradas.</b> Com 30 encerradas, só reprova se a média for menor que −0,25R; 30 nunca aprova. Julgamento só em 100.</p>'+
+ '<div class="bar" aria-hidden="true"><i style="width:'+Math.min(100,closedCount)+'%"></i></div>'+
+ '<table><thead><tr><th>Grupo</th><th>Encerradas</th><th>Resultado</th></tr></thead><tbody>'+
+ groups.map(g=>'<tr><td>'+g[0]+'</td><td>'+g[1]+'</td><td>'+(g[2]>0?'+':'')+fmt(g[2])+'R</td></tr>').join('')+
+ '</tbody></table><p class="mut small">BDRs separados porque têm câmbio embutido. Contam só sinais do fecho de 29/12/2026 em diante.</p>';
+}
+function renderDecision(){
+ const ids=['dEntry','dStop','dTarget','dRisk'];
+ const d=decision({entry:$('dEntry').value,stop:$('dStop').value,target:$('dTarget').value,risk:$('dRisk').value});
+ const valid=$('dValid').value;
+ if(d.error||!valid){$('dError').textContent=d.error||'Informe até quando o sinal é válido.';
+  ids.forEach(id=>$(id).classList.toggle('invalid',!!d.error));
+  $('dValid').classList.toggle('invalid',!valid&&!d.error);
+  $('dResult').innerHTML='';return;}
+ $('dError').textContent='';ids.concat('dValid').forEach(id=>$(id).classList.remove('invalid'));
+ const when=new Date(valid+'T12:00:00').toLocaleDateString('pt-BR');
+ $('dResult').innerHTML=
+  '<div class="metric"><b>'+d.qty.toLocaleString('pt-BR')+' ações</b><span>quantidade pelo risco</span></div>'+
+  '<div class="metric"><b>'+money(d.loss)+'</b><span>perda se bater o stop</span></div>'+
+  '<div class="metric"><b>'+money(d.gain)+'</b><span>ganho se bater o alvo</span></div>'+
+  '<div class="metric"><b>'+fmt(d.rr)+'R</b><span>alvo em múltiplos do risco</span></div>'+
+  '<div class="metric"><b>'+money(d.capital)+'</b><span>valor da compra na referência</span></div>'+
+  '<div class="metric"><b>'+when+'</b><span>válido até</span></div>';
+}
+let pendingBackup=null;
+$('exportBtn').onclick=()=>{
+ const backup=collectBackup(localStorage,Date.now());
+ const n=Object.keys(backup.data).length;
+ const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+ a.download='flowgraph-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ $('backupStatus').textContent=n?'Backup exportado com '+n+' chave(s) deste aparelho.':'Nenhuma chave do FlowGraph neste aparelho; arquivo exportado vazio.';
+};
+$('importFile').onchange=async()=>{
+ const file=$('importFile').files[0];pendingBackup=null;$('restoreBtn').disabled=true;
+ if(!file)return;
+ try{const obj=JSON.parse(await file.text());const v=validateBackup(obj);
+  if(v.error){$('backupStatus').textContent='Não importado: '+v.error;return;}
+  pendingBackup=obj;$('restoreBtn').disabled=false;
+  $('backupStatus').textContent='Arquivo válido com '+v.count+' chave(s). Confira e toque em Restaurar.';
+ }catch(e){$('backupStatus').textContent='Não importado: arquivo JSON inválido.';}
+};
+$('restoreBtn').onclick=()=>{
+ if(!pendingBackup)return;
+ if(!confirm('Restaurar substitui desenhos, posições e paper salvos neste aparelho pelas chaves do arquivo. Continuar?'))return;
+ const r=restoreBackup(localStorage,pendingBackup);
+ $('backupStatus').textContent=r.error?('Não restaurado: '+r.error):('Backup restaurado: '+r.count+' chave(s). Recarregue a oficial para ver os dados.');
+ $('restoreBtn').disabled=true;pendingBackup=null;
+};
+$('retired').onchange=()=>{$('retiredWarn').hidden=!$('retired').value};
+$('theme').onclick=()=>document.body.classList.toggle('dark');
+if(matchMedia('(prefers-color-scheme: dark)').matches)document.body.classList.add('dark');
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>renderTab(b.dataset.tab));
+['dEntry','dStop','dTarget','dRisk','dValid','dTicker'].forEach(id=>$(id).addEventListener('input',renderDecision));
+const tomorrow=new Date(Date.now()+86400000);$('dValid').value=tomorrow.toISOString().slice(0,10);
+renderFresh();renderHoje();renderTab('vale');renderDecision();
+setInterval(renderFresh,60000);
+})();
+</script></body></html>
