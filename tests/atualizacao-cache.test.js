@@ -8,10 +8,10 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
 test('versão única v39 em sw, cliente e version.json', () => {
-  assert.match(read('sw.js'), /APP_VERSION = 'v45'/);
-  assert.match(read('sw.js'), /flow-ia-terminal-v45/);
-  assert.match(read('js/modules/17-update.js'), /APP_VERSION='v45'/);
-  assert.equal(JSON.parse(read('version.json')).version, 'v45');
+  assert.match(read('sw.js'), /APP_VERSION = 'v46'/);
+  assert.match(read('sw.js'), /flow-ia-terminal-v46/);
+  assert.match(read('js/modules/17-update.js'), /APP_VERSION='v46'/);
+  assert.equal(JSON.parse(read('version.json')).version, 'v46');
   assert.ok(read('index.html').includes('id="appVersion"'));
 });
 

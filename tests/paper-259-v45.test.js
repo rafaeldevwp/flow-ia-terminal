@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const root = new URL('../', import.meta.url);
 const read = f => fs.readFileSync(new URL(f, root), 'utf8');
 
-test('v45: Paper carrega 259, oficial separado, hash intacto', () => {
+test('v46: Paper carrega 259, oficial separado, hash intacto', () => {
   const sandbox = { console, Intl };
   sandbox.window = sandbox; sandbox.globalThis = sandbox;
   vm.runInNewContext(read('js/modules/32-paper-universo.js'), sandbox);
@@ -21,5 +21,5 @@ test('v45: Paper carrega 259, oficial separado, hash intacto', () => {
   assert.match(src, /OFFICIAL\.has\(r\.ticker\)/);
   assert.match(src, /pmProgress/);
   assert.match(src, /BDR · câmbio/);
-  assert.equal(JSON.parse(read('version.json')).version, 'v45');
+  assert.equal(JSON.parse(read('version.json')).version, 'v46');
 });

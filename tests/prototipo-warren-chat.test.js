@@ -160,7 +160,7 @@ test('determinístico: mesma pergunta, mesma resposta', () => {
     Chat.answer('vale comprar?', ctx()));
 });
 
-test('promovido à oficial v45: redirect, sem LLM/chave', () => {
+test('promovido à oficial v46: redirect, sem LLM/chave', () => {
   const html = read('prototipo-warren-chat.html');
   const js = read('js/modules/31-warren-chat.js');
   assert.match(html, /module.*warren/);

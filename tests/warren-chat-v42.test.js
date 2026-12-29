@@ -36,9 +36,9 @@ const ctx = (extra = {}) => ({ ticker: 'PETR4', tf: '1d', bars: upBars,
 
 test('v42: chat no painel oficial, versão e shell', () => {
   const idx = read('index.html'), sw = read('sw.js');
-  assert.match(idx, /appVersion">v45</);
-  assert.equal(JSON.parse(read('version.json')).version, 'v45');
-  assert.match(sw, /flow-ia-terminal-v45/);
+  assert.match(idx, /appVersion">v46</);
+  assert.equal(JSON.parse(read('version.json')).version, 'v46');
+  assert.match(sw, /flow-ia-terminal-v46/);
   assert.ok(idx.includes('js/modules/31-warren-chat.js'));
   assert.ok(idx.includes('js/modules/00-migracao-v42.js'));
   assert.ok(sw.includes('js/modules/31-warren-chat.js'));

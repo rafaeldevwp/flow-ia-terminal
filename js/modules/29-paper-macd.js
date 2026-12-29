@@ -1,4 +1,4 @@
-/* FlowGraph v45 — Paper MACD diário × varredura Smart Money,
+/* FlowGraph v46 — Paper MACD diário × varredura Smart Money,
    promovido do protótipo corrigido/testado. Regra CONGELADA
    exatamente como testada nos cruzamentos
    (auditoria-prototipo-ux/cruzadas/resultados.json): MACD clássico
@@ -598,6 +598,8 @@ if (typeof document !== 'undefined') {
     if (typeof resize === 'function') resize();
     syncEntries();
   }
+  PaperMacdCore.refresh = refresh;
+  PaperMacdCore.getResults = () => results;
   PaperMacdCore.open = openPaper;
   PaperMacdCore.close = closePaper;
   PaperMacdCore.isOpen = () => pmOpen;
@@ -869,6 +871,11 @@ if (typeof document !== 'undefined') {
         ' (alerta só com a página aberta; nenhuma ordem real).';
     else if (!$('pmAlert').textContent.startsWith('⚠'))
       $('pmAlert').textContent = '';
+    /* v46: alarme de paper novo compara com a base do aparelho */
+    try {
+      if (globalThis.FGPaperAlarme && FGPaperAlarme.onResults)
+        FGPaperAlarme.onResults(out);
+    } catch (e) {}
   }
   function sortResults(list) {
     const order = new Map(universo259().map((x, i) => [x.t, i]));

@@ -3296,3 +3296,25 @@ body.chart-light .warren-ev:hover{border-color:#0284C7;color:#075985}
   border:1px solid currentColor;border-radius:999px;padding:1px 7px;
   white-space:nowrap}
 #pmView .pm-badge.oficial{color:var(--acc)}
+
+/* v46 — alarme de paper novo: banner forte mas enxuto, qualquer tela */
+#fgPaperAlarme{position:fixed;top:calc(10px + env(safe-area-inset-top));
+  left:50%;transform:translateX(-50%);z-index:9999;width:min(560px,calc(100vw - 20px));
+  background:#1a0f14;color:#fff1f2;border:2px solid #f6465d;border-radius:14px;
+  padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.55);
+  font:14px/1.45 system-ui,sans-serif;box-sizing:border-box}
+body.chart-light #fgPaperAlarme{background:#fff1f2;color:#4c0519}
+#fgPaperAlarme .fga-title{font-size:17px;font-weight:800;margin-bottom:8px}
+#fgPaperAlarme .fga-row{display:block;width:100%;text-align:left;background:none;
+  border:0;border-top:1px solid rgba(246,70,93,.35);color:inherit;font:inherit;
+  padding:9px 2px;min-height:44px;cursor:pointer}
+#fgPaperAlarme .fga-more{opacity:.85;font-size:13px;padding:6px 2px}
+#fgPaperAlarme .fga-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#fgPaperAlarme .fga-btn{flex:1 1 120px;min-height:46px;border-radius:10px;
+  border:1px solid #f6465d;background:transparent;color:inherit;font:inherit;
+  font-weight:700;cursor:pointer}
+#fgPaperAlarme .fga-btn.primary{background:#f6465d;color:#fff}
+#pmView .fga-ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+#pmView .fga-switch{display:inline-flex;gap:8px;align-items:center;min-height:44px;
+  font-weight:700;cursor:pointer}
+#pmView .fga-switch input{width:22px;height:22px;accent-color:var(--acc)}

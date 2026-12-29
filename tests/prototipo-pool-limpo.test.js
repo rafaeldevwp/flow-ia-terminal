@@ -158,6 +158,7 @@ test('HTML do protótipo: 3 estágios, sem manifest, oficial referenciada', () =
   const oficial = read('index.html');
   const scripts = (h) => [...h.matchAll(/<script src="([^"]+)"/g)]
     .map((m) => m[1]).filter((s) => !s.includes('pool-limpo') &&
-      !s.includes('migracao-v42') && !s.includes('31-warren-chat'));
+      !s.includes('migracao-v42') && !s.includes('31-warren-chat') &&
+      !s.includes('34-paper-alarme'));
   assert.deepEqual(scripts(html), scripts(oficial));
 });

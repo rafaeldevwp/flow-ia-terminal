@@ -1,4 +1,4 @@
-/* v45 — linhas do paper no gráfico oficial + universo expandido.
+/* v46 — linhas do paper no gráfico oficial + universo expandido.
    Núcleo puro via vm (sem DOM), universo, busca e versão/shell. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,11 +23,11 @@ const open = { open: { entry: 12.79, stop: 12.20, target: 13.97,
 const pending = { open: null, pending: { signalClose: 40.10,
   signalDate: '2026-12-28', atr: 0.80 } };
 
-test('v45: versão, shell e scripts do paper no gráfico', () => {
+test('v46: versão, shell e scripts do paper no gráfico', () => {
   const idx = read('index.html'), sw = read('sw.js');
-  assert.match(idx, /appVersion">v45</);
-  assert.equal(JSON.parse(read('version.json')).version, 'v45');
-  assert.match(sw, /flow-ia-terminal-v45/);
+  assert.match(idx, /appVersion">v46</);
+  assert.equal(JSON.parse(read('version.json')).version, 'v46');
+  assert.match(sw, /flow-ia-terminal-v46/);
   for (const f of ['css/paper-grafico.css',
     'js/modules/32-paper-universo.js', 'js/modules/33-paper-grafico.js']) {
     assert.ok(idx.includes(f), f + ' no index');
