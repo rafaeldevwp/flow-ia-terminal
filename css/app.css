@@ -3198,6 +3198,22 @@ body.chart-light #pmView{--pm-txt:#141A2A;--pm-mut:#5B657A;--pm-card:#FFFFFF;--p
 #pmView .pm-pos{color:var(--pm-pos)}#pmView .pm-neg{color:var(--pm-neg)}
 #pmView .pm-urow{cursor:pointer}
 #pmView .pm-urow:hover td{background:var(--pm-card2)}
+/* v47 — linha do papel abre o gráfico (toque confortável, foco visível) */
+#pmView .pm-rowlink{cursor:pointer}
+#pmView .pm-rowlink td{padding-top:11px;padding-bottom:11px}
+#pmView .pm-rowlink:hover td{background:var(--pm-card2)}
+#pmView .pm-rowlink:active td{background:var(--pm-card2)}
+#pmView .pm-rowlink:focus-visible{outline:2px solid var(--acc);
+  outline-offset:-2px}
+#pmView .pm-tickerbtn{background:none;border:0;color:inherit;
+  font:inherit;padding:6px 2px;margin:-6px 0;cursor:pointer;
+  text-align:left}
+#pmView .pm-tickerbtn:hover b{text-decoration:underline}
+#pmView .pm-tickerbtn:focus-visible,#pmView .pm-detailbtn:focus-visible{
+  outline:2px solid var(--acc);outline-offset:1px;border-radius:6px}
+#pmView .pm-detailbtn{background:none;border:0;color:var(--pm-mut);
+  font:inherit;font-size:15px;min-width:36px;min-height:36px;
+  padding:4px;margin:-8px 0;cursor:pointer;vertical-align:middle}
 #pmView .pm-detail td{white-space:normal;text-align:left;color:var(--pm-mut);
   background:var(--pm-card2)}
 #pmView .pm-modal{position:fixed;inset:0;background:rgba(0,0,0,.55);

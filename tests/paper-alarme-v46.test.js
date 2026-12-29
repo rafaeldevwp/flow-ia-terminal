@@ -69,9 +69,9 @@ test('v46: som, vibração, banner, notificação, interruptor e limites', () =>
   assert.match(paper, /PaperMacdCore\.refresh = refresh/);
   const idx = read('index.html');
   assert.match(idx, /34-paper-alarme\.js/);
-  assert.match(idx, /appVersion">v46</);
+  assert.match(idx, /appVersion">v47</);
   assert.match(read('sw.js'), /34-paper-alarme\.js/);
-  assert.match(read('sw.js'), /flow-ia-terminal-v46/);
-  assert.equal(JSON.parse(read('version.json')).version, 'v46');
+  assert.match(read('sw.js'), /flow-ia-terminal-v47/);
+  assert.equal(JSON.parse(read('version.json')).version, 'v47');
   assert.match(read('css/app.css'), /#fgPaperAlarme/);
 });

@@ -491,14 +491,14 @@ if (typeof document !== 'undefined') {
     <canvas id="pmCurve" class="pm-curve" aria-label="Curva de R acumulado"></canvas>
   </section>
   <section class="pm-card">
-    <h2>Pendentes — entram na próxima abertura</h2>
+    <h2>Pendentes — entram na próxima abertura <span class="pm-mut">(toque no papel p/ gráfico)</span></h2>
     <div class="pm-tblwrap"><table class="pm-tbl">
       <thead><tr><th>Papel</th><th>Sinal</th><th>Fecho</th><th>Stop planejado</th>
         <th>Varredura</th><th>Qtd pelo risco</th></tr></thead>
       <tbody id="pmPendingBody"></tbody></table></div>
   </section>
   <section class="pm-card">
-    <h2>Posições abertas</h2>
+    <h2>Posições abertas <span class="pm-mut">(toque no papel p/ gráfico)</span></h2>
     <div class="pm-tblwrap"><table class="pm-tbl">
       <thead><tr><th>Papel</th><th>Entrada</th><th>Preço</th><th>Stop</th>
         <th>Alvo</th><th>Último fecho</th><th>Parcial</th><th>%</th><th>Qtd</th></tr></thead>
@@ -523,7 +523,7 @@ if (typeof document !== 'undefined') {
       são recalculados dos candles e não somem.</p>
   </section>
   <section class="pm-card">
-    <h2 id="pmUniverseTitle">Universo (toque para detalhe)</h2>
+    <h2 id="pmUniverseTitle">Universo (toque no papel p/ gráfico)</h2>
     <div class="pm-filtros">
       <input id="pmSearch" type="search" autocomplete="off"
         placeholder="Buscar papel (ex.: VLID3, EXXO34)" aria-label="Buscar papel">
@@ -661,6 +661,7 @@ if (typeof document !== 'undefined') {
           !/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || ''))
         closePaper();
     });
+    bindRowLinks();
     $('pmClose').onclick = closePaper;
     $('pmRefresh').onclick = refresh;
     $('pmTabExpl').onclick = () => setScope('exploracao');
@@ -895,6 +896,68 @@ if (typeof document !== 'undefined') {
     } catch (e) {}
   }
 
+  /* v47 — clicar/tocar num papel das listas abre o gráfico dele
+     no diário (linhas do paper + linha Agora já vêm do módulo
+     33-paper-grafico). O detalhe do universo vira botão ⓘ próprio,
+     sem conflito com a navegação da linha. */
+  function tickerBtn(ticker) {
+    return '<button type="button" class="pm-tickerbtn" ' +
+      'data-pm-chart="' + esc(ticker) + '" aria-label="Abrir ' +
+      'gráfico de ' + esc(ticker) + ' no diário" title="Abrir ' +
+      'gráfico de ' + esc(ticker) + ' no diário"><b>' +
+      esc(ticker) + '</b></button>';
+  }
+  function rowAttrs(ticker) {
+    return ' class="pm-rowlink" data-ticker="' + esc(ticker) +
+      '" tabindex="0" title="Abrir gráfico de ' + esc(ticker) +
+      ' no diário"';
+  }
+  function openChart(ticker) {
+    ticker = String(ticker || '').toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+    if (!ticker) return;
+    closePaper();
+    if (typeof selectTicker === 'function') {
+      /* diário: selectTicker aplica state.tf ao carregar */
+      if (typeof state !== 'undefined' && state) state.tf = '1d';
+      selectTicker(ticker);
+    } else {
+      location.search = '?ticker=' + encodeURIComponent(ticker);
+    }
+  }
+  PaperMacdCore.openChart = openChart;
+  function bindRowLinks() {
+    if (!root || root._pmRowLinks) return;
+    root._pmRowLinks = true;
+    root.addEventListener('click', e => {
+      const t = e.target;
+      const detail = t.closest ? t.closest('[data-pm-detail]') : null;
+      if (detail) {
+        const row = detail.closest('tr');
+        const d = row && row.nextElementSibling;
+        if (d) {
+          d.hidden = !d.hidden;
+          detail.setAttribute('aria-expanded', String(!d.hidden));
+        }
+        return;
+      }
+      const btn = t.closest ? t.closest('[data-pm-chart]') : null;
+      if (btn) { openChart(btn.getAttribute('data-pm-chart')); return; }
+      if (t.closest && t.closest('button,a,input,select,textarea,' +
+          'label')) return;
+      const row = t.closest ? t.closest('.pm-rowlink') : null;
+      if (row) openChart(row.getAttribute('data-ticker'));
+    });
+    root.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const row = e.target;
+      if (!row || !row.classList ||
+          !row.classList.contains('pm-rowlink')) return;
+      e.preventDefault();
+      openChart(row.getAttribute('data-ticker'));
+    });
+  }
+
   function render() {
     const scoped = scopeResults();
     const ok = scoped.filter(r => !r.error);
@@ -912,7 +975,7 @@ if (typeof document !== 'undefined') {
       : 'Resultado do paper oficial (20) — validação';
     $('pmUniverseTitle').textContent = 'Universo — ' +
       (expl ? '259 líquidos incl. BDRs' : '20 líquidos oficiais') +
-      ' (toque para detalhe)';
+      ' (toque no papel p/ gráfico)';
     const allClosed = ok.flatMap(r => r.closed);
     const m = PaperMacdCore.metrics(allClosed);
     const pend = ok.filter(r => r.pending);
@@ -938,7 +1001,8 @@ if (typeof document !== 'undefined') {
 
     $('pmPendingBody').innerHTML = pend.length ? pend.map(r => {
       const p = r.pending, q = qtyFor(1.5 * (p.atr || 0));
-      return '<tr><td><b>' + r.ticker + '</b>' + bdrBadge(r.ticker) + '</td><td>' + p.signalDate +
+      return '<tr' + rowAttrs(r.ticker) + '><td>' +
+        tickerBtn(r.ticker) + bdrBadge(r.ticker) + '</td><td>' + p.signalDate +
         '</td><td>' + fmt(p.signalClose) + '</td><td>abertura − 1,5×ATR (' +
         fmt(p.atr) + ')</td><td>' + (p.sweepDate || '—') + ' · ' +
         fmt(p.sweepLevel) + '</td><td>' + (q ? q + ' ações' : '—') +
@@ -952,7 +1016,8 @@ if (typeof document !== 'undefined') {
         ? (r.lastClose - p.entry) / p.riskDist : null;
       const mtmPct = r.lastClose != null
         ? (r.lastClose / p.entry - 1) * 100 : null;
-      return '<tr><td><b>' + r.ticker + '</b>' + bdrBadge(r.ticker) + '</td><td>' + p.entryDate +
+      return '<tr' + rowAttrs(r.ticker) + '><td>' +
+        tickerBtn(r.ticker) + bdrBadge(r.ticker) + '</td><td>' + p.entryDate +
         '</td><td>' + fmt(p.entry) + '</td><td>' + fmt(p.stop) +
         '</td><td>' + fmt(p.target) + '</td><td>' + fmt(r.lastClose) +
         '</td><td class="' + (mtm >= 0 ? 'pm-pos' : 'pm-neg') + '">' +
@@ -1000,16 +1065,21 @@ if (typeof document !== 'undefined') {
     $('pmUniverseBody').innerHTML = rows.length ? rows.map(r => {
       const meta = metaDe(r.ticker);
       const tipo = meta.k === 'BDR' ? 'BDR · câmbio' : meta.k;
-      if (r.error) return '<tr><td><b>' + r.ticker +
-        '</b></td><td>' + tipo + '</td><td colspan="5" class="pm-neg">' +
+      if (r.error) return '<tr' + rowAttrs(r.ticker) + '><td>' +
+        tickerBtn(r.ticker) + '</td><td>' + tipo +
+        '</td><td colspan="5" class="pm-neg">' +
         'sem dados: ' + esc(r.error) + '</td></tr>';
       const state = r.pending ? 'pendente' : r.open ? 'aberta'
         : r.crossToday && r.sweepRecent ? 'sinal (ocupado?)'
         : r.crossToday ? 'MACD cruzou, sem varredura'
         : r.sweepRecent ? 'varredura recente, sem cruzamento'
         : '—';
-      return '<tr class="pm-urow" data-ticker="' + r.ticker +
-        '" tabindex="0"><td><b>' + r.ticker + '</b>' +
+      return '<tr' + rowAttrs(r.ticker) + '><td>' +
+        tickerBtn(r.ticker) +
+        ' <button type="button" class="pm-detailbtn" ' +
+        'data-pm-detail aria-expanded="false" aria-label="Detalhe ' +
+        'de ' + esc(r.ticker) + '" title="Detalhe de ' +
+        esc(r.ticker) + '">ⓘ</button>' +
         (OFFICIAL.has(r.ticker) && scope === 'exploracao'
           ? ' <span class="pm-badge oficial">oficial</span>' : '') +
         '</td><td>' + tipo + '</td><td>' +
@@ -1022,16 +1092,6 @@ if (typeof document !== 'undefined') {
     }).join('')
       : '<tr><td colspan="7" class="pm-mut">Nenhum papel bate com o ' +
         'filtro/busca.</td></tr>';
-    document.querySelectorAll('.pm-urow').forEach(row => {
-      const toggle = () => {
-        const d = row.nextElementSibling;
-        if (d) d.hidden = !d.hidden;
-      };
-      row.addEventListener('click', toggle);
-      row.addEventListener('keydown', e => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
-      });
-    });
   }
   function detailHtml(r) {
     return 'Último fecho ' + (r.lastDate || '—') + ' · MACD ' +

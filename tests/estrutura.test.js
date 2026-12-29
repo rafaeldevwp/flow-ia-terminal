@@ -127,9 +127,9 @@ test('Estrutura: oficial v39, protótipo redireciona sem remendo', () => {
   assert.match(proto, /location\.replace\('\.\/'\+location\.search\)/,
     'página do protótipo redireciona preservando a query');
   assert.match(proto, /FlowGraph/, 'redirect com o nome FlowGraph');
-  assert.match(version, /"v46"/, 'oficial v46');
+  assert.match(version, /"v47"/, 'oficial v47');
   assert.match(sw, /20-estrutura\.js/, 'módulo no precache do SW');
-  assert.match(sw, /flow-ia-terminal-v46/, 'cache bump v46');
+  assert.match(sw, /flow-ia-terminal-v47/, 'cache bump v47');
   assert.match(strat, /id="structRailBtn"/, 'botão no menu lateral');
   assert.ok(strat.indexOf('liqRailBtn') < strat.indexOf('structRailBtn'),
     'estrutura abaixo da liquidez no trilho');

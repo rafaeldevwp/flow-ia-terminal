@@ -106,7 +106,7 @@ check('status 259/259', /259\/259/.test($('pmStatus').innerHTML),
   $('pmStatus').innerHTML.slice(0,100));
 check('contagem universo 259', /259 de 259/.test($('pmUniverseCount').textContent),
   $('pmUniverseCount').textContent);
-const nRows = ($('pmUniverseBody').innerHTML.match(/pm-urow/g)||[]).length;
+const nRows = ($('pmUniverseBody').innerHTML.match(/pm-rowlink/g)||[]).length;
 check('259 linhas no universo', nRows===259, String(nRows));
 check('aba exploração ativa', $('pmTabExpl').classList.contains('on'));
 check('métricas exploração rotuladas',

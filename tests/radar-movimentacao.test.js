@@ -59,6 +59,6 @@ test('movimentação: aba no módulo e na tela cheia, auto 15 min, delay declara
 });
 
 test('movimentação: versão v39', () => {
-  assert.match(read('version.json'), /"version":"v46"/);
-  assert.match(read('sw.js'), /APP_VERSION = 'v46'/);
+  assert.match(read('version.json'), /"version":"v47"/);
+  assert.match(read('sw.js'), /APP_VERSION = 'v47'/);
 });
