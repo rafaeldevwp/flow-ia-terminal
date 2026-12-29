@@ -1,4 +1,4 @@
-/* FlowGraph v46 — Paper MACD diário × varredura Smart Money,
+/* FlowGraph v48 — Paper MACD diário × varredura Smart Money,
    promovido do protótipo corrigido/testado. Regra CONGELADA
    exatamente como testada nos cruzamentos
    (auditoria-prototipo-ux/cruzadas/resultados.json): MACD clássico
@@ -10,7 +10,14 @@
    Paper apenas: nenhuma ordem real é enviada. Registro oficial
    (20) só em flowgraph:paper-macd:; a exploração dos 259 líquidos
    (v45) usa chave separada flowgraph:paper-exploracao: e nunca
-   contamina a validação oficial nem suas métricas. */
+   contamina a validação oficial nem suas métricas.
+   v48: VALIDAÇÃO PARALELA dos 259 (decisão do usuário em
+   28/12/2026): mesma regra/hash, contam só sinais do fecho de
+   29/12/2026 em diante (entrada a partir de 30/12); as abertas/
+   pendentes de 28/12 ficam fora do placar. Chave própria
+   flowgraph:paper-paralela259:. Critério de ok declarado antes:
+   >=30 fechadas, líquido positivo (ref. +0,15R/op), drawdown
+   aguentável, sem depender de 2-3 operações. */
 'use strict';
 
 const PaperMacdCore = (() => {
@@ -255,7 +262,11 @@ const PaperMacdCore = (() => {
   /* Processa um papel: sinais a partir do fecho anterior à primeira
      abertura após startAfter; entrada só em abertura > startAfter.
      Devolve pendente/aberta/fechadas + estado do último fecho. */
-  function processTicker(ticker, barsIn) {
+  const PARALELA = { signalFrom: '2026-12-29', entryAfter: '2026-12-29',
+    meta: 30, refR: 0.15, decididaEm: '2026-12-28' };
+  function processTicker(ticker, barsIn, opts) {
+    const signalFrom = (opts && opts.signalFrom) || RULE.startSignalFrom;
+    const entryAfter = (opts && opts.entryAfter) || RULE.startAfter;
     const bars = cleanBars(barsIn);
     const closes = bars.map(b => b.c);
     const m = macd(closes, ...RULE.macd);
@@ -306,9 +317,8 @@ const PaperMacdCore = (() => {
       if (!cross) continue;
       const entryDate = i + 1 < bars.length
         ? dayKeySP(bars[i + 1].t) : null;
-      const inPaper = entryDate
-        ? entryDate > RULE.startAfter
-        : dayKeySP(bars[i].t) >= RULE.startSignalFrom;
+      const inPaper = dayKeySP(bars[i].t) >= signalFrom &&
+        (!entryDate || entryDate > entryAfter);
       if (!inPaper) continue;
       funnel.macdSignals++;
       if (!sweepAt(i)) continue;
@@ -394,7 +404,7 @@ const PaperMacdCore = (() => {
   }
 
   return { RULE, RULE_HASH, parseNumBR, cleanBars, barsFromYahoo,
-    closedBars, processTicker, metrics, toCsv, dayKeySP,
+    closedBars, processTicker, metrics, toCsv, dayKeySP, PARALELA,
     _ema: ema, _macd: macd, _atrWilder: atrWilder, _sweepsBuy: sweepsBuy };
 })();
 
@@ -405,6 +415,7 @@ if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
   const LS = 'flowgraph:paper-macd:';
   const LSX = 'flowgraph:paper-exploracao:';
+  const LSP = 'flowgraph:paper-paralela259:';
   const WORKER = 'https://flow-ia-dados.rafadibike.workers.dev';
   let results = [], lastFetch = null, fetching = false;
   let scope = 'exploracao'; /* usuário pediu os 259 carregando */
@@ -420,8 +431,14 @@ if (typeof document !== 'undefined') {
       { t: ticker, n: ticker, k: 'Ação', v: 0 };
   }
   function scopeResults() {
-    return scope === 'oficial'
-      ? results.filter(r => OFFICIAL.has(r.ticker)) : results;
+    if (scope === 'oficial')
+      return results.filter(r => OFFICIAL.has(r.ticker));
+    if (scope === 'paralela')
+      return results.map(r => ({ ...r,
+        pending: r.par ? r.par.pending : null,
+        open: r.par ? r.par.open : null,
+        closed: r.par ? r.par.closed : [] }));
+    return results;
   }
   let root = null, pmOpen = false, pmInited = false;
 
@@ -453,6 +470,8 @@ if (typeof document !== 'undefined') {
       aria-selected="true">Exploração (259)</button>
     <button type="button" id="pmTabOfic" class="pm-tab" role="tab"
       aria-selected="false">Oficial (20) — validação</button>
+    <button type="button" id="pmTabPar" class="pm-tab" role="tab"
+      aria-selected="false">Paralela (259)</button>
   </div>
   <p id="pmScopeNote" class="pm-mut"></p>
   <p id="pmStatus" class="pm-status" role="status">Abra o módulo para
@@ -480,6 +499,19 @@ if (typeof document !== 'undefined') {
       <input id="pmRisk" type="text" inputmode="decimal" value="500,00"
         autocomplete="off"></label>
     <p id="pmRiskError" class="pm-error" role="alert"></p>
+  </section>
+  <section class="pm-card" id="pmParCard" hidden>
+    <h2>Placar da validação paralela (259)</h2>
+    <div id="pmParScore" class="pm-metrics"></div>
+    <p class="pm-mut">Decisão de 28/12/2026, definição congelada:
+      contam só sinais do fecho de <b>29/12/2026 em diante</b>
+      (entrada a partir da abertura de 30/12). As 10 abertas e os
+      4 pendentes de 28/12 <b>não entram</b> — foram vistos antes
+      da decisão. Critério de ok declarado antes: <b>≥30 fechadas,
+      líquido positivo após custos (referência +0,15R/op),
+      drawdown aguentável e sem depender de 2–3 operações</b>.
+      BDR tem câmbio embutido; liquidez menor tem slippage real
+      maior. A oficial dos 20 segue separada e intacta.</p>
   </section>
   <section class="pm-card">
     <h2 id="pmFunnelTitle">Funil do último fecho</h2>
@@ -666,6 +698,7 @@ if (typeof document !== 'undefined') {
     $('pmRefresh').onclick = refresh;
     $('pmTabExpl').onclick = () => setScope('exploracao');
     $('pmTabOfic').onclick = () => setScope('oficial');
+    $('pmTabPar').onclick = () => setScope('paralela');
     $('pmSearch').addEventListener('input', e => {
       filterQ = e.target.value.trim().toUpperCase(); renderUniverse();
     });
@@ -699,8 +732,10 @@ if (typeof document !== 'undefined') {
     scope = next;
     $('pmTabExpl').classList.toggle('on', scope === 'exploracao');
     $('pmTabOfic').classList.toggle('on', scope === 'oficial');
+    $('pmTabPar').classList.toggle('on', scope === 'paralela');
     $('pmTabExpl').setAttribute('aria-selected', String(scope === 'exploracao'));
     $('pmTabOfic').setAttribute('aria-selected', String(scope === 'oficial'));
+    $('pmTabPar').setAttribute('aria-selected', String(scope === 'paralela'));
     if (results.length) render();
   }
   function compact(r) {
@@ -766,7 +801,9 @@ if (typeof document !== 'undefined') {
     a.href = URL.createObjectURL(blob);
     a.download = scope === 'oficial'
       ? 'paper-macd-varredura-oficial-20.csv'
-      : 'paper-macd-varredura-exploracao-259.csv';
+      : scope === 'paralela'
+        ? 'paper-macd-varredura-paralela-259.csv'
+        : 'paper-macd-varredura-exploracao-259.csv';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     $('pmAlert').textContent = 'CSV exportado com hash da regra ' +
@@ -822,12 +859,17 @@ if (typeof document !== 'undefined') {
           const { bars, route } = await fetchTicker(ticker);
           const closed = PaperMacdCore.closedBars(bars, Date.now());
           const r = PaperMacdCore.processTicker(ticker, closed);
+          const rp = PaperMacdCore.processTicker(ticker, closed,
+            PaperMacdCore.PARALELA);
+          r.par = { pending: rp.pending, open: rp.open,
+            closed: rp.closed };
           r.route = route; r.rawBars = bars.length;
           out.push(r);
         } catch (e) {
           errors.push(ticker);
           out.push({ ticker, error: String(e.message || e),
-            closed: [], funnel: { macdSignals: 0, passSweep: 0 } });
+            closed: [], par: { pending: null, open: null, closed: [] },
+            funnel: { macdSignals: 0, passSweep: 0 } });
         }
         bar.style.width = Math.round(out.length / total * 100) + '%';
         $('pmStatus').textContent = 'Buscando… ' + out.length + '/' +
@@ -893,6 +935,16 @@ if (typeof document !== 'undefined') {
           lastDate: r.lastDate, error: r.error || null,
           pending: !!r.pending, open: !!r.open,
           closed: r.closed.length })) }));
+      const par = results.filter(r => !r.error);
+      const parClosed = par.flatMap(r => r.par ? r.par.closed : []);
+      const pm = PaperMacdCore.metrics(parClosed);
+      localStorage.setItem(LSP + 'state', JSON.stringify({
+        hash: PaperMacdCore.RULE_HASH, savedAt: Date.now(),
+        definicao: PaperMacdCore.PARALELA,
+        placar: { fechadas: pm.n, netR: pm.netR, expNet: pm.expNet,
+          win: pm.win, dd: pm.dd,
+          abertas: par.filter(r => r.par && r.par.open).length,
+          pendentes: par.filter(r => r.par && r.par.pending).length } }));
     } catch (e) {}
   }
 
@@ -962,20 +1014,28 @@ if (typeof document !== 'undefined') {
     const scoped = scopeResults();
     const ok = scoped.filter(r => !r.error);
     const expl = scope === 'exploracao';
-    $('pmScopeNote').textContent = expl
+    const par = scope === 'paralela';
+    $('pmScopeNote').textContent = par
+      ? 'Validação paralela: os 259 líquidos, mesma regra congelada, ' +
+        'contando só sinais do fecho de 29/12/2026 em diante. ' +
+        'Acelera a amostra; a oficial dos 20 segue separada.'
+      : expl
       ? 'Exploração: 259 líquidos (195 ações/units + 64 BDRs, volume ' +
         '≥ R$ 1 mi/dia). Não é a validação oficial — liquidez menor ' +
         'tem slippage real maior e BDR tem câmbio embutido.'
       : 'Oficial: os 20 líquidos da validação congelada. É este ' +
         'resultado que conta como prova para frente.';
     $('pmFunnelTitle').textContent = 'Funil do último fecho — ' +
-      (expl ? 'exploração (259)' : 'oficial (20)');
-    $('pmMetricsTitle').textContent = expl
+      (par ? 'paralela (259)' : expl ? 'exploração (259)' : 'oficial (20)');
+    $('pmMetricsTitle').textContent = par
+      ? 'Resultado da validação paralela (259)'
+      : expl
       ? 'Resultado da exploração (259) — não é a validação oficial'
       : 'Resultado do paper oficial (20) — validação';
     $('pmUniverseTitle').textContent = 'Universo — ' +
-      (expl ? '259 líquidos incl. BDRs' : '20 líquidos oficiais') +
+      (expl || par ? '259 líquidos incl. BDRs' : '20 líquidos oficiais') +
       ' (toque no papel p/ gráfico)';
+    $('pmParCard').hidden = !par;
     const allClosed = ok.flatMap(r => r.closed);
     const m = PaperMacdCore.metrics(allClosed);
     const pend = ok.filter(r => r.pending);
@@ -998,6 +1058,21 @@ if (typeof document !== 'undefined') {
       '<div><b>' + fmtR(m.dd) + '</b><span>drawdown máx.</span></div>' +
       '<div><b>' + fmtR(m.grossR) + '</b><span>R bruto total</span></div>';
     drawCurve(m.curve);
+    if (par) {
+      const top3 = [...allClosed].sort((a, b) => b.netR - a.netR)
+        .slice(0, 3).reduce((a, t) => a + Math.max(t.netR, 0), 0);
+      $('pmParScore').innerHTML =
+        '<div><b>' + m.n + '/30</b><span>fechadas (meta)</span></div>' +
+        '<div><b>' + fmtR(m.netR) + '</b><span>R líquido acumulado</span></div>' +
+        '<div><b>' + fmtR(m.expNet) + '</b><span>R/op (ref. +0,15R)</span></div>' +
+        '<div><b>' + (m.win == null ? '—' : fmt(m.win * 100, 1) + '%') +
+          '</b><span>acerto</span></div>' +
+        '<div><b>' + fmtR(m.dd) + '</b><span>drawdown máx.</span></div>' +
+        '<div><b>' + open.length + ' / ' + pend.length +
+          '</b><span>abertas / pendentes</span></div>' +
+        '<div><b>' + (m.n ? fmtR(top3) : '—') +
+          '</b><span>3 melhores (concentração)</span></div>';
+    }
 
     $('pmPendingBody').innerHTML = pend.length ? pend.map(r => {
       const p = r.pending, q = qtyFor(1.5 * (p.atr || 0));

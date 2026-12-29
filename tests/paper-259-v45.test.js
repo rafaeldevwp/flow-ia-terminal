@@ -21,5 +21,5 @@ test('v46: Paper carrega 259, oficial separado, hash intacto', () => {
   assert.match(src, /OFFICIAL\.has\(r\.ticker\)/);
   assert.match(src, /pmProgress/);
   assert.match(src, /BDR · câmbio/);
-  assert.equal(JSON.parse(read('version.json')).version, 'v47');
+  assert.equal(JSON.parse(read('version.json')).version, 'v48');
 });
